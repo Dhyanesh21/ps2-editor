@@ -11,6 +11,7 @@
 | SeaweedFS 4.48 | Local S3-compatible storage (AWS S3 on EC2) | Apache-2.0 | https://github.com/seaweedfs/seaweedfs |
 | ffmpeg | Rendering, one filter graph per render | LGPL-2.1+; GPL-2+ when built with GPL components (Debian's build) | https://ffmpeg.org/legal.html |
 | Python 3.12 | Runtime (`python:3.12-slim` image) | PSF License | https://docs.python.org/3/license.html |
+| gpt-oss-120b via Groq API | LLM intent parser | Model: Apache-2.0. API: Groq Services Agreement §3.1 allows app integration; outputs owned by us (§8.1); no free-tier commercial restriction | https://console.groq.com/docs/legal/services-agreement |
 | jsonschema 4.26 | Dev only: checks timelines against `schemas/timeline.schema.json` | MIT | https://github.com/python-jsonschema/jsonschema |
 | jsonschema-specifications 2025.9.1, referencing 0.37, rpds-py 2026.9.1, attrs 26.1 | Dev only: dependencies of jsonschema | MIT (COPYING / LICENSE file in each installed distribution) | https://github.com/python-jsonschema/jsonschema-specifications |
 | typing-extensions 4.16 | Dev only: dependency of referencing | PSF-2.0 (LICENSE file in the installed distribution) | https://github.com/python/typing_extensions |
