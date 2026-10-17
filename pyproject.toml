@@ -22,6 +22,7 @@ dev = [
     "pytest",
     "httpx2==2.13.1",
     "jsonschema",
+    "hypothesis",
     "ruff",
     "mypy",
     "pre-commit",

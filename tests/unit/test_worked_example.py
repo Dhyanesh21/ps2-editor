@@ -24,6 +24,7 @@ from app.engine.models import (
 )
 from app.engine.replay import replay
 from app.engine.timemap import output_to_source, source_to_output
+from tests.fixtures.schema import assert_valid_timeline
 
 WORDS = {
     "w_0118": (42010, 42390),
@@ -90,7 +91,9 @@ def _why(text: str) -> Provenance:
 
 
 def _replay(history: History) -> Timeline:
-    return replay(SOURCE, "a7e2" + "0" * 60, WORDS, list(WORDS), enabled_groups(history))
+    timeline = replay(SOURCE, "a7e2" + "0" * 60, WORDS, list(WORDS), enabled_groups(history))
+    assert_valid_timeline(timeline)
+    return timeline
 
 
 def _cut_first_30_seconds() -> OpCut:

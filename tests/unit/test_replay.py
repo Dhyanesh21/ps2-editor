@@ -23,6 +23,7 @@ from app.engine.models import (
     Timeline,
 )
 from app.engine.replay import ReplayError, replay
+from tests.fixtures.schema import assert_valid_timeline
 
 WHY = Provenance(instruction="test")
 TRANSCRIPT_SHA = "a" * 64
@@ -62,7 +63,9 @@ def _speed(start: int, end: int, num: int, den: int = 1) -> OpSpeed:
 
 
 def _run(groups: list[EditGroup], source: Source | None = None) -> list[Segment]:
-    return replay(source or _source(), TRANSCRIPT_SHA, WORDS, list(WORDS), groups).segments
+    timeline = replay(source or _source(), TRANSCRIPT_SHA, WORDS, list(WORDS), groups)
+    assert_valid_timeline(timeline)
+    return timeline.segments
 
 
 def _edges(segments: list[Segment]) -> list[tuple[int, int, int, int]]:
@@ -197,13 +200,15 @@ def _timeline(
     source: Source | None = None,
     words: dict[str, tuple[int, int]] | None = None,
 ) -> Timeline:
-    return replay(
+    timeline = replay(
         source or _source(duration_ms=4000),
         TRANSCRIPT_SHA,
         words or WORDS,
         list(words or WORDS),
         groups,
     )
+    assert_valid_timeline(timeline)
+    return timeline
 
 
 def _caption(first: str = "w_0002", last: str = "w_0003", **style: str) -> OpCaption:
@@ -283,3 +288,124 @@ def test_worked_example_caption_after_cutting_the_first_30_seconds() -> None:
     timeline = _timeline(groups, _source(), words)
     assert _span(timeline) == ("shown", 360, 432)
     assert timeline.captions[0].style.color == "red"
+
+
+# ---- Caption rules: hidden is kept (D19), partial shows over what is left (D18), 0.7 s minimum (D20)
+
+
+def test_hidden_caption_is_kept_in_the_timeline_not_deleted() -> None:
+    timeline = _timeline([_group(1, _caption()), _group(2, _cut(1000, 3000))])
+    assert [(c.caption_id, c.status) for c in timeline.captions] == [("cap_0001", "hidden")]
+    assert timeline.captions[0].min_display_extended is False
+
+
+def test_caption_with_its_first_words_cut_starts_at_the_first_word_left() -> None:
+    timeline = _timeline([_group(1, _caption("w_0001", "w_0003")), _group(2, _cut(0, 1000))])
+    assert _span(timeline) == ("partial", 0, 60)
+
+
+def test_caption_with_middle_words_cut_spans_from_first_to_last_word_left() -> None:
+    timeline = _timeline([_group(1, _caption("w_0001", "w_0004")), _group(2, _cut(1000, 3000))])
+    assert _span(timeline) == ("partial", 0, 60)
+
+
+def _short(
+    start: int = 0,
+    end: int = 200,
+    more: tuple[EditGroup, ...] = (),
+    source: Source | None = None,
+) -> Timeline:
+    """A caption over one short word (0.2 s by default), under the 0.7 s minimum."""
+    return _timeline(
+        [_group(1, _caption("w_0001", "w_0001")), *more],
+        source or _source(duration_ms=4000),
+        {"w_0001": (start, end)},
+    )
+
+
+def _extended(timeline: Timeline) -> bool:
+    return timeline.captions[0].min_display_extended
+
+
+def test_short_caption_is_stretched_to_21_frames_and_flagged() -> None:
+    timeline = _short()
+    assert _span(timeline) == ("shown", 0, 21)
+    assert _extended(timeline)
+
+
+def test_the_start_of_a_stretched_caption_does_not_move() -> None:
+    timeline = _short(start=1000, end=1100)
+    assert _span(timeline) == ("shown", 30, 51)
+
+
+def test_caption_of_exactly_the_minimum_is_not_flagged() -> None:
+    timeline = _short(start=0, end=700)
+    assert _span(timeline) == ("shown", 0, 21)
+    assert not _extended(timeline)
+
+
+def test_caption_longer_than_the_minimum_is_untouched() -> None:
+    timeline = _timeline([_group(1, _caption())])
+    assert _span(timeline) == ("shown", 30, 90)
+    assert not _extended(timeline)
+
+
+def test_stretching_stops_at_the_end_of_the_segment_before_a_cut() -> None:
+    timeline = _short(start=800, end=900, more=(_group(2, _cut(1000, 2000)),))
+    assert _span(timeline) == ("shown", 24, 30)  # wants 45, the segment ends at frame 30
+    assert _extended(timeline)
+
+
+def test_stretching_stops_at_the_end_of_the_video() -> None:
+    timeline = _short(start=3900, end=3950)
+    assert _span(timeline) == ("shown", 117, 120)
+    assert _extended(timeline)
+
+
+@pytest.mark.parametrize(
+    ("fps", "frames"),
+    [((30, 1), 21), ((25, 1), 18), ((12, 1), 9), ((30_000, 1001), 21), ((24_000, 1001), 17)],
+)
+def test_minimum_display_is_rounded_up_so_it_is_never_under_0_7_seconds(
+    fps: tuple[int, int], frames: int
+) -> None:
+    timeline = _short(source=_source(duration_ms=4000, fps=fps))
+    assert _span(timeline)[2] == frames
+
+
+# ---- Sub-frame slivers are dropped with a warning, never a crash (found by the property tests)
+
+
+def _sliver_source() -> Source:
+    return _source(duration_ms=20_000, fps=(24, 1))
+
+
+def test_a_sliver_shorter_than_one_source_frame_is_dropped_with_a_warning() -> None:
+    timeline = _timeline([_group(1, _cut(1, 10_000))], _sliver_source())  # keeps [0,1] and the rest
+    assert [(s.src_in_ms, s.src_out_ms) for s in timeline.segments] == [(10_000, 20_000)]
+    assert [(w.code, w.group_id) for w in timeline.warnings] == [
+        ("SUB_FRAME_SEGMENT_DROPPED", None)
+    ]
+    assert timeline.segments[0].out_in_frame == 0  # the sliver leaves no gap
+
+
+def test_a_segment_that_lasts_less_than_one_output_frame_is_dropped() -> None:
+    timeline = _timeline([_group(1, _speed(0, 42, 4))], _source(duration_ms=4000, fps=(24, 1)))
+    assert [(s.src_in_ms, s.src_out_ms) for s in timeline.segments] == [(42, 4000)]  # 1 frame at 4x
+    assert [w.code for w in timeline.warnings] == ["SUB_FRAME_SEGMENT_DROPPED"]
+
+
+def test_when_only_a_sliver_is_left_the_timeline_is_empty_but_valid() -> None:
+    timeline = _timeline([_group(1, _cut(1, 2000))], _source(duration_ms=2000, fps=(24, 1)))
+    assert timeline.segments == []
+    assert (timeline.duration.out_frames, timeline.duration.ms) == (0, 0)
+
+
+def test_a_caption_on_a_dropped_sliver_is_hidden() -> None:
+    cut = _group(2, _cut(1, 4000))
+    timeline = _timeline([_group(1, _caption("w_0001", "w_0001")), cut], words={"w_0001": (0, 1)})
+    assert _span(timeline) == ("hidden", None, None)
+
+
+def test_a_normal_timeline_has_no_warnings() -> None:
+    assert _timeline([_group(1, _cut(0, 1000)), _group(2, _speed(1000, 2000, 2))]).warnings == []

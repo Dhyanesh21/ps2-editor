@@ -15,5 +15,7 @@
 | jsonschema 4.26 | Dev only: checks timelines against `schemas/timeline.schema.json` | MIT | https://github.com/python-jsonschema/jsonschema |
 | jsonschema-specifications 2025.9.1, referencing 0.37, rpds-py 2026.9.1, attrs 26.1 | Dev only: dependencies of jsonschema | MIT (COPYING / LICENSE file in each installed distribution) | https://github.com/python-jsonschema/jsonschema-specifications |
 | typing-extensions 4.16 | Dev only: dependency of referencing | PSF-2.0 (LICENSE file in the installed distribution) | https://github.com/python/typing_extensions |
+| hypothesis 6.170.1 | Dev only: property-based tests of replay (`tests/unit/test_replay_properties.py`) | MPL-2.0 (file-level copyleft; used as a test tool, not shipped or modified; `licenses/LICENSE.txt` in the installed distribution) | https://github.com/HypothesisWorks/hypothesis |
+| sortedcontainers 2.4.0 | Dev only: dependency of hypothesis | Apache-2.0 (LICENSE file in the installed distribution) | https://github.com/grantjenks/python-sortedcontainers |
 
 Licenses for the Python packages were read from PyPI metadata; Redis and SeaweedFS come from ADR-0001.

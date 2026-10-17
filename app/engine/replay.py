@@ -190,6 +190,11 @@ def _out_frame(seg: Segment, frame: int) -> int:
     return seg.out_in_frame + _out_frames(seg.src_in_frame, frame, speed)
 
 
+def _min_display_frames(fps: Fraction) -> int:
+    """0.7 s in frames, rounded UP: it is a minimum, so it may never come out shorter."""
+    return (7 * fps.numerator + 10 * fps.denominator - 1) // (10 * fps.denominator)
+
+
 def _place_captions(
     captions: Mapping[str, _Caption],
     segments: list[Segment],
@@ -211,6 +216,7 @@ def _place_captions(
             if seg:
                 alive.append((seg, start_frame, _ms_to_frame(end_ms, fps)))
         out_in = out_out = None
+        extended = False
         if alive:
             first_seg, first_frame, _ = alive[0]
             last_seg, _, last_end = alive[-1]
@@ -220,6 +226,10 @@ def _place_captions(
             out_out = max(
                 out_in, _out_frame(end_seg, last_end) if end_seg else last_seg.out_out_frame
             )
+            # stretch the end to the minimum, never past the end of its segment (or the video)
+            stretched = min(out_in + _min_display_frames(fps), (end_seg or last_seg).out_out_frame)
+            if stretched > out_out:
+                out_out, extended = stretched, True
         placed.append(
             TimelineCaption(
                 caption_id=cap.caption_id,
@@ -231,6 +241,7 @@ def _place_captions(
                 status="hidden" if not alive else "shown" if len(alive) == len(ids) else "partial",
                 out_in_frame=out_in,
                 out_out_frame=out_out,
+                min_display_extended=extended,
             )
         )
     return placed
@@ -250,13 +261,24 @@ def _to_timeline(
     fps = Fraction(source.fps.num, source.fps.den)
     segments: list[Segment] = []
     cursor = 0
-    for n, seg in enumerate(_merge(segs), start=1):
+    for seg in _merge(segs):
         frame_in = _ms_to_frame(seg.src_in_ms, fps)
         frame_out = _ms_to_frame(seg.src_out_ms, fps)
         length = _out_frames(frame_in, frame_out, seg.speed)
+        if length == 0:
+            # Less than one frame on the source or the output: nothing to render, and Segment
+            # needs frames >= 1. Words inside it count as cut. A dropped piece loses < 1 frame.
+            # TODO(3.3): the resolver should snap cut edges to frame boundaries so this is rare.
+            warnings.append(
+                TimelineWarning(
+                    code="SUB_FRAME_SEGMENT_DROPPED",
+                    message=f"original {seg.src_in_ms}-{seg.src_out_ms} ms is under one frame",
+                )
+            )
+            continue
         segments.append(
             Segment(
-                seg_id=f"s{n:03d}",
+                seg_id=f"s{len(segments) + 1:03d}",
                 src_in_ms=seg.src_in_ms,
                 src_out_ms=seg.src_out_ms,
                 src_in_frame=frame_in,

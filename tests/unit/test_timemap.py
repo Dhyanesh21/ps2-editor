@@ -16,6 +16,7 @@ from app.engine.models import (
 )
 from app.engine.replay import replay
 from app.engine.timemap import TimeMapError, output_to_source, source_to_output
+from tests.fixtures.schema import assert_valid_timeline
 
 WHY = Provenance(instruction="test")
 WORDS = {
@@ -41,7 +42,9 @@ def _timeline(*ops: Operation, duration_ms: int = 300_000) -> Timeline:
         EditGroup(group_id=f"g_{n:04d}", seq=n, instruction="step", ops=[op])
         for n, op in enumerate(ops, start=1)
     ]
-    return replay(source, "a" * 64, WORDS, list(WORDS), groups)
+    timeline = replay(source, "a" * 64, WORDS, list(WORDS), groups)
+    assert_valid_timeline(timeline)
+    return timeline
 
 
 def _cut(start: int, end: int) -> OpCut:
