@@ -13,6 +13,7 @@ RUN mkdir app && touch app/__init__.py \
     && pip install --no-cache-dir -e ".[dev]"
 
 COPY app ./app
+COPY schemas ./schemas
 COPY tests ./tests
 
 # No CMD: docker-compose sets the command for api and worker.
