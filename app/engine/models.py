@@ -139,8 +139,8 @@ class OpCut(Strict):
 class OpSpeed(Strict):
     op: Literal["speed"] = "speed"
     src_ms: tuple[int, int]
-    num: int
-    den: int
+    num: int = Field(ge=1)
+    den: int = Field(ge=1)
     why: Provenance
 
 
