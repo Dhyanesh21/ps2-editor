@@ -29,6 +29,7 @@ from app.engine.models import (
     TimelineWarning,
     WordAnchor,
 )
+from app.engine.timemap import frame_to_ms
 
 
 class ReplayError(Exception):
@@ -266,7 +267,6 @@ def _to_timeline(
             )
         )
         cursor += length
-    duration_ms = (2 * cursor * 1000 * fps.denominator + fps.numerator) // (2 * fps.numerator)
     return Timeline(
         schema_version="1.0",
         source=source,
@@ -277,7 +277,7 @@ def _to_timeline(
         audio_effects=[],
         music=[],
         applied_groups=[g.group_id for g in groups],
-        duration=Duration(out_frames=cursor, ms=duration_ms),
+        duration=Duration(out_frames=cursor, ms=frame_to_ms(cursor, fps)),
         warnings=warnings,
     )
 

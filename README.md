@@ -17,5 +17,6 @@ Codes are UPPER_SNAKE_CASE. Add every new code to this table.
 | `REORDER_INTO_SELF` | `replay.replay` | A reorder asks to place a block after a word that lies inside that same block. |
 | `UNRESOLVED_RELATIVE_SIZE` | `replay.replay` | A caption or style op still has a relative size (`bigger`/`smaller`). The resolver must turn it into `s`, `m`, `l` or `xl` first. |
 | `STYLE_TARGET_MISSING` | `replay.replay` (a timeline warning, not an exception) | A style op names a caption that is not in this timeline, usually because its caption's group is switched off. The style is skipped. |
+| `OUT_OF_RANGE` | `timemap.output_to_source` | The output time is negative or at/after the end of the edited video, so no original moment plays there. |
 
-The history functions raise these as `HistoryError`, and replay raises `ReplayError`; both carry the code in `.code`.
+The history functions raise these as `HistoryError`, replay raises `ReplayError` and timemap raises `TimeMapError`; all carry the code in `.code`.
