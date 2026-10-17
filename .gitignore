@@ -1,8 +1,9 @@
 docs/CLAUDE_CODE_PLAYBOOK.md
-CLAUDE.local.md__pycache__/
+__pycache__/
 *.pyc
 *:Zone.Identifier
 .venv/
 .env
 CLAUDE.local.md
 prototypes/example_timeline.json
+LEARNING.md

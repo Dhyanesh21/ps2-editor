@@ -29,8 +29,8 @@ Brief requirement IDs (M1–M8, C1–C3, A1a–A4, O1a–O4, I1–I10) are used 
 - All external services (Deepgram, LLM, Jev) sit behind adapters chosen by config, each with a mock.
 - Error codes are UPPER_SNAKE_CASE and must be listed in README's error table when added.
 
-## Decisions already made (see docs/decisions.md)
+## Decisions already made (see docs/decisions/)
 Deepgram default STT (+ local faster-whisper adapter), LLM parser + decider interface (Jev optional), Postgres,
-RQ + Redis, MinIO, one ffmpeg filter graph per render, ASS captions burned in + SRT/VTT, speed limits 0.25x–4x,
+RQ + Redis, SeaweedFS locally / AWS S3 on EC2, Redis 7.2 (licenses: ADR-0001), one ffmpeg filter graph per render, ASS captions burned in + SRT/VTT, speed limits 0.25x–4x,
 "later speed wins" unless the user says "faster/more", silences shortened to 250 ms, captions hidden (not deleted) when their words are cut.
 
