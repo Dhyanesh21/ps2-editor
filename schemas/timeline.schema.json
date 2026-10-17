@@ -1,0 +1,203 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/incubrix-ps2/timeline.schema.json",
+  "title": "Edited video timeline (derived by replaying enabled edit groups on the untouched original)",
+  "description": "Positions are stored in ORIGINAL (source) time as whole milliseconds and whole source frames. Output frames are derived during replay. Captions, mutes and bleeps are anchored to word IDs from the transcript, never to output time.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "source", "transcript_sha256", "time_policy", "segments", "captions", "audio_effects", "music", "applied_groups", "duration", "warnings"],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "source": { "$ref": "#/$defs/source" },
+    "transcript_sha256": { "$ref": "#/$defs/sha256" },
+    "time_policy": { "enum": ["current_output"], "description": "How user-typed clock times are read. Fixed for the whole system." },
+    "segments": {
+      "type": "array",
+      "description": "Kept pieces of the original, in PLAY order. Cuts are gaps; reorders change the order; speed lives on each piece.",
+      "items": { "$ref": "#/$defs/segment" }
+    },
+    "captions": { "type": "array", "items": { "$ref": "#/$defs/caption" } },
+    "audio_effects": { "type": "array", "items": { "$ref": "#/$defs/audio_effect" } },
+    "music": { "type": "array", "items": { "$ref": "#/$defs/music" } },
+    "protected_ranges": {
+      "type": "array",
+      "description": "Pauses the user asked to keep; silence removal skips them.",
+      "items": { "$ref": "#/$defs/src_range" }
+    },
+    "applied_groups": {
+      "type": "array",
+      "description": "IDs of the enabled edit groups that produced this timeline, in history order.",
+      "items": { "$ref": "#/$defs/group_id" }
+    },
+    "duration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["out_frames", "ms"],
+      "properties": {
+        "out_frames": { "type": "integer", "minimum": 0 },
+        "ms": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "warnings": { "type": "array", "items": { "$ref": "#/$defs/warning" } }
+  },
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "group_id": { "type": "string", "pattern": "^g_[0-9]{4,}$" },
+    "word_id": { "type": "string", "pattern": "^w_[0-9]{4,}$" },
+    "rational": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["num", "den"],
+      "properties": {
+        "num": { "type": "integer", "minimum": 1 },
+        "den": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_id", "sha256", "duration_ms", "fps", "width", "height", "has_audio", "vfr_normalised"],
+      "properties": {
+        "source_id": { "type": "string" },
+        "sha256": { "$ref": "#/$defs/sha256", "description": "Fingerprint of the original upload. Must never change (must-have 1)." },
+        "duration_ms": { "type": "integer", "minimum": 1 },
+        "fps": { "$ref": "#/$defs/rational", "description": "Exact frame rate, e.g. 30000/1001 for 29.97." },
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 },
+        "has_audio": { "type": "boolean" },
+        "vfr_normalised": { "type": "boolean", "description": "True when a constant-frame-rate working copy was made from a variable-frame-rate original." }
+      }
+    },
+    "src_range": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["src_in_ms", "src_out_ms"],
+      "properties": {
+        "src_in_ms": { "type": "integer", "minimum": 0 },
+        "src_out_ms": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "word_anchor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["first_word", "last_word"],
+      "properties": {
+        "first_word": { "$ref": "#/$defs/word_id" },
+        "last_word": { "$ref": "#/$defs/word_id" }
+      }
+    },
+    "out_span": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["out_in_frame", "out_out_frame"],
+      "properties": {
+        "out_in_frame": { "type": "integer", "minimum": 0 },
+        "out_out_frame": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "segment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["seg_id", "src_in_ms", "src_out_ms", "src_in_frame", "src_out_frame", "speed", "out_in_frame", "out_out_frame"],
+      "properties": {
+        "seg_id": { "type": "string" },
+        "src_in_ms": { "type": "integer", "minimum": 0 },
+        "src_out_ms": { "type": "integer", "minimum": 1 },
+        "src_in_frame": { "type": "integer", "minimum": 0 },
+        "src_out_frame": { "type": "integer", "minimum": 1 },
+        "speed": { "$ref": "#/$defs/rational", "description": "Playback speed as an exact fraction (2/1 = twice as fast). Allowed range is a config limit, e.g. 1/4 to 4/1." },
+        "out_in_frame": { "type": "integer", "minimum": 0 },
+        "out_out_frame": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "caption_style": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "color": { "type": "string" },
+        "size": { "enum": ["s", "m", "l", "xl"] },
+        "position": { "enum": ["bottom", "middle", "top"] },
+        "font": { "type": "string" }
+      }
+    },
+    "caption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["caption_id", "group_id", "anchor", "text", "style", "status", "out_in_frame", "out_out_frame"],
+      "properties": {
+        "caption_id": { "type": "string", "pattern": "^cap_[0-9]{4,}$" },
+        "group_id": { "$ref": "#/$defs/group_id" },
+        "kind": { "enum": ["caption", "auto_caption", "text_overlay"], "default": "caption" },
+        "anchor": { "$ref": "#/$defs/word_anchor" },
+        "text": { "type": "string", "minLength": 1 },
+        "style": { "$ref": "#/$defs/caption_style" },
+        "status": { "enum": ["shown", "partial", "hidden"], "description": "hidden = all anchor words are cut; it reappears automatically if they are restored." },
+        "out_in_frame": { "type": ["integer", "null"], "minimum": 0 },
+        "out_out_frame": { "type": ["integer", "null"], "minimum": 0 },
+        "min_display_extended": { "type": "boolean", "description": "True when the on-screen time was stretched to the ~0.7 s readable minimum." }
+      }
+    },
+    "audio_effect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["effect_id", "group_id", "kind", "anchor", "out_spans"],
+      "properties": {
+        "effect_id": { "type": "string" },
+        "group_id": { "$ref": "#/$defs/group_id" },
+        "kind": { "enum": ["mute", "bleep"] },
+        "anchor": { "$ref": "#/$defs/word_anchor" },
+        "out_spans": { "type": "array", "items": { "$ref": "#/$defs/out_span" }, "description": "Where it lands now; empty when the words were cut." },
+        "low_confidence": { "type": "boolean" }
+      }
+    },
+    "music": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["music_id", "group_id", "asset", "placement", "gain_db", "duck"],
+      "properties": {
+        "music_id": { "type": "string" },
+        "group_id": { "$ref": "#/$defs/group_id" },
+        "asset": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["uri", "sha256", "licence"],
+          "properties": {
+            "uri": { "type": "string" },
+            "sha256": { "$ref": "#/$defs/sha256" },
+            "licence": { "type": "string" },
+            "ai_generated": { "type": "boolean" }
+          }
+        },
+        "placement": {
+          "oneOf": [
+            { "type": "object", "additionalProperties": false, "required": ["whole_video"], "properties": { "whole_video": { "const": true } } },
+            { "type": "object", "additionalProperties": false, "required": ["anchor"], "properties": { "anchor": { "$ref": "#/$defs/word_anchor" } } }
+          ]
+        },
+        "gain_db": { "type": "number", "maximum": 0 },
+        "duck": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["enabled", "depth_db"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "depth_db": { "type": "number", "maximum": 0 },
+            "attack_ms": { "type": "integer", "minimum": 0 },
+            "release_ms": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    },
+    "warning": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message"],
+      "properties": {
+        "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+        "message": { "type": "string" },
+        "group_id": { "$ref": "#/$defs/group_id" },
+        "word_ids": { "type": "array", "items": { "$ref": "#/$defs/word_id" } }
+      }
+    }
+  }
+}
