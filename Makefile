@@ -1,4 +1,4 @@
-.PHONY: up down logs test
+.PHONY: up down logs test lint
 
 up:
 	docker compose up -d --build
@@ -11,3 +11,8 @@ logs:
 
 test:
 	docker compose exec api pytest
+
+lint:
+	ruff check app tests
+	ruff format --check app tests
+	mypy

@@ -7,3 +7,4 @@ __pycache__/
 CLAUDE.local.md
 prototypes/example_timeline.json
 LEARNING.md
+*.egg-info/
