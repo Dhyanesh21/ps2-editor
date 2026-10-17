@@ -13,5 +13,9 @@ Codes are UPPER_SNAKE_CASE. Add every new code to this table.
 | `NOTHING_TO_REDO` | `history.redo` | There is no undone action to re-apply: nothing was undone yet, or a new edit or toggle cleared the redo stack. |
 | `UNKNOWN_GROUP` | `history.toggle_off`, `toggle_on`, `restore` | The given `group_id` is not in the history. |
 | `GROUP_STATE_UNCHANGED` | `history.toggle_off`, `toggle_on`, `restore` | The group is already in the requested state (already off, or already on), so nothing would change and no undo step is recorded. |
+| `UNKNOWN_WORD` | `replay.replay` | A reorder or caption operation names a word id that is not in the transcript. |
+| `REORDER_INTO_SELF` | `replay.replay` | A reorder asks to place a block after a word that lies inside that same block. |
+| `UNRESOLVED_RELATIVE_SIZE` | `replay.replay` | A caption or style op still has a relative size (`bigger`/`smaller`). The resolver must turn it into `s`, `m`, `l` or `xl` first. |
+| `STYLE_TARGET_MISSING` | `replay.replay` (a timeline warning, not an exception) | A style op names a caption that is not in this timeline, usually because its caption's group is switched off. The style is skipped. |
 
-The history functions raise these as `HistoryError`, which carries the code in `.code`.
+The history functions raise these as `HistoryError`, and replay raises `ReplayError`; both carry the code in `.code`.
