@@ -22,5 +22,10 @@ Codes are UPPER_SNAKE_CASE. Add every new code to this table.
 | `STORAGE_NOT_FOUND` | `ObjectStore.get_bytes`, `ensure_bucket` | The object (or bucket) does not exist. `exists` turns this into `False` instead of raising. |
 | `STORAGE_UNAVAILABLE` | `ObjectStore` methods | The store could not be reached (connection refused, timeout, DNS) or failed in some other unexpected way. Storage-dependent API routes answer 503 with this code. |
 | `STORAGE_ACCESS_DENIED` | `ObjectStore` methods, `ensure_bucket` | The store refused our credentials or permissions (401/403). A missing bucket is only created on a real 404, never on this. |
+| `NO_AUDIO_TRACK` | `normalise.normalise`, `extract_wav` | The video has no audio stream, so there is nothing to transcribe. Not retryable: the same file will always fail, the user must upload a video with sound. |
+| `UNREADABLE_MEDIA` | `probe.probe` | ffprobe cannot read the file as a video (not a media file, no video stream, no usable frame rate or duration). Not retryable. |
+| `MEDIA_TOOL_FAILED` | `probe.probe`, `normalise.*` | ffmpeg or ffprobe is missing, timed out, crashed, or lacks the `libx264` or `aac` encoder. Retryable: an operator can fix the install and the same upload then works. |
+| `VFR_NORMALISED` | `normalise.normalise` (a result warning, not an exception) | The file had a variable frame rate, so a constant-frame-rate working copy was made. The original is untouched. |
+| `AUDIO_OFFSET_ALIGNED` | `normalise.normalise` (a result warning, not an exception) | The audio started a frame or more away from the first video frame, so the WAV was padded or trimmed to put every audio time on the video clock. |
 
-The history functions raise these as `HistoryError`, replay raises `ReplayError`, timemap raises `TimeMapError` and the object store raises `StorageError`; all carry the code in `.code`.
+The history functions raise these as `HistoryError`, replay raises `ReplayError`, timemap raises `TimeMapError`, the object store raises `StorageError` and the media code raises `MediaError` (which also carries `.retryable`); all carry the code in `.code`.
