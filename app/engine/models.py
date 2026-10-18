@@ -454,3 +454,27 @@ class PendingQuestion(Strict):
     asked: int  # 1 the first time, 2 after one re-ask
     timeline_hash: str  # the question is dropped if the timeline moved on
     kind: Literal["pick_one", "yes_no"]
+
+
+class PartResult(Strict):
+    """How one part of a multi-part instruction went. `asking` = it needs an answer first."""
+
+    index: int
+    status: Literal["ok", "failed", "asking"]
+    code: str | None = None
+    message: str | None = None
+
+
+class Answer(Strict):
+    """What the user is told. Every answer states its time_policy (must-have M7)."""
+
+    status: Literal["applied", "needs_clarification", "rejected"]
+    action: Literal["edit", "undo", "redo", "restore", "render"]
+    summary: str  # from templates only, never the LLM
+    timeline_hash: str
+    ops: list[Operation]
+    time_policy: Literal["current_output", "original"]
+    warnings: list[TimelineWarning]
+    code: str | None = None  # the README error code, when rejected
+    question: Clarification | None = None
+    parts: list[PartResult]

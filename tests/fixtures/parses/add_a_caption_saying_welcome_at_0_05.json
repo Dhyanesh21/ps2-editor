@@ -1,0 +1,27 @@
+{
+  "instruction": "Add a caption saying Welcome! at 0:05",
+  "result": {
+    "intents": [
+      {
+        "op": "caption",
+        "target": {
+          "kind": "time",
+          "time_text": "at 0:05"
+        },
+        "after": null,
+        "factor": null,
+        "factor_mode": null,
+        "text": "Welcome!",
+        "style": {
+          "color": null,
+          "size": null,
+          "position": null
+        },
+        "min_silence_s": null,
+        "preset": null,
+        "music_source": null,
+        "reason": null
+      }
+    ]
+  }
+}
