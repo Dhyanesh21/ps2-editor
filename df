@@ -1,0 +1,51 @@
+[1mdiff --git a/app/engine/models.py b/app/engine/models.py[m
+[1mindex 7e275f4..3c0d2af 100644[m
+[1m--- a/app/engine/models.py[m
+[1m+++ b/app/engine/models.py[m
+[36m@@ -139,8 +139,8 @@[m [mclass OpCut(Strict):[m
+ class OpSpeed(Strict):[m
+     op: Literal["speed"] = "speed"[m
+     src_ms: tuple[int, int][m
+[31m-    num: int[m
+[31m-    den: int[m
+[32m+[m[32m    num: int = Field(ge=1)[m
+[32m+[m[32m    den: int = Field(ge=1)[m
+     why: Provenance[m
+ [m
+ [m
+[1mdiff --git a/tests/unit/test_models.py b/tests/unit/test_models.py[m
+[1mindex 37a37ad..b3003d8 100644[m
+[1m--- a/tests/unit/test_models.py[m
+[1m+++ b/tests/unit/test_models.py[m
+[36m@@ -11,7 +11,7 @@[m [mfrom typing import Any[m
+ import pytest[m
+ from pydantic import ValidationError[m
+ [m
+[31m-from app.engine.models import Anchor, EditGroup, Intent, OpCut, ParseResult, Provenance[m
+[32m+[m[32mfrom app.engine.models import Anchor, EditGroup, Intent, OpCut, OpSpeed, ParseResult, Provenance[m
+ from tests.fixtures.examples import EXAMPLES[m
+ [m
+ GROUPS = [(text, group) for text, _, group in EXAMPLES if group is not None][m
+[36m@@ -49,6 +49,22 @@[m [mdef test_every_operation_requires_why() -> None:[m
+         OpCut.model_validate({"op": "cut", "src_ms": [0, 1000]})[m
+ [m
+ [m
+[32m+[m[32mdef _speed(num: int, den: int) -> OpSpeed:[m
+[32m+[m[32m    return OpSpeed(src_ms=(0, 1000), num=num, den=den, why=Provenance(instruction="speed"))[m
+[32m+[m
+[32m+[m
+[32m+[m[32m@pytest.mark.parametrize(("num", "den"), [(0, 1), (1, 0), (-2, 1), (2, -1)])[m
+[32m+[m[32mdef test_speed_rejects_non_positive_fractions(num: int, den: int) -> None:[m
+[32m+[m[32m    with pytest.raises(ValidationError):[m
+[32m+[m[32m        _speed(num, den)[m
+[32m+[m
+[32m+[m
+[32m+[m[32m@pytest.mark.parametrize(("num", "den"), [(2, 1), (1, 4), (4, 1), (1, 10)])[m
+[32m+[m[32mdef test_speed_accepts_positive_fractions(num: int, den: int) -> None:[m
+[32m+[m[32m    # The 0.25x-4x limit is the validator's job (SPEED_OUT_OF_LIMITS, Task 3.4), not the model's.[m
+[32m+[m[32m    assert (_speed(num, den).num, _speed(num, den).den) == (num, den)[m
+[32m+[m
+[32m+[m
+ def test_anchor_defaults_source_ref_to_main() -> None:[m
+     assert Anchor(first_word="w_0001", last_word="w_0002").source_ref == "main"[m
+ [m

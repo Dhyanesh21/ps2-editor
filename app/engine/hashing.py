@@ -1,4 +1,4 @@
-"""Canonical JSON and the timeline hash (C2). Pure: no I/O, clock or randomness."""
+"""Canonical JSON and the timeline hash (M4). Pure: no I/O, clock or randomness."""
 
 import hashlib
 import json
