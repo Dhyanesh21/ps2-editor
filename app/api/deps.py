@@ -1,4 +1,4 @@
-"""What the routes depend on. Tests replace these four with fakes (`dependency_overrides`)."""
+"""What the routes depend on. Tests replace these with fakes (`dependency_overrides`)."""
 
 from collections.abc import Callable, Iterator
 from functools import lru_cache
@@ -13,6 +13,7 @@ from app.api.settings import ApiSettings
 from app.db import get_session_factory
 from app.decider import get_decider
 from app.engine.apply import Deps
+from app.jobs.callback_config import CallbackSettings
 from app.parser import timeexpr
 from app.parser.cache import DbParseCache
 from app.parser.config import LlmSettings
@@ -42,6 +43,15 @@ def _queue() -> Queue:
 
 def get_queue() -> Queue:
     return _queue()
+
+
+def get_rate_store() -> Redis:
+    """The Redis the queue already uses; the rate limiter needs two commands from it."""
+    return get_queue().connection
+
+
+def get_callback_settings() -> CallbackSettings:
+    return CallbackSettings()
 
 
 def get_editing_deps() -> Deps:

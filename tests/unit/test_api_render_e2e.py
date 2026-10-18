@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from sqlalchemy.orm import sessionmaker
 
 from app.api import deps
@@ -22,7 +23,7 @@ from app.api.storage_deps import require_store
 from app.db import init_db, make_engine
 from app.storage.memory import InMemoryObjectStore
 from tests.fixtures import media
-from tests.fixtures.api import InlineQueue, mock_deps
+from tests.fixtures.api import TOKEN, FakeRedis, InlineQueue, mock_deps
 
 V1 = "/api/v1"
 FPS = Fraction(30000, 1001)
@@ -38,9 +39,12 @@ def stack() -> Iterator[tuple[TestClient, InMemoryObjectStore, InlineQueue]]:
     app.dependency_overrides[deps.get_sessions] = lambda: sessions
     app.dependency_overrides[deps.get_queue] = lambda: queue
     app.dependency_overrides[deps.get_editing_deps] = mock_deps
-    app.dependency_overrides[deps.get_api_settings] = lambda: ApiSettings()
+    app.dependency_overrides[deps.get_api_settings] = lambda: ApiSettings(
+        api_token=SecretStr(TOKEN)
+    )
+    app.dependency_overrides[deps.get_rate_store] = FakeRedis
     app.dependency_overrides[require_store] = lambda: store
-    yield TestClient(app), store, queue
+    yield TestClient(app, headers={"Authorization": f"Bearer {TOKEN}"}), store, queue
     app.dependency_overrides.clear()
 
 

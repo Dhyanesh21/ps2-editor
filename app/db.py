@@ -80,7 +80,7 @@ class SessionRecord(Base):
 class IdempotencyRecord(Base):
     """One Idempotency-Key: claimed before a POST runs, completed with the answer once it succeeds.
 
-    `scope` is empty until token auth exists, then the caller, so two callers can use one key.
+    `scope` is the caller (app.api.auth.caller_id), so two callers can use one key.
     `expires_at` is when a claim that never finished stops blocking (lock time), or when a
     finished record stops replaying (TTL). Seconds since the epoch.
     """
@@ -104,6 +104,26 @@ class ParseCacheRecord(Base):
 
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
     result: Mapped[dict[str, Any]] = mapped_column(JsonDoc)  # a ParseResult as JSON
+
+
+class JobCallback(Base):
+    """Where to tell the caller that a job ended, and how that went.
+
+    Written in the same commit as the job, so a job that ends at once cannot beat it. `state` is
+    pending until the delivery job has either got a 2xx answer (delivered) or given up (failed).
+
+    Delivery is best effort. `failed` means the caller was NOT told (or we cannot be sure they
+    were), and it never changes the job above: the caller can always GET the job. A receiver may
+    see a callback twice if our read of its answer timed out, so it should dedupe on `job_id`.
+    """
+
+    __tablename__ = "job_callbacks"
+
+    job_id: Mapped[str] = mapped_column(ForeignKey("jobs.id"), primary_key=True)
+    url: Mapped[str] = mapped_column(String(2048))
+    state: Mapped[str] = mapped_column(String(16), default="pending")  # pending|delivered|failed
+    attempts: Mapped[int] = mapped_column(default=0)
+    last_status: Mapped[int | None]  # the HTTP status of the last attempt, if there was one
 
 
 class DatabaseSettings(BaseSettings):

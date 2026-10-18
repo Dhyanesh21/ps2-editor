@@ -6,6 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from redis.exceptions import RedisError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db import TranscriptRecord, Video
@@ -22,15 +23,49 @@ from app.storage.base import ObjectStore
 PARSES = Path(__file__).parent / "parses"
 DEEPGRAM_SAMPLE = Path(__file__).parent / "deepgram_sample.json"
 SHA = "ab" * 32
+TOKEN = "tok-test-7f3a9c1e5b2d4a60"  # the API token the api fixture configures
+CALLBACK_KEY = "cb-key-9d41e7a05c33b218"  # the HMAC key for signed callbacks
 DURATION_MS = 30_000
 
 
 class FakeQueue:
     def __init__(self) -> None:
-        self.calls: list[tuple[Callable[..., Any], tuple[Any, ...], dict[str, Any]]] = []
+        # func is a function, or a dotted path when the queue is told by name (callbacks)
+        self.calls: list[tuple[Any, tuple[Any, ...], dict[str, Any]]] = []
+        self.returned: list[str] = []  # the id each enqueue handed back, in order
 
-    def enqueue(self, func: Callable[..., Any], *args: Any, **kwargs: Any) -> None:
+    def enqueue(self, func: Any, *args: Any, **kwargs: Any) -> str:
+        """Like RQ it returns the queued job; an id is enough for a later job to depend on."""
         self.calls.append((func, args, kwargs))
+        self.returned.append(f"rq-job-{len(self.calls)}")
+        return self.returned[-1]
+
+    def named(self, name: str) -> list[tuple[Any, tuple[Any, ...], dict[str, Any]]]:
+        """The calls to the job called `name`, whether queued as a function or as a dotted path."""
+        return [
+            call for call in self.calls if getattr(call[0], "__name__", str(call[0])).endswith(name)
+        ]
+
+
+class FakeRedis:
+    """The two commands the rate limiter uses, held in a dict. `down` makes every call fail."""
+
+    def __init__(self) -> None:
+        self.counts: dict[str, int] = {}
+        self.expiries: dict[str, int] = {}
+        self.down = False
+
+    def incr(self, key: str) -> int:
+        if self.down:
+            raise RedisError("connection refused")
+        self.counts[key] = self.counts.get(key, 0) + 1
+        return self.counts[key]
+
+    def expire(self, key: str, seconds: int) -> bool:
+        if self.down:
+            raise RedisError("connection refused")
+        self.expiries[key] = seconds
+        return True
 
 
 class InlineQueue:
@@ -45,7 +80,10 @@ class InlineQueue:
         self._store = store
         self.calls: list[str] = []
 
-    def enqueue(self, func: Callable[..., Any], *args: Any, **kwargs: Any) -> None:
+    def enqueue(self, func: Callable[..., Any] | str, *args: Any, **kwargs: Any) -> None:
+        if isinstance(func, str):  # a job queued by name (the callback): not run here
+            self.calls.append(func.rsplit(".", 1)[-1])
+            return
         self.calls.append(func.__name__)
         with tempfile.TemporaryDirectory() as work_dir:
             if func.__name__ == "intake_job":

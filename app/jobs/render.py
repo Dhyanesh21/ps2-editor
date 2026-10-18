@@ -30,7 +30,7 @@ from app.db import Job, Video, get_session_factory
 from app.engine.hashing import timeline_hash
 from app.engine.models import Strict, Timeline
 from app.jobs.errors import ServiceError
-from app.jobs.intake import Queue, queue_kwargs
+from app.jobs.intake import Queue, add_callback, enqueue_callback, queue_kwargs
 from app.logs import bind, configure_logging
 from app.media.captions import to_ass, to_srt, to_vtt
 from app.media.config import MediaSettings
@@ -105,7 +105,12 @@ def output_key(job_id: str, name: str) -> str:
 
 
 def submit_render(
-    session: Session, request: RenderRequest, queue: Queue, *, job_timeout_s: int | None = None
+    session: Session,
+    request: RenderRequest,
+    queue: Queue,
+    *,
+    job_timeout_s: int | None = None,
+    callback_url: str | None = None,
 ) -> str:
     """Check the request against the stored video, record a job and queue it. -> job_id."""
     video = session.get(Video, request.video_id)
@@ -126,9 +131,12 @@ def submit_render(
 
     job = Job(id=str(uuid.uuid4()), kind="render", video_id=video.id)
     session.add(job)
+    add_callback(session, job.id, callback_url)
     session.commit()  # the worker must be able to find the row
     timeout = job_timeout_s or MediaSettings().render_job_timeout_s
-    queue.enqueue(render_job, job.id, request.model_dump_json(), **queue_kwargs(timeout))
+    queued = queue.enqueue(render_job, job.id, request.model_dump_json(), **queue_kwargs(timeout))
+    if callback_url:
+        enqueue_callback(queue, job.id, after=queued)
     return job.id
 
 

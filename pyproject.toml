@@ -47,6 +47,9 @@ line-length = 100
 "tests/unit/test_api_errors.py" = ["F811"]
 "tests/unit/test_idempotency.py" = ["F811"]
 "tests/unit/test_logging.py" = ["F811"]
+"tests/unit/test_auth.py" = ["F811"]
+"tests/unit/test_rate_limit.py" = ["F811"]
+"tests/unit/test_callbacks.py" = ["F811"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["app"]

@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -23,10 +24,18 @@ from app.api.settings import ApiSettings
 from app.api.storage_deps import require_store
 from app.db import Job, Video, init_db, make_engine
 from app.engine.models import Timeline
+from app.jobs.callbacks import CallbackSettings
 from app.jobs.render import output_key
 from app.storage.memory import InMemoryObjectStore
 from app.storage.sources import source_key
-from tests.fixtures.api import FakeQueue, mock_deps, seed_ready_video
+from tests.fixtures.api import (
+    CALLBACK_KEY,
+    TOKEN,
+    FakeQueue,
+    FakeRedis,
+    mock_deps,
+    seed_ready_video,
+)
 
 V1 = "/api/v1"
 VIDEO_BYTES = b"not a real video: the upload route never opens it"
@@ -38,6 +47,7 @@ class Api:
     sessions: sessionmaker[Session]
     store: InMemoryObjectStore
     queue: FakeQueue
+    redis: FakeRedis
 
 
 @pytest.fixture
@@ -47,12 +57,20 @@ def api() -> Iterator[Api]:
     sessions = sessionmaker(engine, expire_on_commit=False)
     store = InMemoryObjectStore()
     queue = FakeQueue()
+    redis = FakeRedis()
     app.dependency_overrides[deps.get_sessions] = lambda: sessions
     app.dependency_overrides[deps.get_queue] = lambda: queue
     app.dependency_overrides[deps.get_editing_deps] = mock_deps
-    app.dependency_overrides[deps.get_api_settings] = lambda: ApiSettings(max_upload_bytes=1000)
+    app.dependency_overrides[deps.get_api_settings] = lambda: ApiSettings(
+        max_upload_bytes=1000, api_token=SecretStr(TOKEN), rate_limit_requests=1000
+    )
+    app.dependency_overrides[deps.get_rate_store] = lambda: redis
+    app.dependency_overrides[deps.get_callback_settings] = lambda: CallbackSettings(
+        callback_hmac_key=SecretStr(CALLBACK_KEY)
+    )
     app.dependency_overrides[require_store] = lambda: store
-    yield Api(TestClient(app), sessions, store, queue)
+    client = TestClient(app, headers={"Authorization": f"Bearer {TOKEN}"})
+    yield Api(client, sessions, store, queue, redis)
     app.dependency_overrides.clear()
 
 

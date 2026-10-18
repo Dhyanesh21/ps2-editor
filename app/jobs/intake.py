@@ -14,11 +14,13 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Protocol
 
+from rq.job import Dependency
 from rq.timeouts import JobTimeoutException
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.db import Job, TranscriptRecord, Video, get_session_factory
+from app.db import Job, JobCallback, TranscriptRecord, Video, get_session_factory
+from app.jobs.callback_config import CallbackSettings
 from app.logs import bind, configure_logging, current_correlation_id
 from app.media.config import MediaSettings
 from app.media.errors import MediaError
@@ -48,6 +50,29 @@ def queue_kwargs(timeout: int) -> dict[str, Any]:
     return kwargs
 
 
+CALLBACK_JOB = "app.jobs.callbacks.callback_job"  # by name: delivery imports this module, not back
+
+
+def add_callback(session: Session, job_id: str, url: str | None) -> None:
+    """Record where to tell the caller, in the same commit as the job. Call after `session.add(job)`."""
+    if url:
+        session.flush()  # the job row first: the callback refers to it
+        session.add(JobCallback(job_id=job_id, url=url))
+
+
+def enqueue_callback(queue: Queue, job_id: str, *, after: Any = None) -> None:
+    """Queue the delivery of a job's callback; `after` (the job's own RQ job) must be over first.
+
+    allow_failure is part of the Dependency, not a keyword of enqueue: given loose, RQ would pass it
+    on to the job function. A job RQ counts as failed has still ended, and its caller should hear.
+    """
+    settings = CallbackSettings()
+    kwargs = queue_kwargs(settings.job_timeout_s)
+    if after is not None:
+        kwargs["depends_on"] = Dependency(jobs=[after], allow_failure=True)
+    queue.enqueue(CALLBACK_JOB, job_id, **kwargs)
+
+
 def video_id_for(sha256_hex: str) -> str:
     return f"v_{sha256_hex[:16]}"
 
@@ -70,10 +95,13 @@ def submit_upload(
     queue: Queue,
     *,
     job_timeout_s: int | None = None,
+    callback_url: str | None = None,
 ) -> tuple[str, str]:
     """Store the original, find or create its video, and queue an intake. -> (video_id, job_id).
 
     The job may run for `job_timeout_s` (default: INTAKE_JOB_TIMEOUT_S) before RQ stops it.
+    With `callback_url`, the caller is told when the job ends; a job that is already done (the
+    same file was sent before) is reported at once.
     """
     put_source(store, data)
     video = claim_video(session, hashlib.sha256(data).hexdigest())
@@ -82,10 +110,15 @@ def submit_upload(
     if video.status == "ready":  # dedupe: the work is already done
         job.status, job.progress = "done", 100
     session.add(job)
+    add_callback(session, job.id, callback_url)
     session.commit()
     if job.status == "queued":  # only after the commit, so the worker can find the rows
         timeout = job_timeout_s or MediaSettings().intake_job_timeout_s
-        queue.enqueue(intake_job, job.id, **queue_kwargs(timeout))
+        queued = queue.enqueue(intake_job, job.id, **queue_kwargs(timeout))
+        if callback_url:
+            enqueue_callback(queue, job.id, after=queued)
+    elif callback_url:  # nothing to wait for
+        enqueue_callback(queue, job.id)
     return video.id, job.id
 
 

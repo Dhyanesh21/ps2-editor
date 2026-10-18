@@ -79,3 +79,4 @@ class RenderBody(Body):
     preview_720p: bool = False
     source_licence: str | None = None
     source_consent: str | None = None
+    callback_url: str | None = None  # told when the render ends, signed (see app/jobs/callbacks.py)

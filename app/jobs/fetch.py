@@ -29,7 +29,15 @@ from rq.timeouts import JobTimeoutException
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db import Job, get_session_factory
-from app.jobs.intake import Queue, _classify, claim_video, queue_kwargs, run_intake
+from app.jobs.intake import (
+    Queue,
+    _classify,
+    add_callback,
+    claim_video,
+    enqueue_callback,
+    queue_kwargs,
+    run_intake,
+)
 from app.logs import bind, configure_logging
 from app.media.config import MediaSettings
 from app.media.errors import MediaError
@@ -109,7 +117,7 @@ def _is_public(address: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
     )
 
 
-def _split(url: str) -> tuple[str, str, int, str]:
+def split_url(url: str) -> tuple[str, str, int, str]:
     """(scheme, host, port, path) of an http(s) URL, or URL_NOT_ALLOWED. No network."""
     try:
         parts = urlsplit(url)
@@ -134,7 +142,7 @@ def _split(url: str) -> tuple[str, str, int, str]:
 
 def check_url(url: str) -> None:
     """The cheap checks the route runs before queueing. Names are checked later, in the job."""
-    _split(url)
+    split_url(url)
 
 
 def _getaddrinfo(host: str, port: int) -> list[str]:
@@ -174,8 +182,22 @@ class _HttpResponse:
         self._connection.close()
 
 
-def pinned_open(scheme: str, ip: str, host: str, port: int, path: str, timeout_s: int) -> Response:
-    """GET `path` from `ip`, presenting `host` for TLS and the Host header."""
+def pinned_open(
+    scheme: str,
+    ip: str,
+    host: str,
+    port: int,
+    path: str,
+    timeout_s: int,
+    *,
+    method: str = "GET",
+    body: bytes | None = None,
+    headers: dict[str, str] | None = None,
+) -> Response:
+    """Send `method` `path` to `ip`, presenting `host` for TLS and the Host header.
+
+    A fetch only ever GETs; a callback POSTs a body with its own headers.
+    """
     sock = socket.create_connection((ip, port), timeout=timeout_s)
     if scheme == "https":
         sock = ssl.create_default_context().wrap_socket(sock, server_hostname=host)
@@ -184,13 +206,15 @@ def pinned_open(scheme: str, ip: str, host: str, port: int, path: str, timeout_s
     default = 443 if scheme == "https" else 80
     shown = f"[{host}]" if ":" in host else host
     connection.request(
-        "GET",
+        method,
         path,
+        body=body,
         headers={
             "Host": shown if port == default else f"{shown}:{port}",
             "User-Agent": USER_AGENT,
             "Accept": "*/*",
             "Accept-Encoding": "identity",  # the byte count we cap must be the file's own
+            **(headers or {}),
         },
     )
     return _HttpResponse(connection, connection.getresponse())
@@ -206,7 +230,7 @@ def download(
     opener: Opener = pinned_open,
 ) -> bytes:
     for _ in range(max_redirects + 1):
-        scheme, host, port, path = _split(url)
+        scheme, host, port, path = split_url(url)
         address = public_addresses(host, port, resolver)[0]
         try:
             response = opener(scheme, address, host, port, path, timeout_s)
@@ -252,15 +276,23 @@ def _read_body(response: Response, max_bytes: int) -> bytes:
 
 # ---------------- the job ----------------
 def submit_url(
-    session: Session, url: str, queue: Queue, *, job_timeout_s: int | None = None
+    session: Session,
+    url: str,
+    queue: Queue,
+    *,
+    job_timeout_s: int | None = None,
+    callback_url: str | None = None,
 ) -> str:
     """Check the URL's shape, record a job and queue the fetch. -> job_id. No network here."""
     check_url(url)
     job = Job(id=str(uuid.uuid4()), kind="intake")
     session.add(job)
+    add_callback(session, job.id, callback_url)
     session.commit()  # the worker must be able to find the row
     timeout = job_timeout_s or MediaSettings().intake_job_timeout_s
-    queue.enqueue(fetch_job, job.id, url, **queue_kwargs(timeout))
+    queued = queue.enqueue(fetch_job, job.id, url, **queue_kwargs(timeout))
+    if callback_url:
+        enqueue_callback(queue, job.id, after=queued)
     return job.id
 
 

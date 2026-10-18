@@ -41,7 +41,6 @@ from app.db import IdempotencyRecord
 HEADER = "Idempotency-Key"
 REPLAYED = "Idempotent-Replayed"
 _KEY = re.compile(r"^[\x21\x23-\x5b\x5d-\x7e]{1,255}$")  # printable ASCII, no space, quote or \
-SCOPE = ""  # becomes the caller once token auth exists
 
 clock: Callable[[], float] = time.time  # replaced in tests
 
@@ -167,6 +166,7 @@ class IdempotentRoute(APIRoute):
             if request.method != "POST" or key is None:
                 return await original(request)
             _check_key(key)
+            scope = getattr(request.state, "caller", "")  # set by ProtectedRoute
             settings = resolve(request, get_api_settings)
             sessions = resolve(request, get_sessions)
             query = request.scope["query_string"].decode("latin-1")
@@ -178,7 +178,7 @@ class IdempotentRoute(APIRoute):
                     return action(db)
 
             claimed: Claim = await run_in_threadpool(
-                with_db, lambda db: claim(db, SCOPE, key, wanted, settings)
+                with_db, lambda db: claim(db, scope, key, wanted, settings)
             )
             if claimed.kind == "reused":
                 raise ApiError("IDEMPOTENCY_KEY_REUSED", details={"header": HEADER})
@@ -190,14 +190,14 @@ class IdempotentRoute(APIRoute):
             try:
                 response = await original(request)
             except BaseException:
-                await run_in_threadpool(with_db, lambda db: release(db, SCOPE, key, wanted))
+                await run_in_threadpool(with_db, lambda db: release(db, scope, key, wanted))
                 raise
             if 200 <= response.status_code < 300:
                 await run_in_threadpool(
-                    with_db, lambda db: finish(db, SCOPE, key, wanted, response, settings)
+                    with_db, lambda db: finish(db, scope, key, wanted, response, settings)
                 )
             else:
-                await run_in_threadpool(with_db, lambda db: release(db, SCOPE, key, wanted))
+                await run_in_threadpool(with_db, lambda db: release(db, scope, key, wanted))
             return response
 
         return handler

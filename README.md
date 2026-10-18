@@ -55,12 +55,25 @@ Codes are UPPER_SNAKE_CASE. Add every new code to this table.
 | `METHOD_NOT_ALLOWED` | the framework, via `errors.install_handlers` | The path exists but not for that HTTP method. The `Allow` header lists the methods that work. Not retryable. |
 | `VIDEO_NOT_READY` | `jobs.sessions.create_session` | The video is still being processed (or was processed by an older version that did not keep its probe facts: upload it again). Not retryable as is; poll the intake job, then try again. |
 | `VALIDATION_FAILED` | API routes | The request body is missing, malformed, empty, or asks for both a file and a URL. `details.errors` lists what is wrong. |
-| `URL_NOT_ALLOWED` | `fetch.check_url`, `fetch.download` | The URL is not http/https, has a user name or password, or points (directly, by name or by redirect) at a non-public address. Not retryable. |
+| `URL_NOT_ALLOWED` | `fetch.check_url`, `fetch.download`, `callbacks.deliver` | The URL is not http/https, has a user name or password, or points (directly, by name or by redirect) at a non-public address. This covers `callback_url` too. Not retryable. |
 | `URL_FETCH_FAILED` | `fetch.download` | The URL could not be downloaded: name not found, connection failed, an HTTP error, too many redirects, an interrupted or empty body. Retryable when the cause was the network or a 408/425/429/5xx. |
 | `PAYLOAD_TOO_LARGE` | `fetch.download`, API upload, body-size middleware | The file is larger than `MAX_UPLOAD_BYTES` (upload) or `URL_MAX_BYTES` (URL), or another POST body is larger than `MAX_JSON_BYTES`. Not retryable. |
 | `TIMELINE_SOURCE_MISMATCH` | `render.submit_render` | A render was asked for with a timeline made from a different original than the video it names. Not retryable: the API never builds such a request itself, so this means a caller bug. |
 | `IDEMPOTENCY_KEY_REUSED` | `idempotency.IdempotentRoute` | The `Idempotency-Key` was already used for a different request (another path, query or body). Use a new key for a new request. Not retryable. |
 | `IDEMPOTENCY_IN_PROGRESS` | `idempotency.IdempotentRoute` | A request with the same `Idempotency-Key` and the same content is still running. Retryable: send it again shortly and the finished answer is replayed. |
+| `UNAUTHORIZED` | `auth.authenticate` | The `Authorization: Bearer <token>` header is missing, malformed or wrong, or the server has no `API_TOKEN` set (it then refuses everyone). The answer is the same in every case. Not retryable until the token is fixed. |
+| `RATE_LIMITED` | `ratelimit.check` | The caller sent more than `RATE_LIMIT_REQUESTS` requests in the current `RATE_LIMIT_WINDOW_S` window. `Retry-After` (and `details.retry_after_s`) say how many seconds to wait. Retryable. |
 | `INTERNAL_ERROR` | `correlation.CorrelationMiddleware` | Something unexpected broke while serving a request. `details.correlation_id` is the `X-Correlation-Id` to quote: the cause is in the server log under that id, never in the response. Not retryable as is. A failed job whose stored code is missing or unknown also shows this. |
 
 The history functions raise these as `HistoryError`, replay raises `ReplayError`, timemap raises `TimeMapError`, the object store raises `StorageError` and the media code raises `MediaError` (which also carries `.retryable`) and the language code raises `LanguageError` (also carries `.message`); all carry the code in `.code`. Every error leaves the API as `{"error": {"code", "message", "retryable", "details"}}`; a failed job shows the same four fields in its `error`. The status, the `retryable` flag and the message of each code come from one table in `app/api/errors.py`, and `tests/unit/test_error_registry.py` checks that table against this one and against every code raised in `app/`.
+
+## Callbacks
+
+`POST /api/v1/videos` and `POST /api/v1/sessions/{id}/render` accept an optional `callback_url`
+(http or https, a public address). When the job ends, the service POSTs the same JSON that
+`GET /api/v1/jobs/{job_id}` returns, with `X-IncuBrix-Signature: sha256=<hex>`: HMAC-SHA256 of the
+raw body under `CALLBACK_HMAC_KEY`. Check it over the bytes you received, with a constant-time
+compare. Delivery is best effort: 5xx, 408, 425, 429 and network errors are retried up to
+`CALLBACK_MAX_ATTEMPTS` times with a doubling wait; a redirect or any other 4xx is not. After the
+last try the callback is dropped, and it never changes the job. A receiver can see one callback
+twice, so dedupe on `job_id`; if none arrives, `GET` the job. See ADR-0007.

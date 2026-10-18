@@ -98,6 +98,8 @@ ERRORS: dict[str, ErrorSpec] = {
     "IDEMPOTENCY_IN_PROGRESS": ErrorSpec(
         409, True, "A request with that Idempotency-Key is still running."
     ),
+    "UNAUTHORIZED": ErrorSpec(401, False, "A valid API token is required."),
+    "RATE_LIMITED": ErrorSpec(429, True, "Too many requests. Wait a moment and try again."),
     "INTERNAL_ERROR": ErrorSpec(500, False, "Something went wrong on our side."),
 }
 
@@ -126,12 +128,14 @@ class ApiError(Exception):
         *,
         retryable: bool | None = None,
         details: dict[str, Any] | None = None,
+        headers: dict[str, str] | None = None,
     ) -> None:
         super().__init__(code)
         self.code = code
         self.message = message
         self.retryable = retryable
         self.details = details or {}
+        self.headers = headers or {}  # WWW-Authenticate on a 401, Retry-After on a 429
 
 
 def error_body(
@@ -166,7 +170,10 @@ def respond(
 def install_handlers(app: FastAPI) -> None:
     @app.exception_handler(ApiError)
     async def _api(request: Request, error: ApiError) -> JSONResponse:
-        return respond(error.code, error.message, error.retryable, error.details)
+        reply = respond(error.code, error.message, error.retryable, error.details)
+        for name, value in error.headers.items():
+            reply.headers[name] = value
+        return reply
 
     @app.exception_handler(ServiceError)
     async def _service(request: Request, error: ServiceError) -> JSONResponse:

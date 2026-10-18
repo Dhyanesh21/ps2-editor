@@ -20,7 +20,7 @@ from app.api.main import app as real_app
 from app.api.storage_deps import require_store
 from app.db import init_db, make_engine
 from app.storage.memory import InMemoryObjectStore
-from tests.fixtures.api import FakeQueue
+from tests.fixtures.api import TOKEN, FakeQueue, FakeRedis
 
 KIB = 1024
 MIB = 1024 * KIB
@@ -44,7 +44,13 @@ def drive(
     content_type: str = "application/octet-stream",
     method: str = "POST",
 ) -> Result:
-    headers = [(b"content-type", content_type.encode())]
+    headers = [
+        (b"content-type", content_type.encode()),
+        (
+            b"authorization",
+            f"Bearer {TOKEN}".encode(),
+        ),  # the real app needs it; small_app ignores it
+    ]
     if declare_length:
         headers.append((b"content-length", str(sum(map(len, chunks))).encode()))
     scope: Scope = {
@@ -209,11 +215,13 @@ def test_an_accepted_upload_leaves_no_temporary_file_behind(
 def small_upload_limit(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """MAX_UPLOAD_BYTES=4096 on the real app, with fakes for what its routes depend on."""
     monkeypatch.setenv("MAX_UPLOAD_BYTES", "4096")
+    monkeypatch.setenv("API_TOKEN", TOKEN)
     deps.get_api_settings.cache_clear()
     engine = make_engine("sqlite://")
     init_db(engine)
     real_app.dependency_overrides[deps.get_sessions] = lambda: sessionmaker(engine)
     real_app.dependency_overrides[deps.get_queue] = FakeQueue
+    real_app.dependency_overrides[deps.get_rate_store] = FakeRedis
     real_app.dependency_overrides[require_store] = InMemoryObjectStore
     yield
     real_app.dependency_overrides.clear()

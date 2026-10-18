@@ -11,8 +11,10 @@ from typing import Any
 import pytest
 
 from app.api import idempotency
+from app.api.auth import caller_id
 from app.api.settings import ApiSettings
 from app.db import IdempotencyRecord, Job
+from tests.fixtures.api import TOKEN
 from tests.unit.test_api_routes import (  # noqa: F401
     V1,
     VIDEO_BYTES,
@@ -169,7 +171,9 @@ def test_a_duplicate_while_the_first_is_running_is_a_retryable_conflict(api: Api
     path = f"/sessions/{session_id}/render"
     request_hash = idempotency.request_hash("POST", f"{V1}{path}", b"")
     with api.sessions() as db:
-        assert idempotency.claim(db, "", KEY["Idempotency-Key"], request_hash, ApiSettings())
+        assert idempotency.claim(
+            db, caller_id(TOKEN), KEY["Idempotency-Key"], request_hash, ApiSettings()
+        )
 
     response = render(api, session_id, KEY)
 
@@ -253,7 +257,11 @@ def test_the_record_keeps_the_answer_and_a_hash_not_the_body(api: Api) -> None:
     answer = render(api, session_id, KEY, source_licence="private licence text")
 
     [record] = keys(api)
-    assert (record.scope, record.key, record.state) == ("", KEY["Idempotency-Key"], "done")
+    assert (record.scope, record.key, record.state) == (
+        caller_id(TOKEN),
+        KEY["Idempotency-Key"],
+        "done",
+    )
     assert record.status_code == 202 and record.body == answer.json()
     assert len(record.request_hash) == 64
     assert "private licence text" not in json.dumps([record.request_hash, record.body])
