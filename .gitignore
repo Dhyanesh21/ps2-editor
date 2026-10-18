@@ -1,5 +1,6 @@
 docs/CLAUDE_CODE_PLAYBOOK.md
 docs/Assessment2_NagaDhyanesh.xlsx
+docs/brief/
 __pycache__/
 *.pyc
 *:Zone.Identifier
@@ -11,3 +12,4 @@ LEARNING.md
 *.egg-info/
 samples/
 samples/
+docs/HANDOFF.md

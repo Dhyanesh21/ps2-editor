@@ -1,7 +1,7 @@
 """Bleep and mute (M2): the sound under a word's output frames is replaced or silenced.
 
-The spans in the Timeline are built by hand here: replay() does not emit audio effects yet
-(docs/HANDOFF.md), so these tests prove the render half only.
+The spans in the Timeline are built by hand here, so these tests prove the render half only.
+test_effects_from_replay.py takes the spans from replay().
 """
 
 from array import array

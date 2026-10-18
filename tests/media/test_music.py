@@ -1,6 +1,6 @@
 """Music (M2): a seeded generator, and ducking under speech with sidechaincompress.
 
-The Timeline's `music` is built by hand here: replay() does not emit it yet (docs/HANDOFF.md).
+The Timeline's `music` is built by hand here; replay() builds the same entries (tests/unit/test_replay_effects.py).
 """
 
 import hashlib
