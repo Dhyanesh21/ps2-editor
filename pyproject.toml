@@ -13,6 +13,7 @@ dependencies = [
     "rq",
     "redis",
     "psycopg[binary]",
+    "sqlalchemy>=2.0",
     "boto3",
     "pydantic-settings",
 ]

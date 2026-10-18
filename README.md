@@ -31,6 +31,7 @@ Codes are UPPER_SNAKE_CASE. Add every new code to this table.
 | `STT_AUTH_FAILED` | `stt.DeepgramSTT`, `stt.get_stt` | No Deepgram API key is configured, or the service rejected it (401 or 403). Not retryable until the key is fixed. |
 | `STT_BAD_RESPONSE` | `stt.map_deepgram`, `stt.MockSTT`, `stt.DeepgramSTT.transcribe` | The service answered in a form we cannot use: not JSON, a missing or wrong-typed field, words out of order, or another 4xx such as 400 or 413. Not retryable. |
 | `NO_SPEECH_DETECTED` | `stt.map_deepgram` | The speech-to-text answer contains no words. Not retryable: the audio has no speech. |
+| `INTAKE_INTERNAL_ERROR` | `intake.run_intake` | Something unexpected broke while processing an upload. The details stay in the worker log, not in the job. Not retryable: report it. |
 | `WORD_TIMING_CLAMPED` | `stt.map_deepgram` (a transcript warning, not an exception) | A word's end ran into the next word (seen on nova-3), so its end was trimmed to the next word's start. The words and their text are unchanged. |
 
 The history functions raise these as `HistoryError`, replay raises `ReplayError`, timemap raises `TimeMapError`, the object store raises `StorageError` and the media code raises `MediaError` (which also carries `.retryable`); all carry the code in `.code`.

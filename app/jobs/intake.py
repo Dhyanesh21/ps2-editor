@@ -1,0 +1,148 @@
+"""Intake: original -> probe/normalise -> speech to text -> transcript + silence map -> ready.
+
+`submit_upload` is what the API calls; `run_intake` is the job body with every dependency
+injected, so tests call it directly. `intake_job` is the RQ entry point that wires the real ones.
+Progress is committed after each stage finishes, so a second session always sees how far we got.
+"""
+
+import hashlib
+import json
+import tempfile
+import uuid
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any, Protocol
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.db import Job, TranscriptRecord, Video, get_session_factory
+from app.media.config import MediaSettings
+from app.media.errors import MediaError
+from app.media.normalise import normalise
+from app.media.stt import SttProvider, get_stt
+from app.storage import get_store
+from app.storage.base import ObjectStore, StorageError
+from app.storage.sources import put_source, source_key
+
+INTERNAL_ERROR = "INTAKE_INTERNAL_ERROR"
+_RETRYABLE_STORAGE = {"STORAGE_UNAVAILABLE"}
+
+
+class Queue(Protocol):
+    def enqueue(self, func: Callable[..., Any], *args: Any) -> Any: ...
+
+
+def video_id_for(sha256_hex: str) -> str:
+    return f"v_{sha256_hex[:16]}"
+
+
+def submit_upload(
+    session: Session, store: ObjectStore, data: bytes, queue: Queue
+) -> tuple[str, str]:
+    """Store the original, find or create its video, and queue an intake. -> (video_id, job_id)."""
+    put_source(store, data)
+    sha = hashlib.sha256(data).hexdigest()
+    video = session.scalar(select(Video).where(Video.sha256 == sha))
+    if video is None:
+        video = Video(id=video_id_for(sha), sha256=sha, status="pending")
+        session.add(video)
+    elif video.status == "failed":
+        video.status = "pending"  # the same bytes were sent again: try again
+
+    job = Job(id=str(uuid.uuid4()), kind="intake", video_id=video.id)
+    if video.status == "ready":  # dedupe: the work is already done
+        job.status, job.progress = "done", 100
+    session.add(job)
+    session.commit()
+    if job.status == "queued":  # only after the commit, so the worker can find the rows
+        queue.enqueue(intake_job, job.id)
+    return video.id, job.id
+
+
+def run_intake(
+    job_id: str,
+    *,
+    session_factory: "sessionmaker[Session]",
+    store: ObjectStore,
+    stt: SttProvider,
+    work_dir: Path,
+) -> None:
+    with session_factory() as session:
+        job = session.get(Job, job_id)
+        if job is None or job.video_id is None:
+            raise ValueError(f"unknown intake job {job_id!r}")
+        video = session.get(Video, job.video_id)
+        assert video is not None
+        try:
+            _run_stages(session, job, video, store, stt, work_dir)
+        except Exception as error:  # noqa: BLE001 - every failure becomes a code on the job
+            session.rollback()
+            code, retryable = _classify(error)
+            job.status, job.error_code, job.retryable = "failed", code, retryable
+            if not retryable:
+                video.status = "failed"
+            session.commit()
+
+
+def _classify(error: Exception) -> tuple[str, bool]:
+    if isinstance(error, MediaError):
+        return error.code, error.retryable
+    if isinstance(error, StorageError):
+        return error.code, error.code in _RETRYABLE_STORAGE
+    return INTERNAL_ERROR, False  # unknown: never echo its message into the job row
+
+
+def _advance(session: Session, job: Job, progress: int) -> None:
+    job.status, job.progress = "running", progress
+    session.commit()
+
+
+def _run_stages(
+    session: Session,
+    job: Job,
+    video: Video,
+    store: ObjectStore,
+    stt: SttProvider,
+    work_dir: Path,
+) -> None:
+    with tempfile.TemporaryDirectory(dir=work_dir) as tmp:
+        scratch = Path(tmp)
+        source = scratch / "original"
+        source.write_bytes(store.get_bytes(source_key(video.sha256)))
+        _advance(session, job, 10)
+
+        media = normalise(source, scratch)
+        _advance(session, job, 30)
+
+        transcript = stt.transcribe(media.wav_path)
+        _advance(session, job, 70)
+
+        # One commit: the video is "ready" exactly when its transcript row exists.
+        session.merge(
+            TranscriptRecord(
+                video_id=video.id,
+                json={
+                    "words": json.loads(transcript.canonical_json()),
+                    "warnings": [*media.warnings, *transcript.warnings],
+                    "silences": [[s.start_ms, s.end_ms] for s in media.silences],
+                },
+            )
+        )
+        video.duration_ms = media.probe.duration_ms
+        video.fps_num = media.probe.fps.numerator
+        video.fps_den = media.probe.fps.denominator
+        video.status = "ready"
+        job.status, job.progress = "done", 100
+        session.commit()
+
+
+def intake_job(job_id: str) -> None:
+    """RQ entry point."""
+    run_intake(
+        job_id,
+        session_factory=get_session_factory(),
+        store=get_store(),
+        stt=get_stt(MediaSettings()),
+        work_dir=Path(tempfile.gettempdir()),
+    )

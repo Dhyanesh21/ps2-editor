@@ -1,0 +1,104 @@
+"""Tables for the intake flow. Created at startup with `create_all` (ADR-0003: no Alembic yet).
+
+Nothing here is a timeline, so ids and statuses are plain strings. Positions inside the
+transcript JSON are integer milliseconds in ORIGINAL time, like everywhere else.
+"""
+
+from functools import lru_cache
+from typing import Any
+
+from pydantic_settings import BaseSettings
+from sqlalchemy import JSON, Engine, ForeignKey, String, create_engine, event
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import (
+    DeclarativeBase,
+    Mapped,
+    Session,
+    mapped_column,
+    relationship,
+    sessionmaker,
+)
+from sqlalchemy.pool import StaticPool
+
+# JSONB on Postgres (indexable), plain JSON elsewhere (SQLite in unit tests).
+JsonDoc = JSON().with_variant(JSONB(), "postgresql")
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class Video(Base):
+    __tablename__ = "videos"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    sha256: Mapped[str] = mapped_column(String(64), unique=True)
+    duration_ms: Mapped[int | None]
+    fps_num: Mapped[int | None]
+    fps_den: Mapped[int | None]
+    status: Mapped[str] = mapped_column(String(16), default="pending")  # pending|ready|failed
+
+
+class TranscriptRecord(Base):
+    __tablename__ = "transcripts"
+
+    video_id: Mapped[str] = mapped_column(ForeignKey("videos.id"), primary_key=True)
+    # Not read anywhere: it tells the unit of work to INSERT the video before its transcript.
+    video: Mapped[Video] = relationship()
+    # {"words": [...], "warnings": [...], "silences": [[start_ms, end_ms], ...]}
+    json: Mapped[dict[str, Any]] = mapped_column(JsonDoc)
+
+
+class Job(Base):
+    __tablename__ = "jobs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(32))
+    status: Mapped[str] = mapped_column(String(16), default="queued")  # queued|running|done|failed
+    progress: Mapped[int] = mapped_column(default=0)  # 0-100
+    error_code: Mapped[str | None] = mapped_column(String(64))
+    retryable: Mapped[bool] = mapped_column(default=False)
+    video_id: Mapped[str | None] = mapped_column(ForeignKey("videos.id"))
+    video: Mapped[Video | None] = relationship()  # same reason as TranscriptRecord.video
+
+
+class DatabaseSettings(BaseSettings):
+    """Read from the environment only (DATABASE_URL)."""
+
+    database_url: str = ""
+
+
+def sqlalchemy_url(url: str) -> str:
+    """`postgresql://` would select psycopg2; the installed driver is psycopg 3."""
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg://" + url.removeprefix("postgresql://")
+    return url
+
+
+def make_engine(url: str) -> Engine:
+    url = sqlalchemy_url(url)
+    if url.startswith("sqlite"):
+        if url == "sqlite://":  # in-memory: every session must share the one connection
+            engine = create_engine(
+                url, poolclass=StaticPool, connect_args={"check_same_thread": False}
+            )
+        else:
+            engine = create_engine(url)
+        # SQLite ignores foreign keys unless asked; Postgres never does. Match Postgres.
+        event.listen(engine, "connect", lambda conn, _: conn.execute("PRAGMA foreign_keys=ON"))
+        return engine
+    return create_engine(url, pool_pre_ping=True)
+
+
+def init_db(engine: Engine) -> None:
+    Base.metadata.create_all(engine)  # idempotent: existing tables are left alone
+
+
+@lru_cache
+def get_session_factory() -> "sessionmaker[Session]":
+    url = DatabaseSettings().database_url
+    if not url:
+        raise ValueError("DATABASE_URL is not set")
+    engine = make_engine(url)
+    init_db(engine)
+    return sessionmaker(engine, expire_on_commit=False)
