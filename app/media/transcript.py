@@ -2,11 +2,15 @@
 
 Identity (`sha256`) covers the words only. Sentences are derived data (app/media/sentences.py)
 and never feed this hash, so changing a segmentation rule cannot change a transcript's identity.
+
+A Transcript is always well ordered: words start in order, none runs into the next, and none
+ends before it starts. Provider adapters repair what a provider got wrong before building one,
+so consumers (cuts, captions, mutes) can rely on this.
 """
 
 import hashlib
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 def word_id(position: int) -> str:
@@ -27,11 +31,24 @@ class Word:
 @dataclass(frozen=True)
 class Transcript:
     words: tuple[Word, ...]
+    # Notes from the adapter (for example that timings were trimmed). Not part of identity.
+    warnings: tuple[str, ...] = field(default=(), compare=False)
 
     def __post_init__(self) -> None:
+        previous: Word | None = None
         for position, word in enumerate(self.words, start=1):
             if word.id != word_id(position):
                 raise ValueError(f"word {position} must have id {word_id(position)}, got {word.id}")
+            if previous is not None:
+                if word.start_ms < previous.start_ms:
+                    raise ValueError(f"word {word.id} starts before the previous word starts")
+                if word.start_ms < previous.end_ms:
+                    raise ValueError(f"word {previous.id} overlaps the next word {word.id}")
+            if word.end_ms < word.start_ms:
+                raise ValueError(f"word {word.id} ends before it starts")
+            if word.start_ms < 0:
+                raise ValueError(f"word {word.id} starts at a negative time")
+            previous = word
 
     def canonical_json(self) -> str:
         """Sorted keys, no spaces, non-ASCII kept: the same recipe as the timeline hash."""

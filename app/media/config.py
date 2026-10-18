@@ -1,8 +1,11 @@
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings
+
+from app.media.sentences import SentenceRules
 
 
 class MediaSettings(BaseSettings):
-    """Read from the environment (SILENCE_NOISE_DB, SILENCE_MIN_MS, MEDIA_TOOL_TIMEOUT_S).
+    """Read from the environment (SILENCE_NOISE_DB, STT_PROVIDER, DEEPGRAM_API_KEY, and so on).
 
     These control silence *detection* only; the 250 ms silence shortening is a resolver rule.
     """
@@ -10,3 +13,22 @@ class MediaSettings(BaseSettings):
     silence_noise_db: int = -30
     silence_min_ms: int = 300
     media_tool_timeout_s: int = 600
+
+    # Speech to text. An empty STT_PROVIDER means: deepgram if a key is set, otherwise the mock.
+    stt_provider: str = ""
+    stt_model: str = "nova-2"  # ADR-0002: nova-3 drops filler words on our recordings
+    deepgram_api_key: SecretStr = SecretStr("")
+    stt_mock_fixture: str = "tests/fixtures/deepgram_sample.json"
+    stt_timeout_s: int = 600
+
+    # Sentence segmentation bounds (rule version 1); the values used are recorded in each index.
+    sentence_max_words: int = 40
+    sentence_max_ms: int = 15000
+    sentence_min_words: int = 3
+
+    def sentence_rules(self) -> SentenceRules:
+        return SentenceRules(
+            max_words=self.sentence_max_words,
+            max_ms=self.sentence_max_ms,
+            min_words=self.sentence_min_words,
+        )

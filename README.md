@@ -23,9 +23,14 @@ Codes are UPPER_SNAKE_CASE. Add every new code to this table.
 | `STORAGE_UNAVAILABLE` | `ObjectStore` methods | The store could not be reached (connection refused, timeout, DNS) or failed in some other unexpected way. Storage-dependent API routes answer 503 with this code. |
 | `STORAGE_ACCESS_DENIED` | `ObjectStore` methods, `ensure_bucket` | The store refused our credentials or permissions (401/403). A missing bucket is only created on a real 404, never on this. |
 | `NO_AUDIO_TRACK` | `normalise.normalise`, `extract_wav` | The video has no audio stream, so there is nothing to transcribe. Not retryable: the same file will always fail, the user must upload a video with sound. |
-| `UNREADABLE_MEDIA` | `probe.probe` | ffprobe cannot read the file as a video (not a media file, no video stream, no usable frame rate or duration). Not retryable. |
+| `UNREADABLE_MEDIA` | `probe.probe`, `stt.DeepgramSTT.transcribe` | ffprobe cannot read the file as a video (not a media file, no video stream, no usable frame rate or duration). Not retryable. |
 | `MEDIA_TOOL_FAILED` | `probe.probe`, `normalise.*` | ffmpeg or ffprobe is missing, timed out, crashed, or lacks the `libx264` or `aac` encoder. Retryable: an operator can fix the install and the same upload then works. |
 | `VFR_NORMALISED` | `normalise.normalise` (a result warning, not an exception) | The file had a variable frame rate, so a constant-frame-rate working copy was made. The original is untouched. |
 | `AUDIO_OFFSET_ALIGNED` | `normalise.normalise` (a result warning, not an exception) | The audio started a frame or more away from the first video frame, so the WAV was padded or trimmed to put every audio time on the video clock. |
+| `STT_PROVIDER_UNAVAILABLE` | `stt.DeepgramSTT.transcribe` | The speech-to-text service could not be reached, timed out, or answered 408, 429 or 5xx. Retryable: the same audio can be sent again later. |
+| `STT_AUTH_FAILED` | `stt.DeepgramSTT`, `stt.get_stt` | No Deepgram API key is configured, or the service rejected it (401 or 403). Not retryable until the key is fixed. |
+| `STT_BAD_RESPONSE` | `stt.map_deepgram`, `stt.MockSTT`, `stt.DeepgramSTT.transcribe` | The service answered in a form we cannot use: not JSON, a missing or wrong-typed field, words out of order, or another 4xx such as 400 or 413. Not retryable. |
+| `NO_SPEECH_DETECTED` | `stt.map_deepgram` | The speech-to-text answer contains no words. Not retryable: the audio has no speech. |
+| `WORD_TIMING_CLAMPED` | `stt.map_deepgram` (a transcript warning, not an exception) | A word's end ran into the next word (seen on nova-3), so its end was trimmed to the next word's start. The words and their text are unchanged. |
 
 The history functions raise these as `HistoryError`, replay raises `ReplayError`, timemap raises `TimeMapError`, the object store raises `StorageError` and the media code raises `MediaError` (which also carries `.retryable`); all carry the code in `.code`.
