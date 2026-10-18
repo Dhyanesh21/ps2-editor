@@ -1,0 +1,632 @@
+"""Resolver (M4): Intent + Timeline + Transcript -> Operations, or a Clarification, or an error.
+
+Fixture: tests/fixtures/fake_transcript.py (60 s, 30 fps, 'pricing' x3, 'cost' x1).
+Times in the expectations are ORIGINAL ms unless a test says otherwise.
+"""
+
+import itertools
+from fractions import Fraction
+
+import pytest
+
+from app.engine.history import History, add_group, toggle_off
+from app.engine.models import (
+    CaptionRef,
+    Clarification,
+    EditRef,
+    Intent,
+    OpCaption,
+    OpCut,
+    Operation,
+    OpMute,
+    OpSpeed,
+    OpStyle,
+    Style,
+    TimeTarget,
+    TopicTarget,
+    VagueTarget,
+    WholeVideo,
+    WordsTarget,
+)
+from app.engine.resolver import format_time, resolve_edit_ref, resolve_intent
+from app.engine.validator import LanguageError
+from app.parser.timeexpr import parse
+from tests.fixtures.fake_transcript import (
+    VIEW,
+    caption,
+    cut,
+    history_of,
+    speed,
+    timeline_of,
+    wid,
+)
+
+
+def run(
+    intent: Intent,
+    instruction: str = "do it",
+    *,
+    history: History | None = None,
+    fps: Fraction = Fraction(30),
+    choice: str | None = None,
+    scores: dict[str, float] | None = None,
+    part_index: int = 0,
+) -> list[Operation] | Clarification:
+    history = history if history is not None else history_of()
+    return resolve_intent(
+        intent,
+        instruction=instruction,
+        part_index=part_index,
+        timeline=timeline_of(history, fps),
+        view=VIEW,
+        history=history,
+        parse_time=parse,
+        choice=choice,
+        scores=scores,
+    )
+
+
+def ops(result: list[Operation] | Clarification) -> list[Operation]:
+    assert isinstance(result, list), f"expected operations, got {result!r}"
+    return result
+
+
+def cuts(result: list[Operation] | Clarification) -> list[tuple[int, int]]:
+    out = []
+    for op in ops(result):
+        assert isinstance(op, OpCut)
+        out.append(op.src_ms)
+    return out
+
+
+def clar(result: list[Operation] | Clarification) -> Clarification:
+    assert isinstance(result, Clarification), f"expected a question, got {result!r}"
+    return result
+
+
+def code_of(intent: Intent, instruction: str = "do it", **kw: object) -> str:
+    with pytest.raises(LanguageError) as error:
+        run(intent, instruction, **kw)  # type: ignore[arg-type]
+    return error.value.code
+
+
+def cut_time(text: str) -> Intent:
+    return Intent(op="cut", target=TimeTarget(time_text=text))
+
+
+def named_history(*pairs: tuple[str, list[Operation]]) -> History:
+    history = History()
+    for instruction, group_ops in pairs:
+        history = add_group(history, instruction, group_ops)
+    return history
+
+
+# ---------------- format_time ----------------
+@pytest.mark.parametrize(
+    ("ms", "want"),
+    [(0, "0:00"), (7500, "0:07"), (61_000, "1:01"), (599_999, "9:59"), (3_661_000, "1:01:01")],
+)
+def test_format_time(ms: int, want: str) -> None:
+    assert format_time(ms) == want
+
+
+# ---------------- time targets ----------------
+def test_cut_a_current_time_range() -> None:
+    result = run(cut_time("from 0:10 to 0:20"), "cut from 0:10 to 0:20")
+    assert cuts(result) == [(10_000, 20_000)]
+    why = ops(result)[0].why
+    assert why.instruction == "cut from 0:10 to 0:20"
+    assert why.matched == "from 0:10 to 0:20"
+    assert why.time_policy == "current_output"
+    assert why.snapped_ms is None  # 10000 and 20000 ms are exact frames at 30 fps
+
+
+def test_original_time_only_when_the_instruction_says_so() -> None:
+    result = run(cut_time("from 0:10 to 0:20"), "cut from 0:10 to 0:20 in the original")
+    assert ops(result)[0].why.time_policy == "original"
+
+
+def test_original_time_ignores_earlier_edits() -> None:
+    history = history_of([cut(20_000, 30_000)])
+    result = run(cut_time("from 0:25 to 0:35"), "cut 0:25 to 0:35 in the original", history=history)
+    assert cuts(result) == [(25_000, 35_000)]
+
+
+def test_current_time_after_a_cut_skips_the_hole() -> None:
+    # original 20-30 s is gone, so current 20 s is original 30 s
+    history = history_of([cut(20_000, 30_000)])
+    result = run(cut_time("from 0:15 to 0:25"), history=history)
+    assert cuts(result) == [(15_000, 20_000), (30_000, 35_000)]
+
+
+def test_a_range_over_three_segments_gives_one_cut_per_piece_sharing_boundaries() -> None:
+    # original 20-30 s plays at 2x, so the video has three segments in a row
+    history = history_of([speed(20_000, 30_000, 2)])
+    result = cuts(run(cut_time("from 0:15 to 0:30"), history=history))
+    assert result == [(15_000, 20_000), (20_000, 30_000), (30_000, 35_000)]
+    assert all(a[1] == b[0] for a, b in itertools.pairwise(result))
+
+
+def test_the_last_n_seconds() -> None:
+    assert cuts(run(cut_time("the last 10 seconds"))) == [(50_000, 60_000)]
+
+
+def test_everything_after() -> None:
+    assert cuts(run(cut_time("everything after 0:50"))) == [(50_000, 60_000)]
+
+
+def test_the_first_n_seconds() -> None:
+    assert cuts(run(cut_time("the first 30 seconds"))) == [(0, 30_000)]
+
+
+@pytest.mark.parametrize("text", ["from 1:30 to 1:40", "from 0:50 to 2:00"])
+def test_a_range_outside_the_video_is_out_of_range(text: str) -> None:
+    assert code_of(cut_time(text)) == "OUT_OF_RANGE"
+
+
+def test_out_of_range_uses_the_current_length_not_the_original() -> None:
+    history = history_of([cut(20_000, 30_000)])  # 50 s left
+    assert code_of(cut_time("from 0:45 to 0:55"), history=history) == "OUT_OF_RANGE"
+
+
+def test_a_phrase_with_no_time_is_nothing_to_target() -> None:
+    assert code_of(cut_time("banana")) == "NOTHING_TO_TARGET"
+
+
+def test_two_times_in_one_phrase_is_nothing_to_target() -> None:
+    assert code_of(cut_time("0:10-0:20 and 0:30-0:40")) == "NOTHING_TO_TARGET"
+
+
+def test_a_cut_needs_a_range_not_a_point() -> None:
+    assert code_of(cut_time("at 0:10")) == "NOTHING_TO_TARGET"
+
+
+# ---------------- target kinds ----------------
+def test_no_target_and_vague_targets_are_nothing_to_target() -> None:
+    assert code_of(Intent(op="cut")) == "NOTHING_TO_TARGET"
+    assert code_of(Intent(op="cut", target=VagueTarget(hint="the boring part"))) == (
+        "NOTHING_TO_TARGET"
+    )
+
+
+def test_a_target_that_makes_no_sense_for_the_op_is_unsupported() -> None:
+    assert code_of(Intent(op="cut", target=CaptionRef(hint="it"))) == "UNSUPPORTED"
+
+
+def test_ops_the_resolver_does_not_handle_are_unsupported() -> None:
+    assert code_of(Intent(op="music")) == "UNSUPPORTED"
+
+
+# ---------------- words ----------------
+def test_an_exact_quote_with_one_hit() -> None:
+    result = run(Intent(op="cut", target=WordsTarget(quote="welcome to everyone")))
+    assert cuts(result) == [(3_000, 7_000)]
+    assert ops(result)[0].why.matched == "welcome to everyone"
+
+
+def test_quotes_ignore_case_and_punctuation() -> None:
+    result = run(Intent(op="cut", target=WordsTarget(quote="Welcome, TO everyone!")))
+    assert cuts(result) == [(3_000, 7_000)]
+
+
+def test_a_quote_across_a_sentence_boundary() -> None:
+    result = run(Intent(op="cut", target=WordsTarget(quote="tools for teams")))
+    assert cuts(result) == [(18_000, 22_000)]
+
+
+def test_cost_appears_once() -> None:
+    result = run(Intent(op="cut", target=WordsTarget(quote="cost")))
+    assert cuts(result) == [(30_000, 31_000)]
+
+
+def test_pricing_three_times_is_a_question_with_three_options() -> None:
+    question = clar(run(Intent(op="cut", target=WordsTarget(quote="pricing")), part_index=2))
+    assert question.part_index == 2
+    assert "pricing" in question.question
+    assert [o.option_id for o in question.options] == [
+        "o_w_0007_w_0007",
+        "o_w_0017_w_0017",
+        "o_w_0033_w_0033",
+    ]
+    assert ["0:09", "0:24", "0:48"] == [o.label.split()[0] for o in question.options]
+    assert all("pricing" in o.label for o in question.options)  # the 'cost' word is not offered
+
+
+def test_a_choice_picks_that_hit() -> None:
+    intent = Intent(op="cut", target=WordsTarget(quote="pricing"))
+    result = run(intent, choice="o_w_0017_w_0017")
+    assert cuts(result) == [(24_000, 25_000)]
+    assert "o_w_0017_w_0017" in (ops(result)[0].why.decided_by or "")
+
+
+def test_a_choice_that_is_not_an_option_is_nothing_to_target() -> None:
+    intent = Intent(op="cut", target=WordsTarget(quote="pricing"))
+    assert code_of(intent, choice="o_w_0001_w_0001") == "NOTHING_TO_TARGET"
+
+
+def test_a_quote_that_is_not_spoken() -> None:
+    assert code_of(Intent(op="cut", target=WordsTarget(quote="unicorn"))) == "NOTHING_TO_TARGET"
+
+
+def test_a_quote_only_in_cut_content_is_words_not_in_edit() -> None:
+    history = history_of([cut(0, 30_000)])
+    intent = Intent(op="cut", target=WordsTarget(quote="welcome to everyone"))
+    assert code_of(intent, history=history) == "WORDS_NOT_IN_EDIT"
+
+
+def test_hits_in_cut_content_are_not_offered() -> None:
+    history = history_of([cut(0, 30_000)])  # removes pricing #1 and #2
+    result = run(Intent(op="cut", target=WordsTarget(quote="pricing")), history=history)
+    assert cuts(result) == [(48_000, 49_000)]
+
+
+# ---------------- topic ----------------
+def test_topic_pricing_is_a_question_over_sentences() -> None:
+    question = clar(run(Intent(op="cut", target=TopicTarget(query="pricing"))))
+    assert [o.option_id for o in question.options] == [
+        "o_w_0006_w_0010",
+        "o_w_0016_w_0020",
+        "o_w_0031_w_0035",
+    ]
+
+
+def test_topic_choice_cuts_that_sentence() -> None:
+    result = run(Intent(op="cut", target=TopicTarget(query="pricing")), choice="o_w_0016_w_0020")
+    assert cuts(result) == [(22_500, 29_500)]
+
+
+def test_topic_with_no_word_match_and_no_scores_is_nothing_to_target() -> None:
+    assert code_of(Intent(op="cut", target=TopicTarget(query="price"))) == "NOTHING_TO_TARGET"
+
+
+def test_topic_falls_back_to_scores_when_no_word_matches() -> None:
+    scores = {"s_0005": 0.9, "s_0001": 0.1}
+    result = run(Intent(op="cut", target=TopicTarget(query="price")), scores=scores)
+    assert cuts(result) == [(30_000, 37_000)]
+    assert (ops(result)[0].why.decided_by or "").startswith("decider.score=")
+    assert "0.9" in (ops(result)[0].why.decided_by or "")
+
+
+def test_scores_below_the_threshold_find_nothing() -> None:
+    intent = Intent(op="cut", target=TopicTarget(query="price"))
+    assert code_of(intent, scores={"s_0005": 0.69}) == "NOTHING_TO_TARGET"
+
+
+def test_two_scores_over_the_threshold_are_a_question() -> None:
+    intent = Intent(op="cut", target=TopicTarget(query="price"))
+    question = clar(run(intent, scores={"s_0005": 0.9, "s_0002": 0.8, "s_0001": 0.1}))
+    assert [o.option_id for o in question.options] == ["o_w_0006_w_0010", "o_w_0021_w_0025"]
+
+
+def test_a_word_match_wins_over_scores() -> None:
+    intent = Intent(op="cut", target=TopicTarget(query="pricing"))
+    assert len(clar(run(intent, scores={"s_0005": 0.99})).options) == 3
+
+
+def test_topic_speaker_filter() -> None:
+    assert (
+        len(
+            clar(
+                run(Intent(op="cut", target=TopicTarget(query="pricing", speaker="speaker_1")))
+            ).options
+        )
+        == 3
+    )
+    assert code_of(Intent(op="cut", target=TopicTarget(query="pricing", speaker="speaker_2"))) == (
+        "NOTHING_TO_TARGET"
+    )
+
+
+@pytest.mark.parametrize("who", ["host", "guest"])
+def test_host_and_guest_are_not_known_yet(who: str) -> None:
+    intent = Intent(op="cut", target=TopicTarget(query="pricing", speaker=who))  # type: ignore[arg-type]
+    assert code_of(intent) == "UNSUPPORTED"
+
+
+# ---------------- whole video ----------------
+def test_speed_the_whole_video() -> None:
+    intent = Intent(op="speed", target=WholeVideo(), factor=2, factor_mode="absolute")
+    assert ops(run(intent)) == [
+        OpSpeed(src_ms=(0, 60_000), num=2, den=1, why=ops(run(intent))[0].why)
+    ]
+
+
+def test_mute_the_whole_video_anchors_first_to_last_word() -> None:
+    result = ops(run(Intent(op="mute", target=WholeVideo())))
+    assert len(result) == 1
+    assert isinstance(result[0], OpMute)
+    assert (result[0].op, result[0].anchor.first_word, result[0].anchor.last_word) == (
+        "mute",
+        wid(1),
+        wid(40),
+    )
+
+
+def test_cut_the_whole_video_is_returned_for_the_validator_to_reject() -> None:
+    assert cuts(run(Intent(op="cut", target=WholeVideo()))) == [(0, 60_000)]
+
+
+def test_whole_video_after_a_cut_skips_the_hole() -> None:
+    history = history_of([cut(20_000, 30_000)])
+    result = run(Intent(op="cut", target=WholeVideo()), history=history)
+    assert cuts(result) == [(0, 20_000), (30_000, 60_000)]
+
+
+# ---------------- keep_only ----------------
+def test_keep_only_cuts_the_complement() -> None:
+    result = run(Intent(op="keep_only", target=TimeTarget(time_text="from 0:10 to 0:20")))
+    assert cuts(result) == [(0, 10_000), (20_000, 60_000)]
+
+
+def test_keep_only_the_start_is_one_cut() -> None:
+    result = run(Intent(op="keep_only", target=TimeTarget(time_text="the first 30 seconds")))
+    assert cuts(result) == [(30_000, 60_000)]
+
+
+def test_keep_only_after_an_earlier_cut_uses_current_time() -> None:
+    history = history_of([cut(20_000, 30_000)])
+    result = run(
+        Intent(op="keep_only", target=TimeTarget(time_text="from 0:10 to 0:30")), history=history
+    )
+    assert cuts(result) == [(0, 10_000), (40_000, 60_000)]
+
+
+def test_keep_only_everything_is_nothing_to_target() -> None:
+    intent = Intent(op="keep_only", target=TimeTarget(time_text="from 0:00 to 1:00"))
+    assert code_of(intent) == "NOTHING_TO_TARGET"
+
+
+# ---------------- speed ----------------
+def speed_intent(
+    factor: float | None, mode: str | None = "absolute", span: str = "from 0:10 to 0:20"
+) -> Intent:
+    return Intent(
+        op="speed",
+        target=TimeTarget(time_text=span),
+        factor=factor,
+        factor_mode=mode,  # type: ignore[arg-type]
+    )
+
+
+def speeds(result: list[Operation] | Clarification) -> list[tuple[tuple[int, int], int, int]]:
+    out = []
+    for op in ops(result):
+        assert isinstance(op, OpSpeed)
+        out.append((op.src_ms, op.num, op.den))
+    return out
+
+
+@pytest.mark.parametrize(
+    ("factor", "num", "den"),
+    [(2, 2, 1), (2.0, 2, 1), (0.5, 1, 2), (1.5, 3, 2), (0.75, 3, 4), (0.1, 1, 10), (3, 3, 1)],
+)
+def test_speed_factors_become_exact_fractions(factor: float, num: int, den: int) -> None:
+    assert speeds(run(speed_intent(factor))) == [((10_000, 20_000), num, den)]
+
+
+def test_no_factor_mode_means_absolute() -> None:
+    assert speeds(run(speed_intent(2, None))) == [((10_000, 20_000), 2, 1)]
+
+
+def test_relative_speed_multiplies_the_current_speed() -> None:
+    history = history_of([speed(10_000, 20_000, 2)])  # plays at 2x, current 10-15 s
+    result = run(speed_intent(2, "relative", "from 0:10 to 0:15"), history=history)
+    assert speeds(result) == [((10_000, 20_000), 4, 1)]
+
+
+def test_relative_speed_over_several_segments_multiplies_each() -> None:
+    history = history_of([speed(20_000, 30_000, 2)])
+    result = run(speed_intent(1.5, "relative", "from 0:10 to 0:30"), history=history)
+    assert speeds(result) == [
+        ((10_000, 20_000), 3, 2),
+        ((20_000, 30_000), 3, 1),
+        ((30_000, 35_000), 3, 2),
+    ]
+
+
+def test_absolute_speed_over_several_segments_sets_each_piece() -> None:
+    history = history_of([speed(20_000, 30_000, 2)])
+    result = run(speed_intent(2, "absolute", "from 0:10 to 0:30"), history=history)
+    assert speeds(result) == [
+        ((10_000, 20_000), 2, 1),
+        ((20_000, 30_000), 2, 1),
+        ((30_000, 35_000), 2, 1),
+    ]
+
+
+def test_speed_without_a_factor_is_unsupported() -> None:
+    assert code_of(speed_intent(None)) == "UNSUPPORTED"
+
+
+@pytest.mark.parametrize("factor", [0, -2])
+def test_a_factor_that_is_not_positive_is_out_of_limits(factor: float) -> None:
+    assert code_of(speed_intent(factor)) == "SPEED_OUT_OF_LIMITS"
+
+
+def test_the_resolver_does_not_judge_the_limit() -> None:
+    assert speeds(run(speed_intent(10))) == [((10_000, 20_000), 10, 1)]  # the validator rejects it
+
+
+# ---------------- mute ----------------
+def test_mute_anchors_the_words_inside_the_range() -> None:
+    result = ops(run(Intent(op="mute", target=TimeTarget(time_text="from 0:10 to 0:12"))))
+    assert len(result) == 1
+    assert isinstance(result[0], OpMute)
+    assert (result[0].anchor.first_word, result[0].anchor.last_word) == (wid(8), wid(8))
+
+
+def test_mute_over_silence_is_nothing_to_target() -> None:
+    intent = Intent(op="mute", target=TimeTarget(time_text="from 0:14.6 to 0:14.9"))
+    assert code_of(intent) == "NOTHING_TO_TARGET"
+
+
+# ---------------- caption ----------------
+def caption_intent(span: str, text: str | None = "Hi", style: Style | None = None) -> Intent:
+    return Intent(op="caption", target=TimeTarget(time_text=span), text=text, style=style)
+
+
+def only_caption(result: list[Operation] | Clarification) -> OpCaption:
+    (op,) = ops(result)
+    assert isinstance(op, OpCaption)
+    return op
+
+
+def test_a_caption_at_a_moment_anchors_the_sentence_it_falls_in() -> None:
+    op = only_caption(run(caption_intent("at 0:10")))
+    assert (op.caption_id, op.anchor.first_word, op.anchor.last_word) == (
+        "cap_0001",
+        wid(6),
+        wid(10),
+    )
+    assert (op.text, op.kind) == ("Hi", "caption")
+
+
+def test_a_moment_between_sentences_uses_the_next_sentence() -> None:
+    op = only_caption(run(caption_intent("at 0:07.2")))
+    assert (op.anchor.first_word, op.anchor.last_word) == (wid(6), wid(10))
+
+
+def test_a_caption_over_a_range_anchors_the_words_in_it() -> None:
+    op = only_caption(run(caption_intent("from 0:10 to 0:20")))
+    assert (op.anchor.first_word, op.anchor.last_word) == (wid(8), wid(14))
+
+
+def test_caption_ids_count_up_and_are_never_reused() -> None:
+    history = history_of([caption(1, 1, 5, "Welcome!")])
+    assert only_caption(run(caption_intent("at 0:10"), history=history)).caption_id == "cap_0002"
+    off = toggle_off(history, "g_0001")  # a switched-off caption keeps its number
+    assert only_caption(run(caption_intent("at 0:10"), history=off)).caption_id == "cap_0002"
+
+
+def test_caption_time_is_current_time() -> None:
+    history = history_of([cut(0, 10_000)])  # current 0:05 is original 0:15
+    op = only_caption(run(caption_intent("at 0:05"), history=history))
+    assert (op.anchor.first_word, op.anchor.last_word) == (wid(11), wid(15))
+
+
+@pytest.mark.parametrize("when", ["at 5:00", "at 1:00"])
+def test_a_caption_at_or_after_the_end_is_out_of_range(when: str) -> None:
+    assert code_of(caption_intent(when)) == "OUT_OF_RANGE"
+
+
+def test_a_caption_needs_text() -> None:
+    assert code_of(caption_intent("at 0:10", text=None)) == "UNSUPPORTED"
+
+
+def test_caption_style_passes_through_and_relative_size_becomes_concrete() -> None:
+    op = only_caption(run(caption_intent("at 0:10", style=Style(color="yellow", position="top"))))
+    assert (op.style.color, op.style.position, op.style.size) == ("yellow", "top", None)
+    assert (
+        only_caption(run(caption_intent("at 0:10", style=Style(size="bigger")))).style.size == "l"
+    )
+
+
+# ---------------- caption_ref / style_caption ----------------
+def style_intent(style: Style | None) -> Intent:
+    return Intent(op="style_caption", target=CaptionRef(hint="it"), style=style)
+
+
+def only_style(result: list[Operation] | Clarification) -> OpStyle:
+    (op,) = ops(result)
+    assert isinstance(op, OpStyle)
+    return op
+
+
+def test_make_it_bigger_with_no_caption() -> None:
+    assert code_of(style_intent(Style(size="bigger")), "make it bigger") == "NOTHING_TO_TARGET"
+
+
+@pytest.mark.parametrize(
+    ("start", "change", "want"),
+    [
+        ("s", "bigger", "m"),
+        ("m", "bigger", "l"),
+        ("xl", "bigger", "xl"),
+        ("m", "smaller", "s"),
+        ("s", "smaller", "s"),
+        (None, "bigger", "l"),  # no size set means the default, m
+    ],
+)
+def test_bigger_and_smaller_step_the_size(start: str | None, change: str, want: str) -> None:
+    history = history_of([caption(1, 1, 5, "Welcome!", Style(size=start))])  # type: ignore[arg-type]
+    result = run(style_intent(Style(size=change)), history=history)  # type: ignore[arg-type]
+    op = only_style(result)
+    assert (op.caption_id, op.style.size, op.style.color) == ("cap_0001", want, None)
+
+
+def test_an_absolute_style_passes_through() -> None:
+    history = history_of([caption(1, 1, 5, "Welcome!")])
+    op = only_style(run(style_intent(Style(color="red")), history=history))
+    assert (op.style.color, op.style.size) == ("red", None)
+
+
+def test_two_captions_are_a_question_and_a_choice_picks_one() -> None:
+    history = history_of([caption(1, 1, 5, "Welcome!")], [caption(2, 16, 20, "Pricing")])
+    question = clar(run(style_intent(Style(color="red")), history=history))
+    assert [o.option_id for o in question.options] == ["o_cap_0001", "o_cap_0002"]
+    assert "Welcome!" in question.options[0].label
+    chosen = run(style_intent(Style(color="red")), history=history, choice="o_cap_0002")
+    assert only_style(chosen).caption_id == "cap_0002"
+
+
+def test_styling_without_a_style_is_unsupported() -> None:
+    history = history_of([caption(1, 1, 5, "Welcome!")])
+    assert code_of(style_intent(None), history=history) == "UNSUPPORTED"
+
+
+# ---------------- edit_ref ----------------
+def three_edits() -> History:
+    return named_history(
+        ("cut the intro", [cut(0, 5_000)]),
+        ("speed up 1:00 to 1:30", [speed(30_000, 40_000, 2)]),
+        ("cut 0:40-0:50", [cut(40_000, 50_000)]),
+    )
+
+
+def edit(hint: str, history: History, choice: str | None = None) -> str | Clarification:
+    return resolve_edit_ref(
+        EditRef(hint=hint),
+        instruction="restore " + hint,
+        part_index=0,
+        history=history,
+        choice=choice,
+    )
+
+
+@pytest.mark.parametrize(
+    ("hint", "want"),
+    [
+        ("the last edit", "g_0003"),
+        ("the previous edit", "g_0003"),
+        ("the first one", "g_0001"),
+        ("the intro", "g_0001"),
+        ("the speed change", "g_0002"),
+    ],
+)
+def test_edit_ref_by_position_or_words(hint: str, want: str) -> None:
+    assert edit(hint, three_edits()) == want
+
+
+def test_edit_ref_with_several_matches_is_a_question() -> None:
+    question = edit("the cut", three_edits())
+    assert isinstance(question, Clarification)
+    assert [o.option_id for o in question.options] == ["o_g_0001", "o_g_0003"]
+    assert edit("the cut", three_edits(), choice="o_g_0003") == "g_0003"
+
+
+def test_edit_ref_with_no_match_or_no_history() -> None:
+    with pytest.raises(LanguageError) as none:
+        edit("the pricing", three_edits())
+    with pytest.raises(LanguageError) as empty:
+        edit("the last edit", History())
+    assert (none.value.code, empty.value.code) == ("NOTHING_TO_TARGET", "NOTHING_TO_TARGET")
+
+
+def test_edit_ref_skips_switched_off_groups() -> None:
+    history = toggle_off(three_edits(), "g_0003")
+    assert edit("the last edit", history) == "g_0002"
+
+
+def test_edit_ref_it_with_one_edit() -> None:
+    history = named_history(("cut the intro", [cut(0, 5_000)]))
+    assert edit("that", history) == "g_0001"

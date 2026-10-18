@@ -128,7 +128,7 @@ class Provenance(Strict):
     matched: str | None = None  # the text span or transcript sentence it resolved to
     time_policy: Literal["current_output", "original"] = "current_output"
     decided_by: str | None = None  # e.g. "decider.pick_one=llm:0.95" or "rule:filler_list"
-    snapped_ms: int | None = None  # how far a cut edge moved to land in silence
+    snapped_ms: int | None = None  # how far a cut edge moved to land on a frame boundary
 
 
 class OpCut(Strict):

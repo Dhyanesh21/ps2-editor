@@ -29,7 +29,7 @@ from app.engine.models import (
     TimelineWarning,
     WordAnchor,
 )
-from app.engine.timemap import frame_to_ms
+from app.engine.timemap import frame_to_ms, ms_to_frame
 
 
 class ReplayError(Exception):
@@ -62,12 +62,6 @@ def _apply_cut(segs: list[_Seg], start: int, end: int) -> list[_Seg]:
             kept.append(replace(seg, src_in_ms=end))  # right piece survives
         # a segment fully inside [start, end) adds nothing
     return kept
-
-
-def _ms_to_frame(ms: int, fps: Fraction) -> int:
-    """Original-time ms -> frame number, round half up, integers only."""
-    # frames = ms * num / (1000 * den); floor(x + 1/2) = (2 * ms * num + 1000 * den) // (2000 * den)
-    return (2 * ms * fps.numerator + 1000 * fps.denominator) // (2000 * fps.denominator)
 
 
 @dataclass(frozen=True)
@@ -211,10 +205,10 @@ def _place_captions(
         alive = []
         for word_id in ids:
             start_ms, end_ms = _word_ms(words, word_id)
-            start_frame = _ms_to_frame(start_ms, fps)
+            start_frame = ms_to_frame(start_ms, fps)
             seg = _find_segment(segments, start_frame, end=False)
             if seg:
-                alive.append((seg, start_frame, _ms_to_frame(end_ms, fps)))
+                alive.append((seg, start_frame, ms_to_frame(end_ms, fps)))
         out_in = out_out = None
         extended = False
         if alive:
@@ -262,13 +256,13 @@ def _to_timeline(
     segments: list[Segment] = []
     cursor = 0
     for seg in _merge(segs):
-        frame_in = _ms_to_frame(seg.src_in_ms, fps)
-        frame_out = _ms_to_frame(seg.src_out_ms, fps)
+        frame_in = ms_to_frame(seg.src_in_ms, fps)
+        frame_out = ms_to_frame(seg.src_out_ms, fps)
         length = _out_frames(frame_in, frame_out, seg.speed)
         if length == 0:
             # Less than one frame on the source or the output: nothing to render, and Segment
             # needs frames >= 1. Words inside it count as cut. A dropped piece loses < 1 frame.
-            # TODO(3.3): the resolver should snap cut edges to frame boundaries so this is rare.
+            # The resolver snaps cut edges to frames (resolver.snap_ms), so this is rare.
             warnings.append(
                 TimelineWarning(
                     code="SUB_FRAME_SEGMENT_DROPPED",

@@ -22,6 +22,12 @@ def frame_to_ms(frame: int, fps: Fraction) -> int:
     return (2 * frame * 1000 * fps.denominator + fps.numerator) // (2 * fps.numerator)
 
 
+def ms_to_frame(ms: int, fps: Fraction) -> int:
+    """Original-time ms -> frame number, round half up, integers only."""
+    # frames = ms * num / (1000 * den); floor(x + 1/2) = (2 * ms * num + 1000 * den) // (2000 * den)
+    return (2 * ms * fps.numerator + 1000 * fps.denominator) // (2000 * fps.denominator)
+
+
 def _src_offset(out_offset_ms: int, num: int, den: int) -> int:
     """Speed inverse: ms played on output -> ms of original it covers. Half up, integers only."""
     # At speed num/den, out_offset_ms of output covers out_offset_ms * num / den of the original

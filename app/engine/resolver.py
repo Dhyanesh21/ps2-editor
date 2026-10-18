@@ -1,0 +1,715 @@
+"""Resolver (M4): one Intent + the current Timeline + the Transcript -> Operations.
+
+This is where words like "the first 30 seconds" or "the part about pricing" become exact
+millisecond ranges and word ids. The LLM never gets here: it only produced the Intent.
+
+Three possible results for one Intent:
+  * a list of Operations, each with a `why` (Provenance)
+  * a Clarification, when several places fit and the user must pick one
+  * a LanguageError, with a code from the README table
+
+How the hard parts work
+-----------------------
+Current time -> original time. The user's "0:15 to 0:25" is time in the EDITED video. Each
+Segment of the timeline plays one piece of the original at one speed, so we walk the segments,
+keep the part of the range that overlaps each one, and convert that part back through the
+segment's speed (timemap.output_to_source). A range over three segments gives three pieces.
+Pieces that touch in the original share the exact same millisecond, so no gap or overlap appears.
+
+Frame snapping. Replay rounds every ms edge to a frame, half up. If the resolver already stores
+ms that sit on a frame boundary (snap_ms), replay's rounding agrees with it, so a cut never
+leaves a sub-frame sliver. A piece shorter than one frame is dropped; if nothing is left the
+answer is NOTHING_TO_TARGET.
+
+Speeds are exact fractions: the factor goes through Decimal(str(x)), never float arithmetic.
+
+Pure: no I/O, clock or randomness. The time-phrase parser is passed in (`parse_time`) because the
+engine may not import app.parser.
+"""
+
+import re
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, replace
+from decimal import Decimal
+from fractions import Fraction
+from typing import Literal
+
+from app.engine.history import History
+from app.engine.models import (
+    Anchor,
+    CaptionRef,
+    Clarification,
+    EditGroup,
+    EditRef,
+    Intent,
+    OpCaption,
+    OpCut,
+    Operation,
+    OpMute,
+    OpSpeed,
+    OpStyle,
+    Option,
+    Provenance,
+    Span,
+    Style,
+    Timeline,
+    TimelineCaption,
+    TimeTarget,
+    TopicTarget,
+    TranscriptView,
+    WholeVideo,
+    WordsTarget,
+)
+from app.engine.timemap import (
+    TimeMapError,
+    frame_to_ms,
+    ms_to_frame,
+    output_to_source,
+    source_to_output,
+)
+from app.engine.validator import LanguageError
+
+SCORE_THRESHOLD = 0.7  # decider.score at or above this counts as "about the topic"
+_LABEL_CHARS = 60
+_SIZES = ("s", "m", "l", "xl")
+_HANDLED = {"cut", "keep_only", "speed", "mute", "caption", "style_caption"}
+
+Piece = tuple[int, int]  # [start, end) in ORIGINAL ms
+
+
+# ---------------- small public helpers ----------------
+def format_time(ms: int) -> str:
+    """ms -> 'm:ss' (or 'h:mm:ss'), seconds cut off, never rounded up."""
+    hours, rest = divmod(ms // 1000, 3600)
+    minutes, seconds = divmod(rest, 60)
+    return f"{hours}:{minutes:02d}:{seconds:02d}" if hours else f"{minutes}:{seconds:02d}"
+
+
+def snap_ms(ms: int, fps: Fraction) -> int:
+    """The ms of the frame boundary replay will pick for `ms`. Idempotent."""
+    return frame_to_ms(ms_to_frame(ms, fps), fps)
+
+
+# ---------------- context shared by the helpers ----------------
+@dataclass(frozen=True)
+class _Ctx:
+    instruction: str
+    part_index: int
+    timeline: Timeline
+    view: TranscriptView
+    history: History
+    parse_time: Callable[[str], list[Span]]
+    choice: str | None
+    scores: Mapping[str, float]
+    fps: Fraction
+    position: dict[str, int]  # word id -> index in view.words
+    sentence_of: list[int]  # word index -> sentence index, -1 when in none
+
+
+@dataclass(frozen=True)
+class _Region:
+    """What an Intent's target points at, still in ORIGINAL ms and not yet snapped."""
+
+    pieces: tuple[Piece, ...]
+    matched: str
+    policy: Literal["current_output", "original"] = "current_output"
+    decided_by: str | None = None
+    anchor: tuple[str, str] | None = None  # first and last word id, when the target is words
+    moment: int | None = None  # a single original-time moment ("caption at 0:10")
+    rest: tuple[Piece, ...] | None = None  # time targets: everything outside, for keep_only
+
+
+def _fail(code: str, message: str) -> LanguageError:
+    return LanguageError(code, message)
+
+
+def _clip(text: str) -> str:
+    return text if len(text) <= _LABEL_CHARS else text[: _LABEL_CHARS - 1] + "…"
+
+
+def _token(text: str) -> str:
+    return re.sub(r"[^a-z0-9']", "", text.lower())
+
+
+def _tokens(text: str) -> list[str]:
+    return [t for t in (_token(part) for part in text.split()) if t]
+
+
+def _make_ctx(
+    intent_args: tuple[str, int],
+    timeline: Timeline,
+    view: TranscriptView,
+    history: History,
+    parse_time: Callable[[str], list[Span]],
+    choice: str | None,
+    scores: Mapping[str, float] | None,
+) -> _Ctx:
+    position = {w.word_id: i for i, w in enumerate(view.words)}
+    sentence_of = [-1] * len(view.words)
+    for s_index, sentence in enumerate(view.sentences):
+        first, last = position.get(sentence.first_word), position.get(sentence.last_word)
+        if first is not None and last is not None:
+            for i in range(first, last + 1):
+                sentence_of[i] = s_index
+    return _Ctx(
+        instruction=intent_args[0],
+        part_index=intent_args[1],
+        timeline=timeline,
+        view=view,
+        history=history,
+        parse_time=parse_time,
+        choice=choice,
+        scores=scores or {},
+        fps=Fraction(timeline.source.fps.num, timeline.source.fps.den),
+        position=position,
+        sentence_of=sentence_of,
+    )
+
+
+# ---------------- current time <-> original time ----------------
+def _out_to_src(ctx: _Ctx, out_ms: int) -> int:
+    try:
+        return output_to_source(out_ms, ctx.timeline)
+    except TimeMapError:
+        raise _fail("OUT_OF_RANGE", f"{format_time(out_ms)} is outside the video") from None
+
+
+def _current_to_source(ctx: _Ctx, start: int, end: int) -> tuple[Piece, ...]:
+    """Current-time [start, end) -> original-time pieces, one per segment it overlaps."""
+    pieces: list[Piece] = []
+    for seg in ctx.timeline.segments:
+        seg_start = frame_to_ms(seg.out_in_frame, ctx.fps)
+        seg_end = frame_to_ms(seg.out_out_frame, ctx.fps)
+        low, high = max(start, seg_start), min(end, seg_end)
+        if low >= high:
+            continue
+        first = _out_to_src(ctx, low)
+        # the end of a segment is its own src_out_ms: asking the map for it would land in the
+        # NEXT segment (a moment on an edge belongs to the segment that starts there)
+        last = seg.src_out_ms if high == seg_end else _out_to_src(ctx, high)
+        pieces.append((first, last))
+    return tuple(pieces)
+
+
+def _span_ms(span: Span, length: int, tolerance: int) -> Piece:
+    if span.anchor == "end":  # "the last 10 seconds": start_ms holds the count
+        if span.start_ms > length + tolerance:
+            raise _fail("OUT_OF_RANGE", f"The video is only {format_time(length)} long")
+        return max(0, length - span.start_ms), length
+    end = length if span.end_ms == -1 else span.end_ms
+    return span.start_ms, end
+
+
+def _time_region(ctx: _Ctx, target: TimeTarget, *, want_range: bool) -> _Region:
+    text = target.time_text
+    try:
+        spans = ctx.parse_time(text)
+    except ValueError:
+        raise _fail("NOTHING_TO_TARGET", f"I could not read a time in '{text}'") from None
+    if not spans:
+        raise _fail("NOTHING_TO_TARGET", f"I could not find a time in '{text}'")
+    if len(spans) > 1:
+        raise _fail("NOTHING_TO_TARGET", f"'{text}' has more than one time: say one at a time")
+    span = spans[0]
+    original = span.basis == "original"
+    if not original:  # "in the original" may sit outside the time phrase itself
+        try:
+            original = any(s.basis == "original" for s in ctx.parse_time(ctx.instruction))
+        except ValueError:
+            original = False
+    policy: Literal["current_output", "original"] = "original" if original else "current_output"
+    length = ctx.timeline.source.duration_ms if original else ctx.timeline.duration.ms
+    tolerance = frame_to_ms(1, ctx.fps) + 1  # the last frame may end a few ms short of "1:00"
+
+    start, end = _span_ms(span, length, tolerance)
+    if span.kind == "point":
+        if start >= length:
+            raise _fail(
+                "OUT_OF_RANGE", f"{format_time(start)} is after the end ({format_time(length)})"
+            )
+        if want_range:
+            raise _fail("NOTHING_TO_TARGET", f"'{text}' is one moment: give a start and an end")
+        moment = start if original else _out_to_src(ctx, start)
+        return _Region(pieces=(), matched=text, policy=policy, moment=moment)
+    if start >= length or end > length + tolerance:
+        raise _fail(
+            "OUT_OF_RANGE", f"'{text}' is outside the video, which is {format_time(length)} long"
+        )
+    end = min(end, length)
+    if end <= start:
+        raise _fail("NOTHING_TO_TARGET", f"'{text}' is an empty range")
+    if original:
+        pieces: tuple[Piece, ...] = ((start, end),)
+        outside = tuple(p for p in ((0, start), (end, length)) if p[0] < p[1])
+    else:
+        pieces = _current_to_source(ctx, start, end)
+        before = _current_to_source(ctx, 0, start) if start > 0 else ()
+        after = _current_to_source(ctx, end, length) if end < length else ()
+        outside = before + after
+    return _Region(pieces=pieces, matched=text, policy=policy, rest=outside)
+
+
+# ---------------- frames ----------------
+def _snap_pieces(pieces: Sequence[Piece], fps: Fraction) -> tuple[list[Piece], int]:
+    """Snap both edges of each piece to frame boundaries. Returns the kept pieces and the
+    largest move in ms. A piece whose edges land on the same frame is shorter than a frame."""
+    kept: list[Piece] = []
+    shift = 0
+    for first, last in pieces:
+        if ms_to_frame(first, fps) == ms_to_frame(last, fps):
+            continue
+        snapped = (snap_ms(first, fps), snap_ms(last, fps))
+        kept.append(snapped)
+        shift = max(shift, abs(snapped[0] - first), abs(snapped[1] - last))
+    return kept, shift
+
+
+def _why(ctx: _Ctx, region: _Region, shift: int = 0) -> Provenance:
+    return Provenance(
+        instruction=ctx.instruction,
+        matched=region.matched,
+        time_policy=region.policy,
+        decided_by=region.decided_by,
+        snapped_ms=shift or None,
+    )
+
+
+# ---------------- choosing between several matches ----------------
+def _pick[T](
+    ctx: _Ctx, candidates: Sequence[tuple[str, str, T]], question: str
+) -> T | Clarification:
+    """One candidate: it. A choice made earlier: that one. Otherwise ask."""
+    if ctx.choice is not None:
+        for option_id, _, item in candidates:
+            if option_id == ctx.choice:
+                return item
+        raise _fail("NOTHING_TO_TARGET", "That choice is not one of the options any more")
+    if len(candidates) == 1:
+        return candidates[0][2]
+    return Clarification(
+        question=question,
+        options=[Option(option_id=oid, label=label) for oid, label, _ in candidates],
+        part_index=ctx.part_index,
+    )
+
+
+def _answered(ctx: _Ctx, region: _Region) -> _Region:
+    if ctx.choice is None:
+        return region
+    return replace(region, decided_by=f"answer={ctx.choice}")
+
+
+# ---------------- words and topics ----------------
+def _alive_at(ctx: _Ctx, first: int, last: int) -> int | None:
+    """Output ms of the first word in words[first..last] that still plays, else None."""
+    for word in ctx.view.words[first : last + 1]:
+        played = source_to_output(word.start_ms, ctx.timeline)
+        if played:
+            return played[0]
+    return None
+
+
+def _find_hits(view: TranscriptView, tokens: list[str]) -> list[Piece]:
+    """Word index ranges (first, last) where the tokens appear in a row. Punctuation and case
+    are ignored; a word that is only punctuation is skipped."""
+    indexed = [(i, _token(w.text)) for i, w in enumerate(view.words)]
+    indexed = [(i, t) for i, t in indexed if t]
+    hits: list[Piece] = []
+    for start in range(len(indexed) - len(tokens) + 1):
+        window = indexed[start : start + len(tokens)]
+        if [t for _, t in window] == tokens:
+            hits.append((window[0][0], window[-1][0]))
+    return hits
+
+
+def _words_region(ctx: _Ctx, target: WordsTarget) -> _Region | Clarification:
+    tokens = _tokens(target.quote)
+    if not tokens:
+        raise _fail("NOTHING_TO_TARGET", "There were no words to look for")
+    hits = _find_hits(ctx.view, tokens)
+    if not hits:
+        raise _fail("NOTHING_TO_TARGET", f"I could not find '{target.quote}' in what is said")
+    alive = [(h, _alive_at(ctx, *h)) for h in hits]
+    alive = [(h, t) for h, t in alive if t is not None]
+    if not alive:
+        raise _fail("WORDS_NOT_IN_EDIT", f"'{target.quote}' was only said in parts already cut")
+    candidates: list[tuple[str, str, _Region]] = []
+    for (first, last), played in alive:
+        words = ctx.view.words[first : last + 1]
+        sentence = ctx.sentence_of[first]
+        shown = (
+            ctx.view.sentences[sentence].text if sentence >= 0 else " ".join(w.text for w in words)
+        )
+        region = _Region(
+            pieces=((words[0].start_ms, words[-1].end_ms),),
+            matched=" ".join(w.text for w in words),
+            anchor=(words[0].word_id, words[-1].word_id),
+        )
+        option_id = f"o_{words[0].word_id}_{words[-1].word_id}"
+        candidates.append((option_id, f"{format_time(played or 0)} '{_clip(shown)}'", region))
+    question = f"'{target.quote}' is said {len(candidates)} times. Which one do you mean?"
+    picked = _pick(ctx, candidates, question)
+    return picked if isinstance(picked, Clarification) else _answered(ctx, picked)
+
+
+def _sentence_candidate(
+    ctx: _Ctx, index: int, played: int, decided_by: str | None = None
+) -> tuple[str, str, _Region]:
+    sentence = ctx.view.sentences[index]
+    region = _Region(
+        pieces=((sentence.start_ms, sentence.end_ms),),
+        matched=sentence.text,
+        decided_by=decided_by,
+        anchor=(sentence.first_word, sentence.last_word),
+    )
+    option_id = f"o_{sentence.first_word}_{sentence.last_word}"
+    return option_id, f"{format_time(played)} '{_clip(sentence.text)}'", region
+
+
+def _topic_region(ctx: _Ctx, target: TopicTarget) -> _Region | Clarification:
+    if target.speaker in ("host", "guest"):
+        raise _fail(
+            "UNSUPPORTED", "I do not know who the host or the guest is yet: use a time or a quote"
+        )
+    tokens = _tokens(target.query)
+    if not tokens:
+        raise _fail("NOTHING_TO_TARGET", "There was no topic to look for")
+
+    def speaker_ok(index: int) -> bool:
+        if target.speaker is None:
+            return True
+        first = ctx.position.get(ctx.view.sentences[index].first_word)
+        return first is not None and ctx.view.words[first].speaker == target.speaker
+
+    lexical = sorted({ctx.sentence_of[first] for first, _ in _find_hits(ctx.view, tokens)} - {-1})
+    lexical = [i for i in lexical if speaker_ok(i)]
+    candidates: list[tuple[str, str, _Region]] = []
+    if lexical:
+        for index in lexical:
+            sentence = ctx.view.sentences[index]
+            first, last = ctx.position[sentence.first_word], ctx.position[sentence.last_word]
+            played = _alive_at(ctx, first, last)
+            if played is not None:
+                candidates.append(_sentence_candidate(ctx, index, played))
+        if not candidates:
+            raise _fail("WORDS_NOT_IN_EDIT", f"'{target.query}' was only said in parts already cut")
+    else:  # no sentence uses the word: trust the decider's scores
+        for index, sentence in enumerate(ctx.view.sentences):
+            score = ctx.scores.get(sentence.sentence_id, 0.0)
+            if score < SCORE_THRESHOLD or not speaker_ok(index):
+                continue
+            first, last = ctx.position[sentence.first_word], ctx.position[sentence.last_word]
+            played = _alive_at(ctx, first, last)
+            if played is not None:
+                candidates.append(
+                    _sentence_candidate(ctx, index, played, f"decider.score={score:g}")
+                )
+        if not candidates:
+            raise _fail("NOTHING_TO_TARGET", f"I could not find a part about '{target.query}'")
+    question = f"I found {len(candidates)} parts about '{target.query}'. Which one do you mean?"
+    picked = _pick(ctx, candidates, question)
+    return picked if isinstance(picked, Clarification) else _answered(ctx, picked)
+
+
+def _whole_region(ctx: _Ctx) -> _Region:
+    words = ctx.view.words
+    return _Region(
+        pieces=_current_to_source(ctx, 0, ctx.timeline.duration.ms),
+        matched="the whole video",
+        anchor=(words[0].word_id, words[-1].word_id) if words else None,
+        rest=(),
+    )
+
+
+def _region(ctx: _Ctx, intent: Intent, *, want_range: bool) -> _Region | Clarification:
+    target = intent.target
+    if isinstance(target, TimeTarget):
+        return _time_region(ctx, target, want_range=want_range)
+    if isinstance(target, WordsTarget):
+        return _words_region(ctx, target)
+    if isinstance(target, TopicTarget):
+        return _topic_region(ctx, target)
+    if isinstance(target, WholeVideo):
+        return _whole_region(ctx)
+    if target is None or target.kind == "vague":
+        hint = getattr(target, "hint", None)
+        said = f" ('{hint}')" if hint else ""
+        raise _fail(
+            "NOTHING_TO_TARGET", f"I cannot tell which part you mean{said}: give a time or a quote"
+        )
+    raise _fail(
+        "UNSUPPORTED", f"'{intent.op}' cannot be applied to {target.kind.replace('_', ' ')}"
+    )
+
+
+# ---------------- one builder per op ----------------
+def _cut_ops(
+    ctx: _Ctx, region: _Region, pieces: Sequence[Piece], empty_message: str
+) -> list[Operation]:
+    kept, shift = _snap_pieces(pieces, ctx.fps)
+    if not kept:
+        raise _fail("NOTHING_TO_TARGET", empty_message)
+    why = _why(ctx, region, shift)
+    return [OpCut(src_ms=piece, why=why) for piece in kept]
+
+
+def _complement(pieces: Sequence[Piece], length: int) -> tuple[Piece, ...]:
+    """Everything in [0, length) that no piece covers (original ms)."""
+    gaps: list[Piece] = []
+    cursor = 0
+    for first, last in sorted(pieces):
+        if first > cursor:
+            gaps.append((cursor, first))
+        cursor = max(cursor, last)
+    if cursor < length:
+        gaps.append((cursor, length))
+    return tuple(gaps)
+
+
+def _keep_only_ops(ctx: _Ctx, region: _Region) -> list[Operation]:
+    rest = region.rest
+    if rest is None:  # words and topics: keep that span, cut everything around it
+        rest = _complement(region.pieces, ctx.timeline.source.duration_ms)
+    return _cut_ops(ctx, region, rest, "That is already the whole video: there is nothing to cut")
+
+
+def _speed_factor(intent: Intent) -> tuple[Fraction, bool]:
+    """(factor as an exact fraction, relative?). No float arithmetic."""
+    if intent.factor is None:
+        raise _fail("UNSUPPORTED", "Say how fast, for example '2x' or 'half speed'")
+    factor = Fraction(Decimal(str(intent.factor))).limit_denominator(1000)
+    if factor <= 0:
+        raise _fail("SPEED_OUT_OF_LIMITS", "A speed must be more than zero")
+    return factor, intent.factor_mode == "relative"
+
+
+def _speed_ops(ctx: _Ctx, region: _Region, factor: Fraction, relative: bool) -> list[Operation]:
+    ops: list[Operation] = []
+    for first, last in region.pieces:
+        for seg in ctx.timeline.segments:  # keep each piece to the segment that plays it
+            low, high = max(first, seg.src_in_ms), min(last, seg.src_out_ms)
+            if low >= high:
+                continue
+            kept, shift = _snap_pieces([(low, high)], ctx.fps)
+            if not kept:
+                continue
+            speed = factor * Fraction(seg.speed.num, seg.speed.den) if relative else factor
+            ops.append(
+                OpSpeed(
+                    src_ms=kept[0],
+                    num=speed.numerator,
+                    den=speed.denominator,
+                    why=_why(ctx, region, shift),
+                )
+            )
+    if not ops:
+        raise _fail("NOTHING_TO_TARGET", "That part is already cut or shorter than one frame")
+    return ops
+
+
+def _overlapping_words(ctx: _Ctx, pieces: Sequence[Piece]) -> tuple[str, str] | None:
+    hit = [
+        w.word_id
+        for w in ctx.view.words
+        if any(w.start_ms < last and w.end_ms > first for first, last in pieces)
+    ]
+    return (hit[0], hit[-1]) if hit else None
+
+
+def _anchor(ctx: _Ctx, region: _Region) -> tuple[str, str]:
+    if region.anchor is not None:
+        return region.anchor
+    if region.moment is not None:  # the sentence it falls in, else the next one, else the last
+        sentences = ctx.view.sentences
+        inside = [s for s in sentences if s.start_ms <= region.moment <= s.end_ms]
+        later = [s for s in sentences if s.start_ms > region.moment]
+        chosen = (
+            inside[0] if inside else later[0] if later else sentences[-1] if sentences else None
+        )
+        if chosen is not None:
+            return chosen.first_word, chosen.last_word
+    else:
+        found = _overlapping_words(ctx, region.pieces)
+        if found is not None:
+            return found
+    raise _fail("NOTHING_TO_TARGET", "There are no spoken words there")
+
+
+def _mute_ops(ctx: _Ctx, region: _Region) -> list[Operation]:
+    anchor = region.anchor or _overlapping_words(ctx, region.pieces)
+    if anchor is None:
+        raise _fail("NOTHING_TO_TARGET", "There are no spoken words there to mute")
+    return [
+        OpMute(
+            op="mute",
+            anchor=Anchor(first_word=anchor[0], last_word=anchor[1]),
+            why=_why(ctx, region),
+        )
+    ]
+
+
+def _step_size(current: str | None, change: str | None) -> Literal["s", "m", "l", "xl"] | None:
+    """'bigger' / 'smaller' become one real step from the current size (default m)."""
+    if change not in ("bigger", "smaller"):
+        return change  # type: ignore[return-value]  # already s/m/l/xl, or None
+    index = _SIZES.index(current or "m")
+    index = min(index + 1, len(_SIZES) - 1) if change == "bigger" else max(index - 1, 0)
+    return _SIZES[index]  # type: ignore[return-value]
+
+
+def _caption_ops(ctx: _Ctx, intent: Intent, region: _Region, offset: int) -> list[Operation]:
+    first, last = _anchor(ctx, region)
+    used = sum(
+        1 for group in ctx.history.groups for op in group.ops if isinstance(op, OpCaption)
+    )  # switched-off groups count: a caption id is never reused
+    style = intent.style or Style()
+    return [
+        OpCaption(
+            caption_id=f"cap_{used + offset + 1:04d}",
+            anchor=Anchor(first_word=first, last_word=last),
+            text=intent.text or "",
+            style=Style(
+                color=style.color, size=_step_size(None, style.size), position=style.position
+            ),
+            why=_why(ctx, region),
+        )
+    ]
+
+
+def _style_caption_ops(ctx: _Ctx, intent: Intent) -> list[Operation] | Clarification:
+    if intent.style is None:
+        raise _fail("UNSUPPORTED", "Say what to change about the caption: size, colour or position")
+    if intent.target is not None and not isinstance(intent.target, CaptionRef):
+        raise _fail("UNSUPPORTED", "Captions can only be changed by saying 'that caption'")
+    captions = sorted(ctx.timeline.captions, key=lambda c: c.caption_id)
+    if not captions:
+        raise _fail("NOTHING_TO_TARGET", "There is no caption to change")
+    candidates: list[tuple[str, str, TimelineCaption]] = []
+    for cap in captions:
+        where = ""
+        if cap.out_in_frame is not None:
+            where = f" at {format_time(frame_to_ms(cap.out_in_frame, ctx.fps))}"
+        candidates.append((f"o_{cap.caption_id}", f"'{_clip(cap.text)}'{where}", cap))
+    picked = _pick(ctx, candidates, "Which caption do you mean?")
+    if isinstance(picked, Clarification):
+        return picked
+    style = intent.style
+    why = Provenance(
+        instruction=ctx.instruction,
+        matched=f"caption {picked.caption_id} '{picked.text}'",
+        decided_by=f"answer={ctx.choice}" if ctx.choice else None,
+    )
+    new = Style(
+        color=style.color,
+        size=_step_size(picked.style.size, style.size),
+        position=style.position,
+    )
+    return [OpStyle(caption_id=picked.caption_id, style=new, why=why)]
+
+
+# ---------------- public entry points ----------------
+def resolve_intent(
+    intent: Intent,
+    *,
+    instruction: str,
+    part_index: int,
+    timeline: Timeline,
+    view: TranscriptView,
+    history: History,
+    parse_time: Callable[[str], list[Span]],
+    choice: str | None = None,
+    scores: Mapping[str, float] | None = None,
+    caption_offset: int = 0,
+) -> list[Operation] | Clarification:
+    """Intent -> Operations (each with a why), or a Clarification, or a LanguageError.
+
+    `choice` is the option_id the user picked for THIS part; `scores` maps sentence ids to the
+    decider's 0..1 score for the topic (only read when no sentence uses the topic word);
+    `caption_offset` counts captions that earlier parts of the same instruction already add.
+    Every time in the instruction means the timeline BEFORE this instruction: `timeline` is that.
+    """
+    if intent.op not in _HANDLED:
+        raise _fail("UNSUPPORTED", f"'{intent.op}' is not supported yet")
+    ctx = _make_ctx((instruction, part_index), timeline, view, history, parse_time, choice, scores)
+    if intent.op == "style_caption":
+        return _style_caption_ops(ctx, intent)
+    factor = _speed_factor(intent) if intent.op == "speed" else None
+    if intent.op == "caption" and not (intent.text or "").strip():
+        raise _fail("UNSUPPORTED", "Say what the caption should say")
+    region = _region(ctx, intent, want_range=intent.op != "caption")
+    if isinstance(region, Clarification):
+        return region
+    if intent.op == "cut":
+        return _cut_ops(ctx, region, region.pieces, "That part is shorter than one frame")
+    if intent.op == "keep_only":
+        return _keep_only_ops(ctx, region)
+    if intent.op == "speed" and factor is not None:
+        return _speed_ops(ctx, region, *factor)
+    if intent.op == "mute":
+        return _mute_ops(ctx, region)
+    return _caption_ops(ctx, intent, region, caption_offset)
+
+
+_ORDINALS = {"first": 0, "second": 1, "third": 2, "fourth": 3, "fifth": 4}
+_LATEST = {"last", "latest", "previous", "recent"}
+_NOT_CONTENT = {
+    "the", "a", "an", "that", "this", "it", "my", "one", "ones", "edit", "edits", "change",
+    "changes", "again", "please", "of", "to", "i", "me",
+}  # fmt: skip
+
+
+def resolve_edit_ref(
+    target: EditRef,
+    *,
+    instruction: str,
+    part_index: int,
+    history: History,
+    choice: str | None = None,
+) -> str | Clarification:
+    """Which edit group does 'the intro' / 'the last edit' mean? Returns its group_id.
+
+    Only switched-on groups can be meant (restore switches one off). Position words (last,
+    first, second) win; otherwise the content words of the hint are looked up in each group's
+    instruction and in what its operations matched. Several matches become a Clarification.
+    """
+    groups = sorted((g for g in history.groups if g.enabled), key=lambda g: g.seq)
+    if not groups:
+        raise _fail("NOTHING_TO_TARGET", "There is no edit to point at")
+    options = [(f"o_{g.group_id}", _clip(g.instruction), g) for g in groups]
+    if choice is not None:
+        for option_id, _, group in options:
+            if option_id == choice:
+                return group.group_id
+        raise _fail("NOTHING_TO_TARGET", "That choice is not one of the options any more")
+
+    words = re.findall(r"[a-z0-9']+", target.hint.lower())
+    for word in words:
+        if word in _LATEST:
+            return groups[-1].group_id
+        if word in _ORDINALS:
+            if _ORDINALS[word] >= len(groups):
+                raise _fail("NOTHING_TO_TARGET", f"There are only {len(groups)} edits")
+            return groups[_ORDINALS[word]].group_id
+    content = {w for w in words if w not in _NOT_CONTENT}
+    if content:
+        matched = [
+            (option_id, label, g)
+            for option_id, label, g in options
+            if content & set(_group_words(g))
+        ]
+        if not matched:
+            raise _fail("NOTHING_TO_TARGET", f"No edit mentions '{target.hint}'")
+    else:  # "that", "it": the only edit, or ask
+        matched = options
+    if len(matched) == 1:
+        return matched[0][2].group_id
+    return Clarification(
+        question="Which edit do you mean?",
+        options=[Option(option_id=oid, label=label) for oid, label, _ in matched],
+        part_index=part_index,
+    )
+
+
+def _group_words(group: EditGroup) -> list[str]:
+    text = [group.instruction] + [op.why.matched or "" for op in group.ops]
+    return re.findall(r"[a-z0-9']+", " ".join(text).lower())
