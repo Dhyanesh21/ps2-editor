@@ -1,0 +1,50 @@
+Live Groq run, 2026-10-18: the 16 instructions in prototypes/examples.py
+Provider: Groq chat/completions, model openai/gpt-oss-120b (retry model openai/gpt-oss-20b), strict structured outputs,
+the same system prompt and strict schema as app/parser/llm.py, temperature 0.
+Script: python prototypes/record_parses.py (key read from .env; never printed or written). Recordings: tests/fixtures/parses/.
+Context sent: duration 300000 ms, caption cap_0001 'Welcome!', edits g_0001 'Add a caption', g_0002 'Cut the intro', speaker_1. No media was sent.
+
+Results (checked against the Intents written by hand in prototypes/examples.py):
+ 1. MATCH  Cut the first 30 seconds
+ 2. MATCH  Remove the part about pricing
+ 3. MATCH  Add a caption 'Welcome!' when I say welcome to the channel
+ 4. MATCH  Speed up from 1:00 to 1:30 by 2x
+ 5. DIFF   Bleep the word 'damn' at 2:14
+      expected: {"intents": [{"op": "bleep", "target": {"kind": "words", "quote": "damn"}}]}
+      got:      {"intents": [{"op": "bleep", "target": {"kind": "time", "time_text": "at 2:14"}}]}
+ 6. DIFF   Remove the filler words
+      expected: {"intents": [{"op": "remove_fillers"}]}
+      got:      {"intents": [{"op": "remove_fillers", "target": {"kind": "vague", "hint": "the filler words"}}]}
+ 7. DIFF   Remove silences longer than 2 seconds
+      expected: {"intents": [{"op": "remove_silences", "min_silence_s": 2.0}]}
+      got:      {"intents": [{"op": "remove_silences", "target": {"kind": "whole_video"}, "min_silence_s": 2.0}]}
+ 8. DIFF   Move the part about my old job to the start
+      expected: {"intents": [{"op": "reorder", "target": {"kind": "topic", "query": "my old job"}, "after": {"kind": "time", "time_text": "the start"}}]}
+      got:      {"intents": [{"op": "reorder", "target": {"kind": "topic", "query": "my old job"}}]}
+ 9. MATCH  Actually, put the intro back
+10. MATCH  Undo
+11. MATCH  Redo
+12. MATCH  Make that caption red
+13. DIFF   Make it 3x faster
+      expected: {"intents": [{"op": "speed", "target": {"kind": "edit_ref", "hint": "it"}, "factor": 3.0, "factor_mode": "relative"}]}
+      got:      {"intents": [{"op": "speed", "target": {"kind": "whole_video"}, "factor": 3.0, "factor_mode": "relative"}]}
+14. DIFF   Cut 0:30-0:40, add a caption 'Hi' at 1:00 and speed up 10x
+      expected: {"intents": [{"op": "cut", "target": {"kind": "time", "time_text": "0:30-0:40"}}, {"op": "caption", "target": {"kind": "time", "time_text": "at 1:00"}, "text": "Hi"}, {"op": "speed", "target": {"kind": "whole_video"}, "factor": 10.0, "factor_mode": "absolute"}]}
+      got:      {"intents": [{"op": "cut", "target": {"kind": "time", "time_text": "0:30-0:40"}}, {"op": "caption", "target": {"kind": "time", "time_text": "1:00"}, "text": "Hi"}, {"op": "speed", "target": {"kind": "whole_video"}, "factor": 10.0, "factor_mode": "absolute"}]}
+15. MATCH  Remove the boring part
+16. DIFF   Write me a poem
+      expected: {"intents": [{"op": "not_an_edit", "reason": "not a video editing request"}]}
+      got:      {"intents": [{"op": "not_an_edit", "reason": "User requested a poem, not a video edit."}]}
+
+9 of 16 match. Groq accepted the strict schema on every call, and no run printed an 'unusable reply, retrying' line (the retry model was not needed).
+Differences are the model's choices, not errors; each ends safely in the pipeline (tests/unit/test_recorded_parses.py):
+  bleep/fillers/silences/reorder -> UNSUPPORTED (not built in Phase 3)
+  "Make it 3x faster": the model chose whole_video for "it", so the engine would speed up the whole video. A guess; Task 7.4 (references) decides.
+
+Problems the live run found (and what was done):
+  1. 403 "error code: 1010" on every request: Groq's front door blocks Python's default User-Agent. Fixed: the client now sends its own
+     (commit "fix(parser): send a User-Agent so Groq's front door does not block us", test_every_request_sends_its_own_user_agent).
+  2. First key tried was not a Groq key (did not start with gsk_): Groq answered 401 invalid_api_key. Replaced by the owner.
+  3. Free tier limit 8000 tokens/min; each parse costs about 2060 tokens, so about 3 calls a minute. Back-to-back calls got
+     HTTP 429 twice (one short backoff, then PROVIDER_UNAVAILABLE, as designed). The recorder now pauses 20 s per call and skips recorded ones.
+NOT run live: the LLM decider (yes_no, pick_one, score).
