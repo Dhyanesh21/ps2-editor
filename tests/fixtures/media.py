@@ -86,3 +86,31 @@ def make_vfr_late_audio_clip(path: Path) -> Path:
         "-pix_fmt", "yuv420p", str(path),
     )  # fmt: skip
     return path
+
+
+# Beep-and-flash: every 30th frame starts a 3-frame white flash and a 1 kHz beep of the same
+# length, so the picture and the sound of each pair start together. At 30000/1001 fps 30 frames
+# are 1.001 s, so "every second" is exact in frames at both rates the tests use.
+BEEP_PERIOD_FRAMES = 30
+BEEP_LENGTH_FRAMES = 3
+
+
+def make_beep_flash_clip(
+    path: Path, *, seconds: int = 8, fps: tuple[int, int] = (30000, 1001), with_audio: bool = True
+) -> Path:
+    num, den = fps
+    frames = seconds * BEEP_PERIOD_FRAMES  # whole 30-frame blocks, so the timeline's math is exact
+    period_s = f"{BEEP_PERIOD_FRAMES}*{den}/{num}"
+    beep_s = f"{BEEP_LENGTH_FRAMES}*{den}/{num}"
+    flash = (
+        f"color=c=black:s=160x120:r={num}/{den}:d={seconds + 1},"
+        f"drawbox=x=0:y=0:w=160:h=120:t=fill:color=white"
+        f":enable='lt(mod(n,{BEEP_PERIOD_FRAMES}),{BEEP_LENGTH_FRAMES})'"
+    )
+    args = ["-f", "lavfi", "-i", flash]
+    if with_audio:
+        gate = f"if(lt(mod(t,{period_s}),{beep_s}),1,0)"
+        args += ["-f", "lavfi", "-i", f"sine=f=1000:r=48000:d={seconds + 1}"]
+        args += ["-af", f"volume=eval=frame:volume='{gate}'", "-c:a", "aac"]
+    _ffmpeg(*args, "-frames:v", str(frames), "-pix_fmt", "yuv420p", str(path))
+    return path
