@@ -439,3 +439,18 @@ class Clarification(Strict):
     question: str
     options: list[Option]
     part_index: int
+
+
+class PendingQuestion(Strict):
+    """A question waiting for the user's next message. Holds everything needed to resolve the
+    same instruction again from the start once the answer is known (nothing is half applied)."""
+
+    question: str
+    options: list[Option]
+    instruction: str
+    parse: ParseResult  # the saved reading, so the LLM is not asked again
+    choices: dict[int, str]  # part index -> option id, answers already given
+    part_index: int  # the part this question is about
+    asked: int  # 1 the first time, 2 after one re-ask
+    timeline_hash: str  # the question is dropped if the timeline moved on
+    kind: Literal["pick_one", "yes_no"]
