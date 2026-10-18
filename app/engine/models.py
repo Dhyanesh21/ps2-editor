@@ -8,6 +8,7 @@ OPERATION = what the engine DOES, in machine terms. Produced only by our own cod
 The LLM never sees or produces an Operation. That is the boundary must-have M4 asks for.
 """
 
+from dataclasses import dataclass
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -357,3 +358,21 @@ class Timeline(Strict):
     applied_groups: list[GroupId]
     duration: Duration
     warnings: list[TimelineWarning]
+
+
+# ---------------- LANGUAGE side (time phrases, questions, answers) ----------------
+@dataclass(frozen=True)
+class Span:
+    """One time phrase, parsed (app/parser/timeexpr.py builds it; the resolver reads it).
+
+    kind    "point" (at 5:00) or "range"
+    anchor  "start": numbers count from the beginning; "end": back from the end ("the last 10 seconds")
+    basis   "current" (default) or "original" (only when the user says so)
+    end_ms  -1 on a range means "to the end"
+    """
+
+    kind: str
+    start_ms: int
+    end_ms: int
+    anchor: str = "start"
+    basis: str = "current"

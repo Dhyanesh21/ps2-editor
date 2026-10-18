@@ -12,33 +12,81 @@ A span is (start, end) in milliseconds plus:
 Turning "end"-anchored spans into real times needs the current length,
 which the engine supplies later; this module never needs to know it.
 """
+
 from __future__ import annotations
-from dataclasses import dataclass
+
 import re
+from decimal import Decimal
+from fractions import Fraction
 
-ONES = {"zero": 0, "one": 1, "a": 1, "an": 1, "two": 2, "three": 3, "four": 4, "five": 5,
-        "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12,
-        "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16, "seventeen": 17,
-        "eighteen": 18, "nineteen": 19}
-TENS = {"twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60,
-        "seventy": 70, "eighty": 80, "ninety": 90}
+from app.engine.models import Span
+
+ONES = {
+    "zero": 0,
+    "one": 1,
+    "a": 1,
+    "an": 1,
+    "two": 2,
+    "three": 3,
+    "four": 4,
+    "five": 5,
+    "six": 6,
+    "seven": 7,
+    "eight": 8,
+    "nine": 9,
+    "ten": 10,
+    "eleven": 11,
+    "twelve": 12,
+    "thirteen": 13,
+    "fourteen": 14,
+    "fifteen": 15,
+    "sixteen": 16,
+    "seventeen": 17,
+    "eighteen": 18,
+    "nineteen": 19,
+}
+TENS = {
+    "twenty": 20,
+    "thirty": 30,
+    "forty": 40,
+    "fifty": 50,
+    "sixty": 60,
+    "seventy": 70,
+    "eighty": 80,
+    "ninety": 90,
+}
 UNIT_MS = {"h": 3_600_000, "m": 60_000, "s": 1_000}
-UNIT_WORDS = {"hour": "h", "hours": "h", "hr": "h", "hrs": "h", "h": "h",
-              "minute": "m", "minutes": "m", "min": "m", "mins": "m", "m": "m",
-              "second": "s", "seconds": "s", "sec": "s", "secs": "s", "s": "s"}
-
-
-@dataclass(frozen=True)
-class Span:
-    kind: str          # "point" | "range"
-    start_ms: int
-    end_ms: int
-    anchor: str = "start"    # "start" | "end"
-    basis: str = "current"   # "current" | "original"
+UNIT_WORDS = {
+    "hour": "h",
+    "hours": "h",
+    "hr": "h",
+    "hrs": "h",
+    "h": "h",
+    "minute": "m",
+    "minutes": "m",
+    "min": "m",
+    "mins": "m",
+    "m": "m",
+    "second": "s",
+    "seconds": "s",
+    "sec": "s",
+    "secs": "s",
+    "s": "s",
+}
 
 
 class TimeParseError(ValueError):
     pass
+
+
+def _plus_half(number: str) -> str:
+    """'1' -> '1.5', '2.5' -> '3.0'. Decimal, so no float noise."""
+    return f"{Decimal(number) + Decimal('0.5'):f}"
+
+
+def _half_up(value: Fraction) -> int:
+    """floor(value + 1/2) with integers only (Python's round() would go to the even neighbour)."""
+    return (2 * value.numerator + value.denominator) // (2 * value.denominator)
 
 
 def _words_to_numbers(text: str) -> str:
@@ -51,28 +99,50 @@ def _words_to_numbers(text: str) -> str:
         if t in TENS or t in ONES:
             # "a"/"an" only mean 1 when directly followed by a unit word ("a minute")
             if t in ("a", "an") and (i + 1 >= len(tokens) or tokens[i + 1] not in UNIT_WORDS):
-                out.append(t); i += 1; continue
+                out.append(t)
+                i += 1
+                continue
             val = TENS.get(t, ONES.get(t))
             j = i + 1
-            if t in TENS and j < len(tokens) and tokens[j] in ONES and tokens[j] not in ("a", "an", "zero"):
-                val += ONES[tokens[j]]; j += 1          # "twenty five"
+            if (
+                t in TENS
+                and j < len(tokens)
+                and tokens[j] in ONES
+                and tokens[j] not in ("a", "an", "zero")
+            ):
+                val += ONES[tokens[j]]
+                j += 1  # "twenty five"
             if j < len(tokens) and tokens[j] == "hundred":
-                val *= 100; j += 1                       # "one hundred"
+                val *= 100
+                j += 1  # "one hundred"
                 if j < len(tokens) and tokens[j] in TENS:
-                    val += TENS[tokens[j]]; j += 1
+                    val += TENS[tokens[j]]
+                    j += 1
                 if j < len(tokens) and tokens[j] in ONES and tokens[j] not in ("a", "an"):
-                    val += ONES[tokens[j]]; j += 1
-            out.append(str(val)); i = j; continue
+                    val += ONES[tokens[j]]
+                    j += 1
+            out.append(str(val))
+            i = j
+            continue
         out.append("0.5" if t == "half" else t)
         i += 1
     text = " ".join(out)
     # "1 minute and a 0.5" -> "1.5 minutes";  "2 and a 0.5 minutes" -> "2.5 minutes"
-    text = re.sub(r"(\d+(?:\.\d+)?) (hours?|minutes?|seconds?) and a 0\.5\b",
-                  lambda m: f"{float(m.group(1)) + 0.5:g} {m.group(2)}", text)
-    text = re.sub(r"(\d+(?:\.\d+)?) and a 0\.5 (hours?|minutes?|seconds?)\b",
-                  lambda m: f"{float(m.group(1)) + 0.5:g} {m.group(2)}", text)
-    text = re.sub(r"\b(?:a|an) 0\.5 (hours?|minutes?|seconds?)\b|\b0\.5 an? (hour|minute)\b",
-                  lambda m: f"0.5 {m.group(1) or m.group(2)}", text)
+    text = re.sub(
+        r"(\d+(?:\.\d+)?) (hours?|minutes?|seconds?) and a 0\.5\b",
+        lambda m: f"{_plus_half(m.group(1))} {m.group(2)}",
+        text,
+    )
+    text = re.sub(
+        r"(\d+(?:\.\d+)?) and a 0\.5 (hours?|minutes?|seconds?)\b",
+        lambda m: f"{_plus_half(m.group(1))} {m.group(2)}",
+        text,
+    )
+    text = re.sub(
+        r"\b(?:a|an) 0\.5 (hours?|minutes?|seconds?)\b|\b0\.5 an? (hour|minute)\b",
+        lambda m: f"0.5 {m.group(1) or m.group(2)}",
+        text,
+    )
     return text
 
 
@@ -84,27 +154,31 @@ DUR = rf"(?:{CLOCK}|{UNIT_GROUP}|\d+(?:\.\d+)?)"
 def _dur_ms(expr: str, bare_unit: str = "s") -> int:
     expr = expr.strip()
     if re.fullmatch(CLOCK, expr):
-        parts = [float(p) for p in expr.split(":")]
+        parts = [Fraction(p) for p in expr.split(":")]
         secs = parts[-1] + parts[-2] * 60 + (parts[-3] * 3600 if len(parts) == 3 else 0)
-        return int(round(secs * 1000))
+        return _half_up(secs * 1000)
     pieces = re.findall(r"(\d+(?:\.\d+)?)\s*([a-z]*)", expr)
-    total, last_unit = 0.0, None
+    total, last_unit = Fraction(0), None
     for num, unit in pieces:
         u = UNIT_WORDS.get(unit)
         if u is None:
             # bare number after "minute" means seconds ("a minute twenty"); otherwise default unit
             u = "s" if last_unit in ("m", "h") else (last_unit or bare_unit)
-        total += float(num) * UNIT_MS[u]
+        total += Fraction(num) * UNIT_MS[u]
         last_unit = u
     if not pieces:
         raise TimeParseError(f"not a duration: {expr!r}")
-    return int(round(total))
+    return _half_up(total)
 
 
 def parse(text: str) -> list[Span]:
     """Return every time span mentioned in an instruction, in reading order."""
     t = text.lower().replace("–", "-").replace("—", "-")
-    basis = "original" if re.search(r"\b(in|of|from) the original\b|\boriginal (time|video|recording)\b", t) else "current"
+    basis = (
+        "original"
+        if re.search(r"\b(in|of|from) the original\b|\boriginal (time|video|recording)\b", t)
+        else "current"
+    )
     t = _words_to_numbers(t)
     spans: list[tuple[int, Span]] = []
     taken: list[tuple[int, int]] = []
