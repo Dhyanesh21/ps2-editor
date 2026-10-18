@@ -1,3 +1,4 @@
+import itertools
 import json
 import socket
 import threading
@@ -332,6 +333,61 @@ def test_every_real_capture_segments_within_the_default_bounds(name: str) -> Non
     assert all(
         int(s.last_word[2:]) - int(s.first_word[2:]) + 1 <= rules.max_words for s in index.sentences
     )
+    assert all(s.end_ms - s.start_ms <= rules.max_ms for s in index.sentences)
+    assert index.transcript_sha256 == transcript.sha256()
+
+
+# --- a real multi-speaker meeting (AMI ES2002a, CC BY 4.0; 4 people, ~19 minutes) ------------
+
+MEETING = "deepgram_ami_es2002a.json"
+
+
+def raw_words(name: str) -> list[dict[str, Any]]:
+    answer = load(name)
+    return list(answer["results"]["channels"][0]["alternatives"][0]["words"])
+
+
+def test_the_meeting_has_four_speakers_numbered_from_one_in_the_providers_order() -> None:
+    transcript = map_deepgram(load(MEETING))
+    raw = raw_words(MEETING)  # read straight from the answer, not through our mapper
+
+    assert len(transcript.words) == len(raw) == 2453
+    assert [w.speaker for w in transcript.words] == [f"speaker_{r['speaker'] + 1}" for r in raw]
+    assert {w.speaker for w in transcript.words} == {f"speaker_{n}" for n in (1, 2, 3, 4)}
+    assert transcript.warnings == ()
+
+
+def test_a_speaker_change_always_starts_a_new_sentence_and_no_sentence_mixes_speakers() -> None:
+    transcript = map_deepgram(load(MEETING))
+    index = segment_sentences(transcript.words)
+
+    sentence_of = {}
+    for number, sentence in enumerate(index.sentences):
+        first, last = int(sentence.first_word[2:]), int(sentence.last_word[2:])
+        for position in range(first, last + 1):
+            sentence_of[position] = number
+        speakers = {transcript.words[p - 1].speaker for p in range(first, last + 1)}
+        assert speakers == {sentence.speaker}
+
+    changes = [
+        position
+        for position in range(1, len(transcript.words))
+        if transcript.words[position - 1].speaker != transcript.words[position].speaker
+    ]
+    assert len(changes) == 134
+    assert all(sentence_of[p] != sentence_of[p + 1] for p in changes)
+
+
+def test_the_meeting_is_cut_into_contiguous_sentences_within_the_bounds() -> None:
+    transcript = map_deepgram(load(MEETING))
+    rules = SentenceRules()
+
+    index = segment_sentences(transcript.words, rules)
+
+    ranges = [(int(s.first_word[2:]), int(s.last_word[2:])) for s in index.sentences]
+    assert ranges[0][0] == 1 and ranges[-1][1] == len(transcript.words)
+    assert all(nxt[0] == prev[1] + 1 for prev, nxt in itertools.pairwise(ranges))
+    assert all(last - first + 1 <= rules.max_words for first, last in ranges)
     assert all(s.end_ms - s.start_ms <= rules.max_ms for s in index.sentences)
     assert index.transcript_sha256 == transcript.sha256()
 
