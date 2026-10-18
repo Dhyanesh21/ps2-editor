@@ -125,3 +125,32 @@ def make_black_clip(path: Path, *, frames: int, fps: tuple[int, int] = (30000, 1
         "-frames:v", str(frames), "-shortest", "-pix_fmt", "yuv420p", str(path),
     )  # fmt: skip
     return path
+
+
+def make_tone_clip(
+    path: Path,
+    *,
+    frames: int,
+    fps: tuple[int, int] = (30, 1),
+    freq: int = 300,
+    amplitude: str = "0.25",
+    speech_seconds: int | None = None,
+) -> Path:
+    """Black video with a steady tone standing in for speech (silent after `speech_seconds`)."""
+    num, den = fps
+    gate = "" if speech_seconds is None else f"*lt(t,{speech_seconds})"
+    _ffmpeg(
+        "-f", "lavfi", "-i", f"color=c=black:s=160x120:r={num}/{den}:d={frames * den // num + 2}",
+        "-f", "lavfi", "-i", f"aevalsrc='sin(2*PI*{freq}*t)*{amplitude}{gate}':s=48000:d={frames * den // num + 2}",
+        "-frames:v", str(frames), "-shortest", "-pix_fmt", "yuv420p", "-c:a", "aac", str(path),
+    )  # fmt: skip
+    return path
+
+
+def make_tone_wav(path: Path, *, freq: int, seconds: int, amplitude: str = "0.25") -> Path:
+    """A steady mono 48 kHz tone, used as a stand-in for a music track."""
+    _ffmpeg(
+        "-f", "lavfi", "-i", f"aevalsrc='sin(2*PI*{freq}*t)*{amplitude}':s=48000:d={seconds}",
+        "-c:a", "pcm_s16le", str(path),
+    )  # fmt: skip
+    return path
