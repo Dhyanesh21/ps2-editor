@@ -401,11 +401,20 @@ def test_the_request_has_exactly_the_agreed_shape(wav: Path) -> None:
         "diarize": ["true"],
         "smart_format": ["false"],
         "punctuate": ["true"],
+        "mip_opt_out": ["true"],
     }
     assert headers == {"Authorization": f"Token {SECRET}", "Content-Type": "audio/wav"}
     assert data == wav.read_bytes()
     assert timeout_s == 77
     assert transcript == MockSTT(FIXTURES / "deepgram_sample.json").transcribe(wav)
+
+
+def test_the_training_opt_out_can_be_switched_off_on_purpose(wav: Path) -> None:
+    post = FakePost(payload=real_bytes())
+
+    DeepgramSTT(SECRET, "nova-2", post=post, mip_opt_out=False).transcribe(wav)
+
+    assert "mip_opt_out" not in parse_qs(urlparse(post.calls[0][0]).query)
 
 
 def test_the_model_is_whatever_was_configured(wav: Path) -> None:
@@ -577,6 +586,23 @@ def test_the_model_is_a_setting(monkeypatch: pytest.MonkeyPatch) -> None:
 
     assert isinstance(stt, DeepgramSTT)
     assert stt.model == "nova-3"
+
+
+def test_the_training_opt_out_is_on_unless_the_setting_says_otherwise(
+    monkeypatch: pytest.MonkeyPatch, wav: Path
+) -> None:
+    monkeypatch.setenv("DEEPGRAM_API_KEY", SECRET)
+    assert MediaSettings().deepgram_mip_opt_out is True
+
+    monkeypatch.setenv("DEEPGRAM_MIP_OPT_OUT", "false")
+    settings = MediaSettings()
+    assert settings.deepgram_mip_opt_out is False
+    stt = get_stt(settings)
+    assert isinstance(stt, DeepgramSTT)
+    post = FakePost(payload=real_bytes())
+    stt._post = post  # swap the transport; the query is what we are checking
+    stt.transcribe(wav)
+    assert "mip_opt_out" not in parse_qs(urlparse(post.calls[0][0]).query)
 
 
 def test_asking_for_the_mock_wins_over_a_key(monkeypatch: pytest.MonkeyPatch) -> None:

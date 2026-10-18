@@ -156,6 +156,7 @@ class DeepgramSTT:
         post: PostFn | None = None,
         timeout_s: int = 600,
         base_url: str = DEEPGRAM_URL,
+        mip_opt_out: bool = True,
     ) -> None:
         if not api_key.strip():
             raise MediaError("STT_AUTH_FAILED", "No Deepgram API key is configured", False)
@@ -166,6 +167,7 @@ class DeepgramSTT:
         self._post = post or _urllib_post
         self._timeout_s = timeout_s
         self._url = base_url
+        self._mip_opt_out = mip_opt_out
 
     def __repr__(self) -> str:  # never show the key
         return f"DeepgramSTT(model={self.model!r})"
@@ -177,15 +179,16 @@ class DeepgramSTT:
             raise MediaError(
                 "UNREADABLE_MEDIA", "The audio file could not be read", False
             ) from None
-        query = urllib.parse.urlencode(
-            [
-                ("model", self.model),
-                ("filler_words", "true"),
-                ("diarize", "true"),
-                ("smart_format", "false"),
-                ("punctuate", "true"),
-            ]
-        )
+        params = [
+            ("model", self.model),
+            ("filler_words", "true"),
+            ("diarize", "true"),
+            ("smart_format", "false"),
+            ("punctuate", "true"),
+        ]
+        if self._mip_opt_out:  # Deepgram's "Model Improvement Program": do not train on our audio
+            params.append(("mip_opt_out", "true"))
+        query = urllib.parse.urlencode(params)
         headers = {"Authorization": f"Token {self._key}", "Content-Type": "audio/wav"}
         try:
             status, payload = self._post(f"{self._url}?{query}", headers, audio, self._timeout_s)
@@ -214,5 +217,10 @@ def get_stt(settings: MediaSettings) -> SttProvider:
     if provider == "mock":
         return MockSTT(Path(settings.stt_mock_fixture))
     if provider == "deepgram":
-        return DeepgramSTT(key, settings.stt_model, timeout_s=settings.stt_timeout_s)
+        return DeepgramSTT(
+            key,
+            settings.stt_model,
+            timeout_s=settings.stt_timeout_s,
+            mip_opt_out=settings.deepgram_mip_opt_out,
+        )
     raise ValueError(f"unknown STT_PROVIDER {provider!r}; use 'mock' or 'deepgram'")

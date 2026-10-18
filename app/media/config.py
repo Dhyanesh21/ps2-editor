@@ -20,6 +20,7 @@ class MediaSettings(BaseSettings):
     deepgram_api_key: SecretStr = SecretStr("")
     stt_mock_fixture: str = "tests/fixtures/deepgram_sample.json"
     stt_timeout_s: int = 600
+    deepgram_mip_opt_out: bool = True  # True = Deepgram may not keep our audio to train models
 
     # Sentence segmentation bounds (rule version 1); the values used are recorded in each index.
     sentence_max_words: int = 40
