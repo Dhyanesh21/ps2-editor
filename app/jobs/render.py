@@ -60,9 +60,10 @@ _RETRYABLE_STORAGE = {"STORAGE_UNAVAILABLE"}
 
 MANIFEST_SCHEMA = "render-manifest/1"
 COST_NOTE = (
-    "Estimate only. The speech-to-text rate is a setting (STT_USD_PER_MINUTE) taken from "
-    "third-party pricing summaries on 2026-10-18, not the official price page. Language-model "
-    "tokens are not tracked by the render job."
+    "Estimate only. The speech-to-text rate is a setting (STT_USD_PER_MINUTE): the default is the "
+    "per-minute charge our own nova-2 request was billed on 2026-10-18, which equals the "
+    "pre-recorded Nova-3 monolingual rate on deepgram.com/pricing. Language-model tokens are not "
+    "tracked by the render job."
 )
 FFMPEG_LICENCE = "LGPL-2.1+; GPL-2+ when built with GPL components (Debian's build)"
 GROQ_LICENCE = (

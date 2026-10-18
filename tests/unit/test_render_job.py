@@ -370,7 +370,7 @@ def test_cost_is_zero_for_the_mock_and_minutes_times_a_rate_for_deepgram(
     assert stt["units"] == "audio minutes"
     assert stt["quantity"] == pytest.approx(8.008 / 60, abs=1e-4)  # the source is 8.008 s
     assert cost["total_usd"] == pytest.approx(stt["quantity"] * 0.5, abs=1e-4)
-    assert cost["estimated"] is True and "not the official" in cost["note"]
+    assert cost["estimated"] is True and "billed" in cost["note"]  # says where the rate came from
 
 
 def test_timings_use_the_injected_clock(

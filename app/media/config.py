@@ -26,10 +26,10 @@ class MediaSettings(BaseSettings):
     stt_mock_fixture: str = "tests/fixtures/deepgram_sample.json"
     stt_timeout_s: int = 600
     deepgram_mip_opt_out: bool = True  # True = Deepgram may not keep our audio to train models
-    # Cost estimate in the render manifest only. 0.0058 is the highest of the nova-2 pay-as-you-go
-    # figures found on 2026-10-18 (0.0040-0.0058, all from third-party summaries): confirm it on
-    # deepgram.com/pricing before quoting it. See SOURCES.md.
-    stt_usd_per_minute: float = 0.0058
+    # Cost estimate in the render manifest only. 0.0043 is what our own nova-2 request was billed
+    # (Console, 2026-10-18: $0.08951 for 1248 s) and the pre-recorded Nova-3 monolingual rate on
+    # deepgram.com/pricing. That page no longer lists nova-2 batch. See SOURCES.md.
+    stt_usd_per_minute: float = 0.0043
 
     # Sentence segmentation bounds (rule version 1); the values used are recorded in each index.
     sentence_max_words: int = 40
