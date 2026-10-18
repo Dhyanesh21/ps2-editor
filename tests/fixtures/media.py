@@ -114,3 +114,14 @@ def make_beep_flash_clip(
         args += ["-af", f"volume=eval=frame:volume='{gate}'", "-c:a", "aac"]
     _ffmpeg(*args, "-frames:v", str(frames), "-pix_fmt", "yuv420p", str(path))
     return path
+
+
+def make_black_clip(path: Path, *, frames: int, fps: tuple[int, int] = (30000, 1001)) -> Path:
+    """Plain black video with a silent-free sine track, for checking where burned-in text shows."""
+    num, den = fps
+    _ffmpeg(
+        "-f", "lavfi", "-i", f"color=c=black:s=160x120:r={num}/{den}:d={frames * den // num + 2}",
+        "-f", "lavfi", "-i", "sine=f=440:r=48000:d=30",
+        "-frames:v", str(frames), "-shortest", "-pix_fmt", "yuv420p", str(path),
+    )  # fmt: skip
+    return path

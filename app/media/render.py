@@ -15,6 +15,7 @@ from fractions import Fraction
 from pathlib import Path
 
 from app.engine.models import Segment, Timeline
+from app.media.captions import subtitles_filter
 from app.media.normalise import _run_ffmpeg, alignment_filter
 from app.media.probe import DEFAULT_TIMEOUT_S
 
@@ -98,12 +99,17 @@ def _audio_chain(
 
 
 def build_filter_complex(
-    timeline: Timeline, *, has_audio: bool, align_filter: str | None = None
+    timeline: Timeline,
+    *,
+    has_audio: bool,
+    align_filter: str | None = None,
+    ass_path: Path | None = None,
 ) -> FilterGraph:
     """One graph for the whole edit: trim each segment, join them with a single concat.
 
     `align_filter` puts the audio on the video clock (`normalise.alignment_filter`), the same
-    shift intake applied before it counted frames.
+    shift intake applied before it counted frames. `ass_path` burns captions in after the
+    concat, so their times are output times (what the timeline's caption frames are).
     """
     fps = Fraction(timeline.source.fps.num, timeline.source.fps.den)
     segments = timeline.segments
@@ -132,8 +138,11 @@ def build_filter_complex(
             joined.append(f"[sa{i}]")
 
     streams = "v=1:a=1" if has_audio else "v=1:a=0"
-    outputs = "[v][a]" if has_audio else "[v]"
+    video_out = "[vc]" if ass_path else "[v]"
+    outputs = f"{video_out}[a]" if has_audio else video_out
     parts.append(f"{''.join(joined)}concat=n={count}:{streams}{outputs}")
+    if ass_path:
+        parts.append(f"[vc]{subtitles_filter(ass_path)}[v]")
     return FilterGraph(";\n".join(parts), "v", "a" if has_audio else None)
 
 
@@ -163,12 +172,14 @@ def render(
     out_path: Path,
     *,
     audio_offset_ms: int = 0,
+    ass_path: Path | None = None,
     timeout_s: int = DEFAULT_TIMEOUT_S,
 ) -> RenderResult:
     """Render `timeline` from `working_video` (the constant-frame-rate copy intake counted on).
 
     `audio_offset_ms` is the working video's `ProbeResult.audio_offset_ms` when intake aligned
-    the audio (`normalise.needs_alignment`), else 0.
+    the audio (`normalise.needs_alignment`), else 0. `ass_path` is a file from
+    `captions.to_ass` to burn in.
     """
     if out_path.resolve() == working_video.resolve() or (
         out_path.exists() and out_path.samefile(working_video)
@@ -179,6 +190,7 @@ def render(
         timeline,
         has_audio=timeline.source.has_audio,
         align_filter=alignment_filter(audio_offset_ms),
+        ass_path=ass_path,
     )
     script = out_path.with_name(out_path.name + ".graph.txt")
     script.write_text(graph.filter_complex)

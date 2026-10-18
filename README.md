@@ -46,5 +46,6 @@ Codes are UPPER_SNAKE_CASE. Add every new code to this table.
 | `CANCELLED` | `apply.apply_instruction` | The user answered "no" to a yes/no question (for example "Cut again?"), so nothing was changed. |
 | `CAPTION_HIDDEN` | `apply.apply_instruction` (an answer warning, not an exception) | A caption was showing and an edit cut all of its words, so it is hidden (not deleted; undo brings it back). The answer says "Caption 'Welcome!' removed: its words were cut." |
 | `WORD_TIMING_CLAMPED` | `stt.map_deepgram` (a transcript warning, not an exception) | A word's end ran into the next word (seen on nova-3), so its end was trimmed to the next word's start. The words and their text are unchanged. |
+| `CAPTION_COLOR_UNKNOWN` | `captions.to_ass` (a warning, not an exception) | A caption asks for a color that is not a known name or `#RRGGBB`, so the preset's color is used instead. The caption is still burned in. |
 
 The history functions raise these as `HistoryError`, replay raises `ReplayError`, timemap raises `TimeMapError`, the object store raises `StorageError` and the media code raises `MediaError` (which also carries `.retryable`) and the language code raises `LanguageError` (also carries `.message`); all carry the code in `.code`.

@@ -17,6 +17,7 @@
 | urllib3 2.8.0 | HTTP client under botocore | MIT (LICENSE.txt in the installed distribution) | https://github.com/urllib3/urllib3 |
 | pydantic-settings 2.16.0 | Reads the `S3_*` environment variables (`app/storage/config.py`) | MIT (LICENSE in the installed distribution) | https://github.com/pydantic/pydantic-settings |
 | ffmpeg | Rendering, one filter graph per render | LGPL-2.1+; GPL-2+ when built with GPL components (Debian's build) | https://ffmpeg.org/legal.html |
+| fonts-dejavu-core (DejaVu Sans) | The font burned-in captions are drawn with (`app/media/captions.py`); the slim image has no fonts, so without it libass shows nothing | Bitstream Vera licence for the glyphs, DejaVu's own changes public domain: free to use, embed and redistribute with the notice kept (`/usr/share/doc/fonts-dejavu-core/copyright`, read on the dev host, package 2.37-8) | https://dejavu-fonts.github.io/ |
 | Python 3.12 | Runtime (`python:3.12-slim` image) | PSF License | https://docs.python.org/3/license.html |
 | gpt-oss-120b via Groq API | LLM intent parser | Model: Apache-2.0. API: Groq Services Agreement §3.1 allows app integration; outputs owned by us (§8.1); no free-tier commercial restriction | https://console.groq.com/docs/legal/services-agreement |
 | Groq client | none: `app/parser/llm.py` calls the Groq API with stdlib `urllib` (same pattern as `app/media/stt.py`), so no client library or extra licence is added. Structured-output rules read from the Groq docs on 2026-10-18 | n/a | https://console.groq.com/docs/structured-outputs |
