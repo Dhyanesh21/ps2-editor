@@ -76,6 +76,16 @@ def test_the_key_is_only_in_the_authorization_header() -> None:
     assert SECRET not in repr(p) + repr(p._client)
 
 
+def test_every_request_sends_its_own_user_agent() -> None:
+    # Found by the first live run: without one, Groq's front door (Cloudflare) answers
+    # "403 error code: 1010" to Python's default Python-urllib agent, before auth is even checked.
+    post = FakePost(chat_reply(GOOD))
+    parser(post).parse("cut the first 30 seconds", ctx())
+    agent = post.calls[0][1].get("User-Agent", "")
+    assert agent and "python-urllib" not in agent.lower()
+    assert SECRET not in agent
+
+
 def test_invalid_json_then_valid_retries_once_with_the_fallback_model() -> None:
     post = FakePost(chat_reply("this is not json"), chat_reply(GOOD))
     result = parser(post).parse("cut the first 30 seconds", ctx())

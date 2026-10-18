@@ -29,6 +29,8 @@ GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 PostFn = Callable[[str, dict[str, str], bytes, int], tuple[int, bytes]]
 SleepFn = Callable[[float], None]
 
+USER_AGENT = "incubrix-ps2/0.1"
+
 SYSTEM_PROMPT = """\
 You turn one instruction about editing a talking-head video into Intents. You only describe what
 the user MEANT. You never compute times and you never decide where a cut goes.
@@ -114,7 +116,12 @@ class GroqClient:
         return self._content(status, payload)
 
     def _send(self, body: bytes) -> tuple[int, bytes]:
-        headers = {"Authorization": f"Bearer {self._key}", "Content-Type": "application/json"}
+        headers = {
+            "Authorization": f"Bearer {self._key}",
+            "Content-Type": "application/json",
+            # Groq's front door blocks Python's default agent with "403 error code: 1010"
+            "User-Agent": USER_AGENT,
+        }
         try:
             return self._post(self._url, headers, body, self._timeout_s)
         except OSError:  # includes timeouts and refused connections
