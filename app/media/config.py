@@ -13,6 +13,9 @@ class MediaSettings(BaseSettings):
     silence_noise_db: int = -30
     silence_min_ms: int = 300
     media_tool_timeout_s: int = 600
+    # RQ kills an intake job after this long (its own default is 180 s). It must outlast the
+    # stages together: normalise runs several tools, then speech to text.
+    intake_job_timeout_s: int = 3600
 
     # Speech to text. An empty STT_PROVIDER means: deepgram if a key is set, otherwise the mock.
     stt_provider: str = ""

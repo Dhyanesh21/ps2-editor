@@ -2,16 +2,19 @@
 
 import hashlib
 import json
+import logging
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
+from rq.timeouts import JobTimeoutException
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db import Job, TranscriptRecord, Video, init_db, make_engine
 from app.jobs.intake import run_intake, submit_upload
+from app.media.config import MediaSettings
 from app.media.errors import MediaError
 from app.media.stt import MockSTT
 from app.media.transcript import Transcript
@@ -23,10 +26,10 @@ FIXTURE = Path(__file__).parents[1] / "fixtures" / "deepgram_sample.json"
 
 class FakeQueue:
     def __init__(self) -> None:
-        self.calls: list[tuple[Callable[..., Any], tuple[Any, ...]]] = []
+        self.calls: list[tuple[Callable[..., Any], tuple[Any, ...], dict[str, Any]]] = []
 
-    def enqueue(self, func: Callable[..., Any], *args: Any) -> None:
-        self.calls.append((func, args))
+    def enqueue(self, func: Callable[..., Any], *args: Any, **kwargs: Any) -> None:
+        self.calls.append((func, args, kwargs))
 
 
 @pytest.fixture
@@ -323,3 +326,128 @@ def test_after_a_retryable_failure_the_same_upload_is_tried_again_on_the_same_vi
     assert load(sessions, Video, video_id).status == "ready"
     assert load(sessions, Job, again_job).status == "done"
     assert load(sessions, Job, job_id).status == "failed", "history of the failure is kept"
+
+
+# --- the worker log keeps what the job row must not -----------------------------------------
+
+
+def test_an_unexpected_error_is_logged_with_its_traceback_but_not_stored(
+    db: Session,
+    sessions: sessionmaker[Session],
+    store: InMemoryObjectStore,
+    queue: FakeQueue,
+    upload: bytes,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    _, job_id = submit_upload(db, store, upload, queue)
+
+    with caplog.at_level(logging.WARNING, logger="app.jobs.intake"):
+        run(job_id, sessions, store, tmp_path, stt=FailingStt(RuntimeError("secret-detail-42")))
+
+    [record] = [r for r in caplog.records if r.levelno == logging.ERROR]
+    assert job_id in record.getMessage()
+    assert "INTAKE_INTERNAL_ERROR" in record.getMessage()
+    assert record.exc_info is not None
+    assert "secret-detail-42" in str(record.exc_info[1])  # the cause is in the log...
+    job = load(sessions, Job, job_id)
+    assert "secret-detail-42" not in repr((job.status, job.error_code))  # ...not in the row
+
+
+def test_a_known_failure_logs_one_warning_with_its_code_and_no_traceback(
+    db: Session,
+    sessions: sessionmaker[Session],
+    store: InMemoryObjectStore,
+    queue: FakeQueue,
+    upload: bytes,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    _, job_id = submit_upload(db, store, upload, queue)
+
+    with caplog.at_level(logging.WARNING, logger="app.jobs.intake"):
+        run(
+            job_id,
+            sessions,
+            store,
+            tmp_path,
+            stt=FailingStt(MediaError("STT_AUTH_FAILED", "x", False)),
+        )
+
+    [record] = caplog.records
+    assert record.levelno == logging.WARNING
+    assert job_id in record.getMessage() and "STT_AUTH_FAILED" in record.getMessage()
+    assert record.exc_info is None
+
+
+def test_a_good_run_logs_nothing_at_warning_or_above(
+    db: Session,
+    sessions: sessionmaker[Session],
+    store: InMemoryObjectStore,
+    queue: FakeQueue,
+    upload: bytes,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    _, job_id = submit_upload(db, store, upload, queue)
+
+    with caplog.at_level(logging.WARNING, logger="app.jobs.intake"):
+        run(job_id, sessions, store, tmp_path)
+
+    assert caplog.records == []
+
+
+# --- the job gets enough time, and running out of it is a clear, retryable failure ----------
+
+
+def test_the_job_is_queued_with_the_configured_timeout_not_rqs_180_seconds(
+    db: Session, store: InMemoryObjectStore, queue: FakeQueue, upload: bytes
+) -> None:
+    submit_upload(db, store, upload, queue)
+
+    [(_, _, kwargs)] = queue.calls
+    assert kwargs == {"job_timeout": MediaSettings().intake_job_timeout_s}
+    assert kwargs["job_timeout"] > 180
+
+
+def test_a_caller_can_ask_for_a_different_timeout(
+    db: Session, store: InMemoryObjectStore, queue: FakeQueue, upload: bytes
+) -> None:
+    submit_upload(db, store, upload, queue, job_timeout_s=42)
+
+    assert queue.calls[0][2] == {"job_timeout": 42}
+
+
+def test_the_default_timeout_outlasts_the_slowest_stages_added_together() -> None:
+    settings = MediaSettings()
+
+    assert (
+        settings.intake_job_timeout_s > settings.stt_timeout_s + 2 * settings.media_tool_timeout_s
+    )
+
+
+def test_the_timeout_is_a_setting(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("INTAKE_JOB_TIMEOUT_S", "7200")
+
+    assert MediaSettings().intake_job_timeout_s == 7200
+
+
+def test_an_rq_timeout_is_a_retryable_failure_and_the_video_can_be_tried_again(
+    db: Session,
+    sessions: sessionmaker[Session],
+    store: InMemoryObjectStore,
+    queue: FakeQueue,
+    upload: bytes,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    video_id, job_id = submit_upload(db, store, upload, queue)
+
+    with caplog.at_level(logging.WARNING, logger="app.jobs.intake"):
+        run(job_id, sessions, store, tmp_path, stt=FailingStt(JobTimeoutException("180")))
+
+    job = load(sessions, Job, job_id)
+    assert (job.status, job.error_code, job.retryable) == ("failed", "INTAKE_TIMEOUT", True)
+    assert load(sessions, Video, video_id).status == "pending"
+    assert [r.levelno for r in caplog.records] == [logging.WARNING]  # expected: no traceback
+    assert list(tmp_path.iterdir()) == []

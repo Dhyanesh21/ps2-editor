@@ -7,12 +7,14 @@ Progress is committed after each stage finishes, so a second session always sees
 
 import hashlib
 import json
+import logging
 import tempfile
 import uuid
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Protocol
 
+from rq.timeouts import JobTimeoutException
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -25,12 +27,15 @@ from app.storage import get_store
 from app.storage.base import ObjectStore, StorageError
 from app.storage.sources import put_source, source_key
 
+log = logging.getLogger(__name__)
+
 INTERNAL_ERROR = "INTAKE_INTERNAL_ERROR"
+TIMEOUT_ERROR = "INTAKE_TIMEOUT"
 _RETRYABLE_STORAGE = {"STORAGE_UNAVAILABLE"}
 
 
 class Queue(Protocol):
-    def enqueue(self, func: Callable[..., Any], *args: Any) -> Any: ...
+    def enqueue(self, func: Callable[..., Any], *args: Any, **kwargs: Any) -> Any: ...
 
 
 def video_id_for(sha256_hex: str) -> str:
@@ -38,9 +43,17 @@ def video_id_for(sha256_hex: str) -> str:
 
 
 def submit_upload(
-    session: Session, store: ObjectStore, data: bytes, queue: Queue
+    session: Session,
+    store: ObjectStore,
+    data: bytes,
+    queue: Queue,
+    *,
+    job_timeout_s: int | None = None,
 ) -> tuple[str, str]:
-    """Store the original, find or create its video, and queue an intake. -> (video_id, job_id)."""
+    """Store the original, find or create its video, and queue an intake. -> (video_id, job_id).
+
+    The job may run for `job_timeout_s` (default: INTAKE_JOB_TIMEOUT_S) before RQ stops it.
+    """
     put_source(store, data)
     sha = hashlib.sha256(data).hexdigest()
     video = session.scalar(select(Video).where(Video.sha256 == sha))
@@ -56,7 +69,8 @@ def submit_upload(
     session.add(job)
     session.commit()
     if job.status == "queued":  # only after the commit, so the worker can find the rows
-        queue.enqueue(intake_job, job.id)
+        timeout = job_timeout_s or MediaSettings().intake_job_timeout_s
+        queue.enqueue(intake_job, job.id, job_timeout=timeout)
     return video.id, job.id
 
 
@@ -76,9 +90,14 @@ def run_intake(
         assert video is not None
         try:
             _run_stages(session, job, video, store, stt, work_dir)
-        except Exception as error:  # noqa: BLE001 - every failure becomes a code on the job
-            session.rollback()
+        except Exception as error:
             code, retryable = _classify(error)
+            if isinstance(error, MediaError | StorageError | JobTimeoutException):
+                # expected: the code says it all
+                log.warning("intake job %s failed: %s (retryable=%s)", job_id, code, retryable)
+            else:  # the job row keeps only the code, so the cause must be kept here
+                log.exception("intake job %s failed: %s", job_id, code)
+            session.rollback()
             job.status, job.error_code, job.retryable = "failed", code, retryable
             if not retryable:
                 video.status = "failed"
@@ -86,6 +105,8 @@ def run_intake(
 
 
 def _classify(error: Exception) -> tuple[str, bool]:
+    if isinstance(error, JobTimeoutException):  # RQ ran out of time; the same upload may fit later
+        return TIMEOUT_ERROR, True
     if isinstance(error, MediaError):
         return error.code, error.retryable
     if isinstance(error, StorageError):
