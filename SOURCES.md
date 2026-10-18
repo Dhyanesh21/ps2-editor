@@ -26,3 +26,9 @@
 | sortedcontainers 2.4.0 | Dev only: dependency of hypothesis | Apache-2.0 (LICENSE file in the installed distribution) | https://github.com/grantjenks/python-sortedcontainers |
 
 Licenses for the Python packages were read from PyPI metadata; the boto3 family, urllib3 and pydantic-settings were read from the installed distributions inside the API container (metadata and LICENSE files); Redis and SeaweedFS come from ADR-0001.
+
+## Test media (files not in git; kept in samples/)
+| file | source | licence | consent | sha256 |
+|---|---|---|---|---|
+| me_1speaker.mp4 | recorded by me, 2026-10-18 | my own | n/a (me) | 9d14d4a045afe32b5036ae24ea3656f94001431da37e597aca6bce2adfe492cd |
+| me_short.mp4 | recorded by me, 2026-10-18 | my own | n/a (me) | dfbb78f90e5e1b36fa55dedc41159306284ed7655e90a41dadcb799682822489 |
