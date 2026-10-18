@@ -34,6 +34,7 @@ include = ["app*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = ["integration: needs a running SeaweedFS/S3 (make test sets REQUIRE_INTEGRATION=1)"]
 
 [tool.ruff]
 line-length = 100

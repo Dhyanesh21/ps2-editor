@@ -19,5 +19,8 @@ Codes are UPPER_SNAKE_CASE. Add every new code to this table.
 | `STYLE_TARGET_MISSING` | `replay.replay` (a timeline warning, not an exception) | A style op names a caption that is not in this timeline, usually because its caption's group is switched off. The style is skipped. |
 | `OUT_OF_RANGE` | `timemap.output_to_source` | The output time is negative or at/after the end of the edited video, so no original moment plays there. |
 | `SUB_FRAME_SEGMENT_DROPPED` | `replay.replay` (a timeline warning, not an exception) | A piece of the original is shorter than one frame (on the source, or after speed on the output), so it was left out of the timeline and the words in it count as cut. The resolver should snap cut edges to frames so this is rare (Task 3.3). |
+| `STORAGE_NOT_FOUND` | `ObjectStore.get_bytes`, `ensure_bucket` | The object (or bucket) does not exist. `exists` turns this into `False` instead of raising. |
+| `STORAGE_UNAVAILABLE` | `ObjectStore` methods | The store could not be reached (connection refused, timeout, DNS) or failed in some other unexpected way. Storage-dependent API routes answer 503 with this code. |
+| `STORAGE_ACCESS_DENIED` | `ObjectStore` methods, `ensure_bucket` | The store refused our credentials or permissions (401/403). A missing bucket is only created on a real 404, never on this. |
 
-The history functions raise these as `HistoryError`, replay raises `ReplayError` and timemap raises `TimeMapError`; all carry the code in `.code`.
+The history functions raise these as `HistoryError`, replay raises `ReplayError`, timemap raises `TimeMapError` and the object store raises `StorageError`; all carry the code in `.code`.

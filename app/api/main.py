@@ -1,6 +1,8 @@
 from fastapi import FastAPI
 
-app = FastAPI(title="IncuBrix PS2 editor")
+from app.api.storage_deps import storage_lifespan
+
+app = FastAPI(title="IncuBrix PS2 editor", lifespan=storage_lifespan)
 
 
 @app.get("/health")

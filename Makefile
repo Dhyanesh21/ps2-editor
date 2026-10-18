@@ -10,7 +10,7 @@ logs:
 	docker compose logs -f
 
 test:
-	docker compose exec api pytest
+	docker compose exec -e REQUIRE_INTEGRATION=1 api pytest -rs
 
 lint:
 	ruff check app tests
