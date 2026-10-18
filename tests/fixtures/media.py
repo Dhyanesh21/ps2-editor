@@ -68,12 +68,24 @@ def make_late_audio_clip(path: Path) -> Path:
 
 
 def make_early_audio_clip(path: Path) -> Path:
-    """Audio starts at 0 but the first video frame is at 0.5 s: audio leads by 500 ms."""
+    """Audio starts at 0 but the first video frame is at 0.5 s: audio leads by 500 ms.
+
+    Made in two steps on purpose. `-itsoffset` on a video input that is being encoded is dropped by
+    the MP4 muxer in ffmpeg 6.1 (Ubuntu 24.04, the CI runner): both streams then start at 0 and
+    the clip has no offset at all. Copying already encoded streams keeps it in 6.1 and in 7 and 8.
+    """
+    video = path.with_name(f"{path.stem}.video.mp4")
+    audio = path.with_name(f"{path.stem}.audio.m4a")
     _ffmpeg(
-        "-itsoffset", "0.5", "-f", "lavfi", "-i", "testsrc=d=3:s=320x240:r=30000/1001",
-        "-f", "lavfi", "-i", "sine=f=440:d=3",
-        "-pix_fmt", "yuv420p", "-shortest", str(path),
+        "-f", "lavfi", "-i", "testsrc=d=3:s=320x240:r=30000/1001", "-pix_fmt", "yuv420p", str(video)
+    )
+    _ffmpeg("-f", "lavfi", "-i", "sine=f=440:d=3", "-c:a", "aac", str(audio))
+    _ffmpeg(
+        "-itsoffset", "0.5", "-i", str(video), "-i", str(audio),
+        "-map", "0:v", "-map", "1:a", "-c", "copy", "-shortest", str(path),
     )  # fmt: skip
+    video.unlink()
+    audio.unlink()
     return path
 
 
