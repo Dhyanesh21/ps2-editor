@@ -1,0 +1,22 @@
+{
+  "instruction": "Make it 3x faster",
+  "result": {
+    "intents": [
+      {
+        "op": "speed",
+        "target": {
+          "kind": "whole_video"
+        },
+        "after": null,
+        "factor": 3.0,
+        "factor_mode": "relative",
+        "text": null,
+        "style": null,
+        "min_silence_s": null,
+        "preset": null,
+        "music_source": null,
+        "reason": null
+      }
+    ]
+  }
+}

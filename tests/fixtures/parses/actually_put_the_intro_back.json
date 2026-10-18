@@ -1,0 +1,23 @@
+{
+  "instruction": "Actually, put the intro back",
+  "result": {
+    "intents": [
+      {
+        "op": "restore",
+        "target": {
+          "kind": "edit_ref",
+          "hint": "the intro"
+        },
+        "after": null,
+        "factor": null,
+        "factor_mode": null,
+        "text": null,
+        "style": null,
+        "min_silence_s": null,
+        "preset": null,
+        "music_source": null,
+        "reason": null
+      }
+    ]
+  }
+}

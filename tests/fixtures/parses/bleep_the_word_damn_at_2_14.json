@@ -1,0 +1,23 @@
+{
+  "instruction": "Bleep the word 'damn' at 2:14",
+  "result": {
+    "intents": [
+      {
+        "op": "bleep",
+        "target": {
+          "kind": "time",
+          "time_text": "at 2:14"
+        },
+        "after": null,
+        "factor": null,
+        "factor_mode": null,
+        "text": null,
+        "style": null,
+        "min_silence_s": null,
+        "preset": null,
+        "music_source": null,
+        "reason": null
+      }
+    ]
+  }
+}

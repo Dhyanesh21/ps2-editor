@@ -1,0 +1,20 @@
+{
+  "instruction": "Write me a poem",
+  "result": {
+    "intents": [
+      {
+        "op": "not_an_edit",
+        "target": null,
+        "after": null,
+        "factor": null,
+        "factor_mode": null,
+        "text": null,
+        "style": null,
+        "min_silence_s": null,
+        "preset": null,
+        "music_source": null,
+        "reason": "User requested a poem, not a video edit."
+      }
+    ]
+  }
+}

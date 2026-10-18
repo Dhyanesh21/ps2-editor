@@ -1,0 +1,54 @@
+{
+  "instruction": "Cut 0:30-0:40, add a caption 'Hi' at 1:00 and speed up 10x",
+  "result": {
+    "intents": [
+      {
+        "op": "cut",
+        "target": {
+          "kind": "time",
+          "time_text": "0:30-0:40"
+        },
+        "after": null,
+        "factor": null,
+        "factor_mode": null,
+        "text": null,
+        "style": null,
+        "min_silence_s": null,
+        "preset": null,
+        "music_source": null,
+        "reason": null
+      },
+      {
+        "op": "caption",
+        "target": {
+          "kind": "time",
+          "time_text": "1:00"
+        },
+        "after": null,
+        "factor": null,
+        "factor_mode": null,
+        "text": "Hi",
+        "style": null,
+        "min_silence_s": null,
+        "preset": null,
+        "music_source": null,
+        "reason": null
+      },
+      {
+        "op": "speed",
+        "target": {
+          "kind": "whole_video"
+        },
+        "after": null,
+        "factor": 10.0,
+        "factor_mode": "absolute",
+        "text": null,
+        "style": null,
+        "min_silence_s": null,
+        "preset": null,
+        "music_source": null,
+        "reason": null
+      }
+    ]
+  }
+}

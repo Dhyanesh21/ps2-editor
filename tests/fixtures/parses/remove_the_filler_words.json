@@ -1,0 +1,23 @@
+{
+  "instruction": "Remove the filler words",
+  "result": {
+    "intents": [
+      {
+        "op": "remove_fillers",
+        "target": {
+          "kind": "vague",
+          "hint": "the filler words"
+        },
+        "after": null,
+        "factor": null,
+        "factor_mode": null,
+        "text": null,
+        "style": null,
+        "min_silence_s": null,
+        "preset": null,
+        "music_source": null,
+        "reason": null
+      }
+    ]
+  }
+}

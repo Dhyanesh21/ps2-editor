@@ -1,0 +1,27 @@
+{
+  "instruction": "Make that caption red",
+  "result": {
+    "intents": [
+      {
+        "op": "style_caption",
+        "target": {
+          "kind": "caption_ref",
+          "hint": "that caption"
+        },
+        "after": null,
+        "factor": null,
+        "factor_mode": null,
+        "text": null,
+        "style": {
+          "color": "red",
+          "size": null,
+          "position": null
+        },
+        "min_silence_s": null,
+        "preset": null,
+        "music_source": null,
+        "reason": null
+      }
+    ]
+  }
+}
