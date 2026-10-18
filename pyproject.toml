@@ -42,6 +42,12 @@ markers = ["integration: needs a running SeaweedFS/S3 (make test sets REQUIRE_IN
 [tool.ruff]
 line-length = 100
 
+[tool.ruff.lint.per-file-ignores]
+# these reuse the `api` fixture of test_api_routes.py by importing it, which ruff reads as a redefinition
+"tests/unit/test_api_errors.py" = ["F811"]
+"tests/unit/test_idempotency.py" = ["F811"]
+"tests/unit/test_logging.py" = ["F811"]
+
 [tool.ruff.lint.isort]
 known-first-party = ["app"]
 

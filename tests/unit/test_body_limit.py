@@ -247,3 +247,23 @@ def test_the_real_app_limits_only_the_upload_route() -> None:
 
     assert other.status == 422  # refused as a bad request, never for its size
     assert get.status != 413
+
+
+@pytest.mark.usefixtures("small_upload_limit")
+def test_other_posts_have_their_own_small_cap(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("MAX_JSON_BYTES", str(128 * KIB))
+    deps.get_api_settings.cache_clear()
+    big = [b"{" + b" " * (CHUNK - 2) + b"}"] * 4  # 256 KiB of JSON
+
+    result = drive(
+        real_app, "/api/v1/sessions", big, declare_length=False, content_type="application/json"
+    )
+
+    assert result.status == 413 and error_code(result) == "PAYLOAD_TOO_LARGE"
+    assert result.pulled <= 3  # stopped at the 128 KiB cap, not at the end
+
+
+def test_the_json_cap_defaults_to_1_mib() -> None:
+    from app.api.settings import ApiSettings
+
+    assert ApiSettings().max_json_bytes == 1 * MIB

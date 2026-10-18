@@ -16,13 +16,13 @@ from app.api.deps import (
     get_queue,
     get_sessions,
 )
-from app.api.errors import ApiError
+from app.api.errors import ApiError, error_body
+from app.api.idempotency import IdempotentRoute
 from app.api.schemas import (
     PUBLIC_STATUS,
     InstructionAnswer,
     InstructionBody,
     JobAccepted,
-    JobError,
     JobView,
     RenderBody,
     SessionCreate,
@@ -49,7 +49,7 @@ from app.jobs.status import render_links
 from app.storage.base import ObjectStore
 
 PREFIX = "/api/v1"
-router = APIRouter(prefix=PREFIX)
+router = APIRouter(prefix=PREFIX, route_class=IdempotentRoute)
 
 Db = Annotated[Session, Depends(db_session)]
 Store = Annotated[ObjectStore, Depends(require_store)]
@@ -134,9 +134,7 @@ def get_job(job_id: str, db: Db, store: Store, settings: Settings) -> JobView:
     )
     error = None
     if job.status == "failed":
-        code = job.error_code or "UNKNOWN"
-        message = f"The job failed with {code}: see the README error table"
-        error = JobError(code=code, message=message, retryable=job.retryable)
+        _, error = error_body(job.error_code or "INTERNAL_ERROR", retryable=job.retryable)
     return JobView(
         job_id=job.id,
         kind=job.kind,

@@ -1,10 +1,10 @@
 """What the routes depend on. Tests replace these four with fakes (`dependency_overrides`)."""
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from functools import lru_cache
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, Request
 from redis import Redis
 from rq import Queue
 from sqlalchemy.orm import Session, sessionmaker
@@ -23,6 +23,12 @@ from app.parser.router import route
 @lru_cache
 def get_api_settings() -> ApiSettings:
     return ApiSettings()
+
+
+def resolve[T](request: Request, dependency: Callable[[], T]) -> T:
+    """Call a dependency outside `Depends` (a route class has no injection), honouring overrides."""
+    chosen: Callable[[], T] = request.app.dependency_overrides.get(dependency, dependency)
+    return chosen()
 
 
 def get_sessions() -> "sessionmaker[Session]":

@@ -26,20 +26,11 @@ from app.engine.models import (
     WordView,
 )
 from app.engine.replay import replay
+from app.jobs.errors import ServiceError
 from app.jobs.render import RenderRequest, RenderRights
 from app.media.config import MediaSettings
 from app.media.sentences import segment_sentences, sentence_text
 from app.media.transcript import Transcript, Word
-
-
-class ServiceError(Exception):
-    """A request the API cannot serve. `.code` is listed in the README error table."""
-
-    def __init__(self, code: str, message: str, details: dict[str, Any] | None = None) -> None:
-        super().__init__(f"{code}: {message}")
-        self.code = code
-        self.message = message
-        self.details = details or {}
 
 
 # ---------------- the state as JSON ----------------

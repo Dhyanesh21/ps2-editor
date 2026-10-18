@@ -6,6 +6,7 @@ from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 
 from app.api import storage_deps
+from app.api.errors import ERRORS, install_handlers
 from app.api.storage_deps import require_store, storage_lifespan
 from app.storage.base import ObjectStore, StorageError
 from app.storage.memory import InMemoryObjectStore
@@ -28,6 +29,7 @@ class FakeBucketStore(InMemoryObjectStore):
 def make_client(monkeypatch: pytest.MonkeyPatch, store: FakeBucketStore) -> Iterator[TestClient]:
     monkeypatch.setattr(storage_deps, "get_store", lambda: store)
     app = FastAPI(lifespan=storage_lifespan)
+    install_handlers(app)
 
     @app.get("/health")
     def health() -> dict[str, str]:
@@ -68,7 +70,9 @@ def test_dependent_route_surfaces_the_storage_code_as_503(
         response = client.get("/needs-storage")
 
     assert response.status_code == 503
-    assert response.json() == {"detail": {"code": "STORAGE_ACCESS_DENIED"}}
+    error = response.json()["error"]
+    assert (error["code"], error["retryable"]) == ("STORAGE_ACCESS_DENIED", False)
+    assert error["message"] == ERRORS["STORAGE_ACCESS_DENIED"].message
 
 
 def test_dependent_route_recovers_once_storage_is_back(

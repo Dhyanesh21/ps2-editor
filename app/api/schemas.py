@@ -1,6 +1,6 @@
 """Request and response bodies of the v1 API."""
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
@@ -24,10 +24,13 @@ class JobAccepted(BaseModel):
     video_id: str | None = None
 
 
-class JobError(BaseModel):
+class ErrorBody(BaseModel):
+    """The inner part of every error: a failed request and a failed job show the same four fields."""
+
     code: str
     message: str
     retryable: bool
+    details: dict[str, Any] = {}
 
 
 class JobView(BaseModel):
@@ -37,7 +40,7 @@ class JobView(BaseModel):
     progress: int
     video_id: str | None
     links: dict[str, str]
-    error: JobError | None
+    error: ErrorBody | None
 
 
 class SessionCreate(Body):

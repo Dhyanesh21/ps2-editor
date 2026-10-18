@@ -9,8 +9,9 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, Request
 
+from app.api.errors import ApiError
 from app.storage import get_store
 from app.storage.base import ObjectStore, StorageError
 
@@ -38,5 +39,5 @@ def require_store(request: Request) -> ObjectStore:
     if getattr(app.state, "storage_error", None) is not None:
         _check_bucket(app)
         if app.state.storage_error is not None:
-            raise HTTPException(status_code=503, detail={"code": app.state.storage_error})
+            raise ApiError(app.state.storage_error)
     return get_store()

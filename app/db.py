@@ -77,6 +77,26 @@ class SessionRecord(Base):
     state: Mapped[dict[str, Any]] = mapped_column(JsonDoc)
 
 
+class IdempotencyRecord(Base):
+    """One Idempotency-Key: claimed before a POST runs, completed with the answer once it succeeds.
+
+    `scope` is empty until token auth exists, then the caller, so two callers can use one key.
+    `expires_at` is when a claim that never finished stops blocking (lock time), or when a
+    finished record stops replaying (TTL). Seconds since the epoch.
+    """
+
+    __tablename__ = "idempotency_keys"
+
+    scope: Mapped[str] = mapped_column(String(64), primary_key=True, default="")
+    key: Mapped[str] = mapped_column(String(255), primary_key=True)
+    request_hash: Mapped[str] = mapped_column(String(64))
+    state: Mapped[str] = mapped_column(String(16))  # in_progress|done
+    status_code: Mapped[int | None]
+    body: Mapped[dict[str, Any] | None] = mapped_column(JsonDoc)
+    location: Mapped[str | None] = mapped_column(String(255))
+    expires_at: Mapped[float] = mapped_column(index=True)
+
+
 class ParseCacheRecord(Base):
     """One saved LLM parse. The key hashes the instruction and the context it was parsed in."""
 

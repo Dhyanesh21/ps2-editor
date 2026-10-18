@@ -29,7 +29,9 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.db import Job, Video, get_session_factory
 from app.engine.hashing import timeline_hash
 from app.engine.models import Strict, Timeline
-from app.jobs.intake import Queue
+from app.jobs.errors import ServiceError
+from app.jobs.intake import Queue, queue_kwargs
+from app.logs import bind, configure_logging
 from app.media.captions import to_ass, to_srt, to_vtt
 from app.media.config import MediaSettings
 from app.media.errors import MediaError
@@ -108,17 +110,25 @@ def submit_render(
     """Check the request against the stored video, record a job and queue it. -> job_id."""
     video = session.get(Video, request.video_id)
     if video is None:
-        raise ValueError(f"unknown video {request.video_id!r}")
+        raise ServiceError(
+            "NOT_FOUND", "No such video", {"resource": "video", "id": request.video_id}
+        )
     if video.status != "ready":
-        raise ValueError(f"video {request.video_id!r} is not ready")
+        raise ServiceError(
+            "VIDEO_NOT_READY", "The video is still being processed", {"video_id": video.id}
+        )
     if request.timeline.source.sha256 != video.sha256:
-        raise ValueError("the timeline was made from a different original than this video")
+        raise ServiceError(
+            "TIMELINE_SOURCE_MISMATCH",
+            "The timeline was made from a different original than this video",
+            {"video_id": video.id},
+        )
 
     job = Job(id=str(uuid.uuid4()), kind="render", video_id=video.id)
     session.add(job)
     session.commit()  # the worker must be able to find the row
     timeout = job_timeout_s or MediaSettings().render_job_timeout_s
-    queue.enqueue(render_job, job.id, request.model_dump_json(), job_timeout=timeout)
+    queue.enqueue(render_job, job.id, request.model_dump_json(), **queue_kwargs(timeout))
     return job.id
 
 
@@ -474,8 +484,9 @@ def run_render(
     llm_settings: LlmSettings | None = None,
     clock: Callable[[], float] = time.monotonic,
     ffmpeg_version: Callable[[], str] = read_ffmpeg_version,
+    correlation_id: str | None = None,
 ) -> None:
-    with session_factory() as session:
+    with bind(correlation_id=correlation_id, job_id=job_id), session_factory() as session:
         job = session.get(Job, job_id)
         if job is None or job.video_id is None:
             raise ValueError(f"unknown render job {job_id!r}")
@@ -506,11 +517,13 @@ def run_render(
             session.commit()
 
 
-def render_job(job_id: str, request_json: str) -> None:
+def render_job(job_id: str, request_json: str, correlation_id: str | None = None) -> None:
     """RQ entry point."""
+    configure_logging()
     run_render(
         job_id,
         request_json,
+        correlation_id=correlation_id,
         session_factory=get_session_factory(),
         store=get_store(),
         work_dir=Path(tempfile.gettempdir()),

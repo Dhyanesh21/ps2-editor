@@ -19,6 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db import Job, TranscriptRecord, Video, get_session_factory
+from app.logs import bind, configure_logging, current_correlation_id
 from app.media.config import MediaSettings
 from app.media.errors import MediaError
 from app.media.normalise import normalise
@@ -36,6 +37,15 @@ _RETRYABLE_STORAGE = {"STORAGE_UNAVAILABLE"}
 
 class Queue(Protocol):
     def enqueue(self, func: Callable[..., Any], *args: Any, **kwargs: Any) -> Any: ...
+
+
+def queue_kwargs(timeout: int) -> dict[str, Any]:
+    """job_timeout, plus the correlation id of the request that queued the job when there is one."""
+    kwargs: dict[str, Any] = {"job_timeout": timeout}
+    correlation_id = current_correlation_id()
+    if correlation_id is not None:
+        kwargs["correlation_id"] = correlation_id
+    return kwargs
 
 
 def video_id_for(sha256_hex: str) -> str:
@@ -75,7 +85,7 @@ def submit_upload(
     session.commit()
     if job.status == "queued":  # only after the commit, so the worker can find the rows
         timeout = job_timeout_s or MediaSettings().intake_job_timeout_s
-        queue.enqueue(intake_job, job.id, job_timeout=timeout)
+        queue.enqueue(intake_job, job.id, **queue_kwargs(timeout))
     return video.id, job.id
 
 
@@ -86,8 +96,9 @@ def run_intake(
     store: ObjectStore,
     stt: SttProvider,
     work_dir: Path,
+    correlation_id: str | None = None,
 ) -> None:
-    with session_factory() as session:
+    with bind(correlation_id=correlation_id, job_id=job_id), session_factory() as session:
         job = session.get(Job, job_id)
         if job is None or job.video_id is None:
             raise ValueError(f"unknown intake job {job_id!r}")
@@ -169,10 +180,12 @@ def _run_stages(
         session.commit()
 
 
-def intake_job(job_id: str) -> None:
+def intake_job(job_id: str, correlation_id: str | None = None) -> None:
     """RQ entry point."""
+    configure_logging()
     run_intake(
         job_id,
+        correlation_id=correlation_id,
         session_factory=get_session_factory(),
         store=get_store(),
         stt=get_stt(MediaSettings()),

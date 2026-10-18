@@ -30,6 +30,7 @@ from app.engine.models import (
     WordAnchor,
 )
 from app.jobs import render as render_job_module
+from app.jobs.errors import ServiceError
 from app.jobs.render import (
     RenderRequest,
     RenderRights,
@@ -185,14 +186,16 @@ def test_submit_refuses_an_unknown_or_unready_video(
     db: Session, store: InMemoryObjectStore, queue: FakeQueue, beep_clip: Path
 ) -> None:
     video = ready_video(db, store, beep_clip)
-    with pytest.raises(ValueError, match="unknown video"):
+    with pytest.raises(ServiceError) as unknown:
         submit_render(db, request_for(Video_("v_nope", video.sha)), queue)
+    assert unknown.value.code == "NOT_FOUND"
     row = db.get(Video, video.video_id)
     assert row is not None
     row.status = "pending"
     db.commit()
-    with pytest.raises(ValueError, match="not ready"):
+    with pytest.raises(ServiceError) as not_ready:
         submit_render(db, request_for(video), queue)
+    assert not_ready.value.code == "VIDEO_NOT_READY"
     assert queue.calls == []
 
 
@@ -201,8 +204,9 @@ def test_a_timeline_for_a_different_original_is_refused(
 ) -> None:
     video = ready_video(db, store, beep_clip)
     other = timeline_for(Video_(video.video_id, "f" * 64))
-    with pytest.raises(ValueError, match="different original"):
+    with pytest.raises(ServiceError) as mismatch:
         submit_render(db, request_for(video, timeline=other), queue)
+    assert mismatch.value.code == "TIMELINE_SOURCE_MISMATCH"
 
 
 # --- the happy path -------------------------------------------------------------------------

@@ -10,3 +10,6 @@ class ApiSettings(BaseSettings):
     max_instruction_chars: int = 2000
     result_link_expires_s: int = 3600  # how long a presigned download link works
     redis_url: str = ""  # the RQ queue; REDIS_URL
+    max_json_bytes: int = 1024 * 1024  # every POST other than the upload
+    idempotency_ttl_s: int = 24 * 3600  # how long a finished Idempotency-Key replays its answer
+    idempotency_lock_s: int = 300  # how long an unfinished one blocks a duplicate

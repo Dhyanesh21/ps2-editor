@@ -13,15 +13,15 @@ from typing import Any
 
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from app.api.errors import envelope
+from app.api.errors import respond
 
 Message = MutableMapping[str, Any]
 
-TOO_LARGE = "The upload is larger than the allowed size"
 
-
-class BodyTooLarge(Exception):
-    pass
+class BodyTooLarge(BaseException):
+    """Not an Exception on purpose: FastAPI turns any Exception raised while it reads a JSON body
+    into its own 400 "error parsing the body", which would hide the 413. Like CancelledError,
+    it passes through `except Exception` and is caught here."""
 
 
 class BodyLimitMiddleware:
@@ -66,5 +66,5 @@ class BodyLimitMiddleware:
 
     @staticmethod
     async def _refuse(scope: Scope, receive: Receive, send: Send) -> None:
-        response = envelope(413, "PAYLOAD_TOO_LARGE", TOO_LARGE, False, {})
+        response = respond("PAYLOAD_TOO_LARGE")
         await response(scope, receive, send)

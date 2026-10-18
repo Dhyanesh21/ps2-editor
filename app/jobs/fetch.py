@@ -29,7 +29,8 @@ from rq.timeouts import JobTimeoutException
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db import Job, get_session_factory
-from app.jobs.intake import Queue, _classify, claim_video, run_intake
+from app.jobs.intake import Queue, _classify, claim_video, queue_kwargs, run_intake
+from app.logs import bind, configure_logging
 from app.media.config import MediaSettings
 from app.media.errors import MediaError
 from app.media.stt import SttProvider, get_stt
@@ -259,7 +260,7 @@ def submit_url(
     session.add(job)
     session.commit()  # the worker must be able to find the row
     timeout = job_timeout_s or MediaSettings().intake_job_timeout_s
-    queue.enqueue(fetch_job, job.id, url, job_timeout=timeout)
+    queue.enqueue(fetch_job, job.id, url, **queue_kwargs(timeout))
     return job.id
 
 
@@ -272,37 +273,42 @@ def run_fetch(
     stt: SttProvider,
     work_dir: Path,
     fetch: Callable[[str], bytes],
+    correlation_id: str | None = None,
 ) -> None:
     """Download, store the original, then carry on as an ordinary intake of the same job."""
-    with session_factory() as session:
-        job = session.get(Job, job_id)
-        if job is None:
-            raise ValueError(f"unknown fetch job {job_id!r}")
-        try:
-            data = fetch(url)
-            put_source(store, data)
-            video = claim_video(session, hashlib.sha256(data).hexdigest())
-            job.video_id = video.id
-            if video.status == "ready":  # dedupe: the work is already done
-                job.status, job.progress = "done", 100
-            session.commit()
-        except Exception as error:
-            code, retryable = _classify(error)
-            if isinstance(error, MediaError | StorageError | JobTimeoutException):
-                log.warning("fetch job %s failed: %s (retryable=%s)", job_id, code, retryable)
-            else:  # the job row keeps only the code, so the cause must be kept here
-                log.exception("fetch job %s failed: %s", job_id, code)
-            session.rollback()
-            job.status, job.error_code, job.retryable = "failed", code, retryable
-            session.commit()
-            return
-        finished = job.status == "done"
-    if not finished:
-        run_intake(job_id, session_factory=session_factory, store=store, stt=stt, work_dir=work_dir)
+    with bind(correlation_id=correlation_id, job_id=job_id):
+        with session_factory() as session:
+            job = session.get(Job, job_id)
+            if job is None:
+                raise ValueError(f"unknown fetch job {job_id!r}")
+            try:
+                data = fetch(url)
+                put_source(store, data)
+                video = claim_video(session, hashlib.sha256(data).hexdigest())
+                job.video_id = video.id
+                if video.status == "ready":  # dedupe: the work is already done
+                    job.status, job.progress = "done", 100
+                session.commit()
+            except Exception as error:
+                code, retryable = _classify(error)
+                if isinstance(error, MediaError | StorageError | JobTimeoutException):
+                    log.warning("fetch job %s failed: %s (retryable=%s)", job_id, code, retryable)
+                else:  # the job row keeps only the code, so the cause must be kept here
+                    log.exception("fetch job %s failed: %s", job_id, code)
+                session.rollback()
+                job.status, job.error_code, job.retryable = "failed", code, retryable
+                session.commit()
+                return
+            finished = job.status == "done"
+        if not finished:
+            run_intake(
+                job_id, session_factory=session_factory, store=store, stt=stt, work_dir=work_dir
+            )
 
 
-def fetch_job(job_id: str, url: str) -> None:
+def fetch_job(job_id: str, url: str, correlation_id: str | None = None) -> None:
     """RQ entry point."""
+    configure_logging()
     settings = FetchSettings()
 
     def fetch(target: str) -> bytes:
@@ -321,4 +327,5 @@ def fetch_job(job_id: str, url: str) -> None:
         stt=get_stt(MediaSettings()),
         work_dir=Path(tempfile.gettempdir()),
         fetch=fetch,
+        correlation_id=correlation_id,
     )
