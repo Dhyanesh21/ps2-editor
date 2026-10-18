@@ -62,6 +62,15 @@ class Job(Base):
     video: Mapped[Video | None] = relationship()  # same reason as TranscriptRecord.video
 
 
+class ParseCacheRecord(Base):
+    """One saved LLM parse. The key hashes the instruction and the context it was parsed in."""
+
+    __tablename__ = "llm_parse_cache"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    result: Mapped[dict[str, Any]] = mapped_column(JsonDoc)  # a ParseResult as JSON
+
+
 class DatabaseSettings(BaseSettings):
     """Read from the environment only (DATABASE_URL)."""
 

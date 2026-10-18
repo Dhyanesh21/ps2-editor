@@ -376,3 +376,66 @@ class Span:
     end_ms: int
     anchor: str = "start"
     basis: str = "current"
+
+
+class Option(Strict):
+    """One answer to a question. The id is what gets stored, never the label."""
+
+    option_id: str
+    label: str
+
+
+class ContextCaption(Strict):
+    caption_id: str
+    text: str
+
+
+class ContextGroup(Strict):
+    group_id: str
+    instruction: str
+    enabled: bool
+
+
+class ParseContext(Strict):
+    """Exactly what the LLM may see besides the instruction. No times of any kind except the
+    length, so there is nothing for it to convert. Its canonical JSON hash is the cache version."""
+
+    duration_ms: int
+    captions: list[ContextCaption]
+    groups: list[ContextGroup]
+    speakers: list[str]
+
+
+class WordView(Strict):
+    """A transcript word as the engine sees it: ids and original-time ms only."""
+
+    word_id: str
+    text: str
+    start_ms: int
+    end_ms: int
+    speaker: str | None = None
+
+
+class SentenceView(Strict):
+    sentence_id: str
+    first_word: str
+    last_word: str
+    start_ms: int
+    end_ms: int
+    text: str
+
+
+class TranscriptView(Strict):
+    """Words and sentences, built outside the engine from media.Transcript + SentenceIndex."""
+
+    sha256: str
+    words: tuple[WordView, ...]
+    sentences: tuple[SentenceView, ...]
+
+
+class Clarification(Strict):
+    """A question instead of an edit. Options carry ids; the answer is stored as an id."""
+
+    question: str
+    options: list[Option]
+    part_index: int

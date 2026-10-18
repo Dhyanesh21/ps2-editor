@@ -1,0 +1,22 @@
+{
+  "instruction": "Cut everything",
+  "result": {
+    "intents": [
+      {
+        "op": "cut",
+        "target": {
+          "kind": "whole_video"
+        },
+        "after": null,
+        "factor": null,
+        "factor_mode": null,
+        "text": null,
+        "style": null,
+        "min_silence_s": null,
+        "preset": null,
+        "music_source": null,
+        "reason": null
+      }
+    ]
+  }
+}

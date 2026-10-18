@@ -1,0 +1,23 @@
+{
+  "instruction": "Speed up from 1:00 to 1:30 by 2x",
+  "result": {
+    "intents": [
+      {
+        "op": "speed",
+        "target": {
+          "kind": "time",
+          "time_text": "from 1:00 to 1:30"
+        },
+        "after": null,
+        "factor": 2.0,
+        "factor_mode": "absolute",
+        "text": null,
+        "style": null,
+        "min_silence_s": null,
+        "preset": null,
+        "music_source": null,
+        "reason": null
+      }
+    ]
+  }
+}

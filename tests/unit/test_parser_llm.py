@@ -1,0 +1,284 @@
+"""The LLM parser adapters: Groq (fake transport), the mock, the cache and the selection rule."""
+
+import hashlib
+import json
+from pathlib import Path
+
+import pytest
+from pydantic import SecretStr
+
+from app.db import init_db, make_engine
+from app.engine.models import ContextCaption, ContextGroup, ParseContext, ParseResult, TimeTarget
+from app.engine.validator import LanguageError
+from app.parser.cache import DbParseCache, MemoryParseCache, cache_key, context_version
+from app.parser.config import LlmSettings
+from app.parser.llm import CachedParser, GroqClient, GroqParser, MockParser, get_parser
+from tests.fixtures.llm import FakePost, FakeSleep, chat_reply, intent_dict, time_target
+
+SECRET = "gsk-test-secret-123"
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "parses"
+
+
+def ctx(duration_ms: int = 300_000) -> ParseContext:
+    return ParseContext(
+        duration_ms=duration_ms,
+        captions=[ContextCaption(caption_id="cap_0001", text="Welcome!")],
+        groups=[ContextGroup(group_id="g_0001", instruction="cut 0:30-0:40", enabled=True)],
+        speakers=["speaker_1"],
+    )
+
+
+GOOD = {"intents": [intent_dict("cut", target=time_target("the first 30 seconds"))]}
+
+
+def parser(post: FakePost, sleep: FakeSleep | None = None) -> GroqParser:
+    client = GroqClient(SECRET, post=post, sleep=sleep or FakeSleep(), backoff_s=0.5)
+    return GroqParser(client, model="big", fallback_model="small")
+
+
+# ---------------- Groq adapter ----------------
+def test_groq_returns_the_parsed_intents() -> None:
+    post = FakePost(chat_reply(GOOD))
+    result = parser(post).parse("cut the first 30 seconds", ctx())
+    assert result.intents[0].op == "cut"
+    assert result.intents[0].target == TimeTarget(time_text="the first 30 seconds")
+
+
+def test_request_uses_strict_structured_outputs_and_the_primary_model() -> None:
+    post = FakePost(chat_reply(GOOD))
+    parser(post).parse("cut the first 30 seconds", ctx())
+    url, _, body = post.calls[0]
+    assert url == "https://api.groq.com/openai/v1/chat/completions"
+    assert body["model"] == "big"
+    schema = body["response_format"]["json_schema"]
+    assert body["response_format"]["type"] == "json_schema"
+    assert schema["strict"] is True
+    assert schema["schema"]["additionalProperties"] is False
+
+
+def test_the_model_sees_the_instruction_and_context_but_the_prompt_forbids_times() -> None:
+    post = FakePost(chat_reply(GOOD))
+    parser(post).parse("cut the first 30 seconds", ctx())
+    messages = post.bodies[0]["messages"]
+    assert messages[0]["role"] == "system"
+    assert "never convert" in messages[0]["content"].lower()
+    assert "cut the first 30 seconds" in messages[1]["content"]
+    assert "Welcome!" in messages[1]["content"]
+
+
+def test_the_key_is_only_in_the_authorization_header() -> None:
+    post = FakePost(chat_reply(GOOD))
+    p = parser(post)
+    p.parse("cut the first 30 seconds", ctx())
+    _, headers, body = post.calls[0]
+    assert headers["Authorization"] == f"Bearer {SECRET}"
+    assert SECRET not in json.dumps(body)
+    assert SECRET not in repr(p) + repr(p._client)
+
+
+def test_invalid_json_then_valid_retries_once_with_the_fallback_model() -> None:
+    post = FakePost(chat_reply("this is not json"), chat_reply(GOOD))
+    result = parser(post).parse("cut the first 30 seconds", ctx())
+    assert result.intents[0].op == "cut"
+    assert [b["model"] for b in post.bodies] == ["big", "small"]
+
+
+def test_a_reply_that_breaks_the_schema_counts_as_invalid() -> None:
+    bad = {"intents": [intent_dict("cut", surprise=1)]}
+    post = FakePost(chat_reply(bad), chat_reply(GOOD))
+    assert parser(post).parse("cut", ctx()).intents[0].op == "cut"
+    assert len(post.calls) == 2
+
+
+def test_invalid_twice_is_parse_failed() -> None:
+    post = FakePost(chat_reply("nope"), chat_reply("still nope"))
+    with pytest.raises(LanguageError) as error:
+        parser(post).parse("cut", ctx())
+    assert error.value.code == "PARSE_FAILED"
+    assert len(post.calls) == 2  # one retry, no more
+
+
+def test_groqs_json_validate_failed_400_counts_as_invalid_output() -> None:
+    failed = (400, json.dumps({"error": {"code": "json_validate_failed"}}).encode())
+    post = FakePost(failed, chat_reply(GOOD))
+    assert parser(post).parse("cut", ctx()).intents[0].op == "cut"
+
+
+def test_429_backs_off_once_then_succeeds_on_the_same_model() -> None:
+    sleep = FakeSleep()
+    post = FakePost((429, b"{}"), chat_reply(GOOD))
+    parser(post, sleep).parse("cut", ctx())
+    assert sleep.calls == [0.5]
+    assert [b["model"] for b in post.bodies] == ["big", "big"]
+
+
+def test_429_twice_is_provider_unavailable_after_one_backoff() -> None:
+    sleep = FakeSleep()
+    post = FakePost((429, b"{}"), (429, b"{}"))
+    with pytest.raises(LanguageError) as error:
+        parser(post, sleep).parse("cut", ctx())
+    assert error.value.code == "PROVIDER_UNAVAILABLE"
+    assert sleep.calls == [0.5]
+    assert len(post.calls) == 2
+
+
+@pytest.mark.parametrize(
+    "response", [(500, b"oops"), (503, b"{}"), OSError("refused"), (401, b"{}"), (404, b"{}")]
+)
+def test_outages_and_rejections_are_provider_unavailable(response: tuple[int, bytes]) -> None:
+    sleep = FakeSleep()
+    with pytest.raises(LanguageError) as error:
+        parser(FakePost(response), sleep).parse("cut", ctx())
+    assert error.value.code == "PROVIDER_UNAVAILABLE"
+    assert sleep.calls == []
+    assert SECRET not in error.value.message
+
+
+# ---------------- mock ----------------
+def write_fixture(folder: Path, name: str, instruction: str, result: dict[str, object]) -> None:
+    (folder / f"{name}.json").write_text(json.dumps({"instruction": instruction, "result": result}))
+
+
+def test_mock_replays_a_fixture_ignoring_case_spacing_and_end_punctuation(tmp_path: Path) -> None:
+    write_fixture(tmp_path, "a", "Cut the part about pricing", GOOD)
+    mock = MockParser(tmp_path)
+    assert mock.parse("  cut the  PART about pricing. ", ctx()).intents[0].op == "cut"
+
+
+def test_mock_unknown_instruction_is_parse_failed(tmp_path: Path) -> None:
+    with pytest.raises(LanguageError) as error:
+        MockParser(tmp_path).parse("something never recorded", ctx())
+    assert error.value.code == "PARSE_FAILED"
+
+
+def test_mock_rejects_a_fixture_that_is_not_a_valid_parse(tmp_path: Path) -> None:
+    write_fixture(tmp_path, "bad", "x", {"intents": []})
+    with pytest.raises(ValueError, match="bad.json"):
+        MockParser(tmp_path)
+
+
+def test_mock_rejects_two_fixtures_for_one_instruction(tmp_path: Path) -> None:
+    write_fixture(tmp_path, "a", "cut it", GOOD)
+    write_fixture(tmp_path, "b", "Cut it.", GOOD)
+    with pytest.raises(ValueError, match="twice"):
+        MockParser(tmp_path)
+
+
+def test_every_checked_in_fixture_is_a_valid_parse() -> None:
+    files = sorted(FIXTURES.glob("*.json"))
+    assert len(files) >= 5
+    mock = MockParser(FIXTURES)
+    for path in files:
+        saved = json.loads(path.read_text())
+        assert mock.parse(saved["instruction"], ctx()) == ParseResult.model_validate(
+            saved["result"]
+        )
+
+
+# ---------------- cache ----------------
+class Counting:
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def parse(self, instruction: str, context: ParseContext) -> ParseResult:
+        self.calls += 1
+        return ParseResult.model_validate(GOOD)
+
+
+def test_cache_key_is_sha256_of_instruction_plus_context_version() -> None:
+    expected = hashlib.sha256(("cut it" + context_version(ctx())).encode()).hexdigest()
+    assert cache_key("cut it", ctx()) == expected
+
+
+def test_cache_hit_makes_no_second_call() -> None:
+    inner = Counting()
+    cached = CachedParser(inner, MemoryParseCache())
+    first = cached.parse("cut it", ctx())
+    second = cached.parse("cut it", ctx())
+    assert first == second
+    assert inner.calls == 1
+
+
+def test_cache_key_changes_when_the_context_changes() -> None:
+    inner = Counting()
+    cached = CachedParser(inner, MemoryParseCache())
+    cached.parse("cut it", ctx(300_000))
+    cached.parse("cut it", ctx(240_000))
+    assert inner.calls == 2
+    assert cache_key("cut it", ctx(300_000)) != cache_key("cut it", ctx(240_000))
+
+
+def test_a_failed_parse_is_not_cached() -> None:
+    class Failing:
+        calls = 0
+
+        def parse(self, instruction: str, context: ParseContext) -> ParseResult:
+            Failing.calls += 1
+            raise LanguageError("PARSE_FAILED", "x")
+
+    cached = CachedParser(Failing(), MemoryParseCache())
+    for _ in range(2):
+        with pytest.raises(LanguageError):
+            cached.parse("cut it", ctx())
+    assert Failing.calls == 2
+
+
+def test_db_cache_round_trips_and_overwrites() -> None:
+    engine = make_engine("sqlite://")
+    init_db(engine)
+    from sqlalchemy.orm import sessionmaker
+
+    cache = DbParseCache(sessionmaker(engine, expire_on_commit=False))
+    assert cache.get("k" * 64) is None
+    cache.set("k" * 64, GOOD)
+    cache.set("k" * 64, GOOD)  # same key twice must not raise
+    assert cache.get("k" * 64) == GOOD
+
+
+# ---------------- selection ----------------
+def test_no_key_and_no_provider_picks_the_mock() -> None:
+    settings = LlmSettings(llm_provider="", groq_api_key=SecretStr(""))
+    assert isinstance(get_parser(settings), MockParser)
+
+
+def test_a_key_picks_groq_with_the_configured_models() -> None:
+    settings = LlmSettings(llm_provider="", groq_api_key=SecretStr(SECRET))
+    chosen = get_parser(settings)
+    assert isinstance(chosen, GroqParser)
+    assert (chosen.model, chosen.fallback_model) == ("openai/gpt-oss-120b", "openai/gpt-oss-20b")
+
+
+def test_provider_mock_wins_over_a_key() -> None:
+    settings = LlmSettings(llm_provider="mock", groq_api_key=SecretStr(SECRET))
+    assert isinstance(get_parser(settings), MockParser)
+
+
+def test_provider_groq_without_a_key_is_provider_unavailable() -> None:
+    settings = LlmSettings(llm_provider="groq", groq_api_key=SecretStr(""))
+    with pytest.raises(LanguageError) as error:
+        get_parser(settings)
+    assert error.value.code == "PROVIDER_UNAVAILABLE"
+
+
+def test_unknown_provider_is_a_config_error() -> None:
+    with pytest.raises(ValueError, match="LLM_PROVIDER"):
+        get_parser(LlmSettings(llm_provider="skynet"))
+
+
+def test_a_cache_wraps_whatever_was_chosen() -> None:
+    settings = LlmSettings(llm_provider="", groq_api_key=SecretStr(""))
+    assert isinstance(get_parser(settings, cache=MemoryParseCache()), CachedParser)
+
+
+def test_settings_never_show_the_key() -> None:
+    assert SECRET not in repr(LlmSettings(groq_api_key=SecretStr(SECRET)))
+
+
+def test_blank_model_names_from_env_example_mean_the_defaults(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("LLM_MODEL", "")
+    monkeypatch.setenv("LLM_FALLBACK_MODEL", "")
+    settings = LlmSettings()
+    assert settings.llm_model == "openai/gpt-oss-120b"
+    assert settings.llm_fallback_model == "openai/gpt-oss-20b"

@@ -1,0 +1,22 @@
+{
+  "instruction": "Speed up 10x",
+  "result": {
+    "intents": [
+      {
+        "op": "speed",
+        "target": {
+          "kind": "whole_video"
+        },
+        "after": null,
+        "factor": 10.0,
+        "factor_mode": "absolute",
+        "text": null,
+        "style": null,
+        "min_silence_s": null,
+        "preset": null,
+        "music_source": null,
+        "reason": null
+      }
+    ]
+  }
+}

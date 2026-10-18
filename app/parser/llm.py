@@ -1,0 +1,304 @@
+"""LLM adapters (M4): instruction + context -> ParseResult (Intents only).
+
+The LLM never sees an Operation and never converts a time: time phrases come back as the user's
+own words and timeexpr reads them later. Groq is OpenAI-compatible; we call it with stdlib
+urllib like app/media/stt.py (no client library, see SOURCES.md), using strict structured outputs.
+
+    GroqParser   real model, one retry on bad output, one backoff on HTTP 429
+    MockParser   replays tests/fixtures/parses/*.json, no key
+    CachedParser either one, behind the parse cache
+"""
+
+import json
+import time
+import urllib.error
+import urllib.request
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from pydantic import BaseModel, ValidationError
+
+from app.engine.models import ParseContext, ParseResult
+from app.engine.validator import LanguageError
+from app.parser.cache import ParseCache, cache_key
+from app.parser.config import LlmSettings
+
+GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+
+PostFn = Callable[[str, dict[str, str], bytes, int], tuple[int, bytes]]
+SleepFn = Callable[[float], None]
+
+SYSTEM_PROMPT = """\
+You turn one instruction about editing a talking-head video into Intents. You only describe what
+the user MEANT. You never compute times and you never decide where a cut goes.
+
+Rules:
+- Copy every time phrase exactly as the user wrote it into time_text ("the first 30 seconds",
+  "from 1:00 to 1:30", "at 5:00 in the original"). Never convert, shorten or calculate it.
+- One Intent per part of a multi-part instruction, in the order the user said them (at most 5).
+- op is one of the allowed values. If the text is not a video edit, use not_an_edit and say why.
+- target: time (a time phrase), words (spoken words the user quotes), topic (a subject such as
+  "pricing"), caption_ref ("that caption", "it" for a caption), edit_ref (a past edit),
+  whole_video, or vague (you cannot tell what part is meant).
+- speed: factor is the number the user said (2 for 2x, 0.5 for half speed). factor_mode is
+  "absolute" for "at 3x" and "relative" for "3x faster" or "twice as fast again".
+- caption: text is exactly what the user typed. style_caption: size "bigger"/"smaller" for relative.
+- Use null for every field that does not apply. The context lists the current captions and edits so
+  you can tell what "that caption" or "the intro edit" refers to.
+"""
+
+
+class BadOutput(Exception):
+    """The model answered, but not with usable JSON. Worth one more try; not an outage."""
+
+
+def _transport(url: str, headers: dict[str, str], data: bytes, timeout_s: int) -> tuple[int, bytes]:
+    request = urllib.request.Request(url, data=data, headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(request, timeout=timeout_s) as response:
+            return response.status, response.read()
+    except urllib.error.HTTPError as error:  # a 4xx/5xx is an answer, not an outage
+        return error.code, error.read()
+
+
+class GroqClient:
+    """One strict-JSON chat call. Shared by the parser and the LLM decider."""
+
+    def __init__(
+        self,
+        api_key: str,
+        *,
+        post: PostFn | None = None,
+        sleep: SleepFn | None = None,
+        timeout_s: int = 30,
+        backoff_s: float = 1.0,
+        base_url: str = GROQ_URL,
+    ) -> None:
+        if not api_key.strip():
+            raise LanguageError("PROVIDER_UNAVAILABLE", "No Groq API key is configured")
+        if not base_url.startswith(("http://", "https://")):
+            raise ValueError("base_url must be an http(s) URL")
+        self._key = api_key
+        self._post = post or _transport
+        self._sleep = sleep or time.sleep
+        self._timeout_s = timeout_s
+        self._backoff_s = backoff_s
+        self._url = base_url
+
+    def __repr__(self) -> str:  # never show the key
+        return "GroqClient()"
+
+    def chat_json(
+        self, *, model: str, system: str, user: str, name: str, schema: dict[str, Any]
+    ) -> Any:
+        """The model's JSON answer. Raises BadOutput, or LanguageError(PROVIDER_UNAVAILABLE)."""
+        body = json.dumps(
+            {
+                "model": model,
+                "temperature": 0,
+                "messages": [
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": user},
+                ],
+                "response_format": {
+                    "type": "json_schema",
+                    "json_schema": {"name": name, "strict": True, "schema": schema},
+                },
+            }
+        ).encode("utf-8")
+        status, payload = self._send(body)
+        if status == 429:  # rate limited: one short wait, one more try, then give up
+            self._sleep(self._backoff_s)
+            status, payload = self._send(body)
+        return self._content(status, payload)
+
+    def _send(self, body: bytes) -> tuple[int, bytes]:
+        headers = {"Authorization": f"Bearer {self._key}", "Content-Type": "application/json"}
+        try:
+            return self._post(self._url, headers, body, self._timeout_s)
+        except OSError:  # includes timeouts and refused connections
+            raise LanguageError(
+                "PROVIDER_UNAVAILABLE", "The language model service could not be reached"
+            ) from None
+
+    @staticmethod
+    def _content(status: int, payload: bytes) -> Any:
+        if status == 400 and b"json_validate_failed" in payload:
+            raise BadOutput("the model's answer failed Groq's own schema check")
+        if status in (401, 403):
+            raise LanguageError(
+                "PROVIDER_UNAVAILABLE", "The language model service rejected the API key"
+            )
+        if status != 200:
+            raise LanguageError(
+                "PROVIDER_UNAVAILABLE",
+                "The language model service is busy, down or refused the request. Try again later.",
+            )
+        try:
+            content = json.loads(payload)["choices"][0]["message"]["content"]
+            return json.loads(content)
+        except (ValueError, KeyError, IndexError, TypeError):
+            raise BadOutput("the model's answer was not JSON") from None
+
+
+# ---------------- schema ----------------
+_DROPPED = {"default", "title", "minItems", "maxItems", "format", "pattern", "discriminator"}
+
+
+def _fix(node: Any) -> Any:
+    """Rewrite one schema node for Groq strict mode. See strict_schema."""
+    if not isinstance(node, dict):
+        return node
+    out: dict[str, Any] = {}
+    for key, value in node.items():
+        if key in _DROPPED:
+            continue
+        if key == "const":
+            out["enum"] = [value]
+        elif key in ("properties", "$defs"):  # names here are data, not keywords
+            out[key] = {name: _fix(sub) for name, sub in value.items()}
+        elif key in ("oneOf", "anyOf"):
+            out["anyOf"] = out.get("anyOf", []) + [_fix(sub) for sub in value]
+        elif key == "items":
+            out[key] = _fix(value)
+        else:
+            out[key] = value
+    if "anyOf" in out:  # a union inside a union (X | None around a tagged union) becomes flat
+        flat: list[Any] = []
+        for branch in out["anyOf"]:
+            flat.extend(branch["anyOf"] if set(branch) == {"anyOf"} else [branch])
+        out["anyOf"] = flat
+    if "properties" in out:
+        out["required"] = list(out["properties"])
+        out["additionalProperties"] = False
+    return out
+
+
+def strict_schema(model: type[BaseModel]) -> dict[str, Any]:
+    """The JSON Schema of `model` in the shape Groq's strict:true accepts.
+
+    Rules (console.groq.com/docs/structured-outputs): every property required, every object
+    closed with additionalProperties false, an optional value is a union with null, unions are
+    anyOf. Keywords the docs do not list as supported (oneOf, discriminator, minItems, maxItems,
+    default, format, pattern) are removed or rewritten; Pydantic re-checks the answer anyway.
+    """
+    fixed: dict[str, Any] = _fix(model.model_json_schema())
+    return fixed
+
+
+# ---------------- parsers ----------------
+class Parser:
+    """What the pipeline calls. Raises LanguageError (PARSE_FAILED / PROVIDER_UNAVAILABLE)."""
+
+    def parse(self, instruction: str, context: ParseContext) -> ParseResult:
+        raise NotImplementedError
+
+
+def _user_message(instruction: str, context: ParseContext) -> str:
+    shown = json.dumps(context.model_dump(mode="json"), ensure_ascii=False, sort_keys=True)
+    return f"Context (JSON):\n{shown}\n\nInstruction:\n{instruction}"
+
+
+class GroqParser(Parser):
+    def __init__(self, client: GroqClient, *, model: str, fallback_model: str) -> None:
+        self._client = client
+        self.model = model
+        self.fallback_model = fallback_model or model
+        self._schema = strict_schema(ParseResult)
+
+    def __repr__(self) -> str:
+        return f"GroqParser(model={self.model!r})"
+
+    def parse(self, instruction: str, context: ParseContext) -> ParseResult:
+        user = _user_message(instruction, context)
+        for model in (self.model, self.fallback_model):  # bad output earns ONE retry
+            try:
+                raw = self._client.chat_json(
+                    model=model,
+                    system=SYSTEM_PROMPT,
+                    user=user,
+                    name="parse_result",
+                    schema=self._schema,
+                )
+                return ParseResult.model_validate(raw)
+            except (BadOutput, ValidationError):
+                continue
+        raise LanguageError(
+            "PARSE_FAILED", "The language model did not return a usable reading of that instruction"
+        )
+
+
+def _normalise(text: str) -> str:
+    return " ".join(text.lower().strip().rstrip(".!?").split())
+
+
+class MockParser(Parser):
+    """Replays saved parses. Each file is {"instruction": "...", "result": <ParseResult>}."""
+
+    def __init__(self, folder: Path) -> None:
+        self._saved: dict[str, ParseResult] = {}
+        for path in sorted(folder.glob("*.json")):
+            try:
+                doc = json.loads(path.read_text())
+                result = ParseResult.model_validate(doc["result"])
+                key = _normalise(doc["instruction"])
+            except (ValueError, KeyError, TypeError) as error:
+                raise ValueError(f"{path.name} is not a valid saved parse: {error}") from error
+            if key in self._saved:
+                raise ValueError(f"{path.name}: instruction {key!r} is saved twice")
+            self._saved[key] = result
+
+    def parse(self, instruction: str, context: ParseContext) -> ParseResult:
+        found = self._saved.get(_normalise(instruction))
+        if found is None:
+            raise LanguageError("PARSE_FAILED", "The mock has no saved reading of that instruction")
+        return found
+
+
+class CachedParser(Parser):
+    def __init__(self, inner: Parser, cache: ParseCache) -> None:
+        self._inner = inner
+        self._cache = cache
+
+    def parse(self, instruction: str, context: ParseContext) -> ParseResult:
+        key = cache_key(instruction, context)
+        saved = self._cache.get(key)
+        if saved is not None:
+            try:
+                return ParseResult.model_validate(saved)
+            except ValidationError:
+                pass  # the schema moved on since it was saved: ask again
+        result = self._inner.parse(instruction, context)  # a failure raises and is not cached
+        self._cache.set(key, result.model_dump(mode="json"))
+        return result
+
+
+def get_parser(
+    settings: LlmSettings,
+    *,
+    cache: ParseCache | None = None,
+    post: PostFn | None = None,
+    sleep: SleepFn | None = None,
+) -> Parser:
+    provider = settings.llm_provider.strip().lower()
+    key = settings.groq_api_key.get_secret_value().strip()
+    if not provider:
+        provider = "groq" if key else "mock"
+    parser: Parser
+    if provider == "mock":
+        parser = MockParser(Path(settings.llm_mock_dir))
+    elif provider == "groq":
+        client = GroqClient(
+            key,
+            post=post,
+            sleep=sleep,
+            timeout_s=settings.llm_timeout_s,
+            backoff_s=settings.llm_backoff_s,
+        )
+        parser = GroqParser(
+            client, model=settings.llm_model, fallback_model=settings.llm_fallback_model
+        )
+    else:
+        raise ValueError(f"LLM_PROVIDER must be 'groq' or 'mock', not {settings.llm_provider!r}")
+    return CachedParser(parser, cache) if cache is not None else parser
