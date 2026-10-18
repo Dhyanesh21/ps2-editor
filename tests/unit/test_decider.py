@@ -154,7 +154,9 @@ def test_llm_outage_is_provider_unavailable() -> None:
 
 # ---------------- selection ----------------
 def test_no_key_picks_the_mock() -> None:
-    assert isinstance(get_decider(LlmSettings(groq_api_key=SecretStr(""))), MockDecider)
+    # llm_provider is set too: in the container .env sets LLM_PROVIDER, and the test must not read it
+    settings = LlmSettings(llm_provider="", groq_api_key=SecretStr(""))
+    assert isinstance(get_decider(settings), MockDecider)
 
 
 def test_a_key_picks_the_llm_decider() -> None:
