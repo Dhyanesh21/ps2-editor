@@ -16,6 +16,8 @@ class MediaSettings(BaseSettings):
     # RQ kills an intake job after this long (its own default is 180 s). It must outlast the
     # stages together: normalise runs several tools, then speech to text.
     intake_job_timeout_s: int = 3600
+    # RQ kills a render job after this long. A render is one ffmpeg run plus the upload.
+    render_job_timeout_s: int = 3600
 
     # Speech to text. An empty STT_PROVIDER means: deepgram if a key is set, otherwise the mock.
     stt_provider: str = ""
@@ -24,6 +26,10 @@ class MediaSettings(BaseSettings):
     stt_mock_fixture: str = "tests/fixtures/deepgram_sample.json"
     stt_timeout_s: int = 600
     deepgram_mip_opt_out: bool = True  # True = Deepgram may not keep our audio to train models
+    # Cost estimate in the render manifest only. 0.0058 is the highest of the nova-2 pay-as-you-go
+    # figures found on 2026-10-18 (0.0040-0.0058, all from third-party summaries): confirm it on
+    # deepgram.com/pricing before quoting it. See SOURCES.md.
+    stt_usd_per_minute: float = 0.0058
 
     # Sentence segmentation bounds (rule version 1); the values used are recorded in each index.
     sentence_max_words: int = 40

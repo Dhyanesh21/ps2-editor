@@ -30,6 +30,10 @@ from app.media.music import duck_filter
 from app.media.normalise import _run_ffmpeg, alignment_filter
 from app.media.probe import DEFAULT_TIMEOUT_S
 
+VIDEO_CODEC = "libx264"
+VIDEO_PRESET = "veryfast"
+VIDEO_CRF = 18
+AUDIO_CODEC = "aac"
 FADE = Fraction(1, 100)  # 10 ms audio fade at each join, so a cut never clicks
 _NS = 10**9
 
@@ -249,9 +253,10 @@ def render_args(graph: FilterGraph, src: Path, out: Path, script: Path) -> list[
     args += ["-filter_complex_script", str(script), "-map", f"[{graph.video_label}]"]
     if graph.audio_label:
         args += ["-map", f"[{graph.audio_label}]"]
-    args += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p"]
+    args += ["-c:v", VIDEO_CODEC, "-preset", VIDEO_PRESET, "-crf", str(VIDEO_CRF)]
+    args += ["-pix_fmt", "yuv420p"]
     if graph.audio_label:
-        args += ["-c:a", "aac"]
+        args += ["-c:a", AUDIO_CODEC]
     args += ["-fps_mode", "passthrough", "-movflags", "+faststart", f"file:{out}"]
     return args
 
@@ -301,3 +306,18 @@ def render(
     finally:
         script.unlink(missing_ok=True)
     return RenderResult(out_path, args, graph)
+
+
+def render_preview(src: Path, dest: Path, *, timeout_s: int = DEFAULT_TIMEOUT_S) -> Path:
+    """A small copy of a finished render for quick viewing: at most 720 px tall, lower quality.
+
+    Made from the render itself, so it carries the same burned-in captions and the same sync.
+    """
+    if dest.resolve() == src.resolve():
+        raise ValueError("refusing to write over the render")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    args = ["-i", f"file:{src}", "-vf", "scale=-2:min(720\\,ih)"]
+    args += ["-c:v", VIDEO_CODEC, "-preset", VIDEO_PRESET, "-crf", "28", "-pix_fmt", "yuv420p"]
+    args += ["-c:a", AUDIO_CODEC, "-movflags", "+faststart", f"file:{dest}"]
+    _run_ffmpeg(args, timeout_s)
+    return dest
