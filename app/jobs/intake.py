@@ -42,6 +42,17 @@ def video_id_for(sha256_hex: str) -> str:
     return f"v_{sha256_hex[:16]}"
 
 
+def claim_video(session: Session, sha256_hex: str) -> Video:
+    """The video for these bytes: found, or created pending. A failed one is reset to pending."""
+    video = session.scalar(select(Video).where(Video.sha256 == sha256_hex))
+    if video is None:
+        video = Video(id=video_id_for(sha256_hex), sha256=sha256_hex, status="pending")
+        session.add(video)
+    elif video.status == "failed":
+        video.status = "pending"  # the same bytes were sent again: try again
+    return video
+
+
 def submit_upload(
     session: Session,
     store: ObjectStore,
@@ -55,13 +66,7 @@ def submit_upload(
     The job may run for `job_timeout_s` (default: INTAKE_JOB_TIMEOUT_S) before RQ stops it.
     """
     put_source(store, data)
-    sha = hashlib.sha256(data).hexdigest()
-    video = session.scalar(select(Video).where(Video.sha256 == sha))
-    if video is None:
-        video = Video(id=video_id_for(sha), sha256=sha, status="pending")
-        session.add(video)
-    elif video.status == "failed":
-        video.status = "pending"  # the same bytes were sent again: try again
+    video = claim_video(session, hashlib.sha256(data).hexdigest())
 
     job = Job(id=str(uuid.uuid4()), kind="intake", video_id=video.id)
     if video.status == "ready":  # dedupe: the work is already done
@@ -147,6 +152,12 @@ def _run_stages(
                     "words": json.loads(transcript.canonical_json()),
                     "warnings": [*media.warnings, *transcript.warnings],
                     "silences": [[s.start_ms, s.end_ms] for s in media.silences],
+                    # what a session needs to describe the original (Source) without a new probe
+                    "probe": {
+                        "width": media.probe.width,
+                        "height": media.probe.height,
+                        "has_audio": media.probe.has_audio,
+                    },
                 },
             )
         )

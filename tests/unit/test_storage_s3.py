@@ -115,3 +115,41 @@ def test_custom_endpoint_uses_path_style_and_given_keys() -> None:
     assert client.meta.endpoint_url == "http://seaweedfs:8333"
     assert client.meta.config.s3["addressing_style"] == "path"
     assert client._request_signer._credentials.access_key == "dev-key"
+
+
+# --- download links (I7) --------------------------------------------------------------------
+
+
+def test_links_are_signed_for_the_public_endpoint_when_one_is_configured() -> None:
+    internal = build_client("http://seaweedfs:8333", "dev-key", "dev-secret")
+    public = build_client("https://files.example.com", "dev-key", "dev-secret")
+    store = S3ObjectStore(internal, "bkt", presign_client=public)
+
+    url = store.url("renders/j1/output.mp4")
+
+    assert url.startswith("https://files.example.com/bkt/renders/j1/output.mp4?")
+    assert "Signature=" in url and "seaweedfs" not in url
+
+
+def test_links_use_the_internal_endpoint_when_no_public_one_is_configured() -> None:
+    store = S3ObjectStore(build_client("http://seaweedfs:8333", "dev-key", "dev-secret"), "bkt")
+
+    assert store.url("renders/j1/output.mp4").startswith("http://seaweedfs:8333/bkt/renders/j1/")
+
+
+def test_get_store_signs_for_s3_public_endpoint_url(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.storage import get_store
+
+    monkeypatch.setenv("S3_ENDPOINT_URL", "http://seaweedfs:8333")
+    monkeypatch.setenv("S3_ACCESS_KEY", "dev-key")
+    monkeypatch.setenv("S3_SECRET_KEY", "dev-secret")
+    monkeypatch.setenv("S3_BUCKET", "bkt")
+    monkeypatch.setenv("S3_PUBLIC_ENDPOINT_URL", "https://files.example.com")
+    get_store.cache_clear()
+    try:
+        assert get_store().url("k").startswith("https://files.example.com/bkt/k?")
+        monkeypatch.setenv("S3_PUBLIC_ENDPOINT_URL", "")
+        get_store.cache_clear()
+        assert get_store().url("k").startswith("http://seaweedfs:8333/bkt/k?")
+    finally:
+        get_store.cache_clear()

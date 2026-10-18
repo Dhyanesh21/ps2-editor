@@ -45,9 +45,12 @@ def _wrap(error: Exception, key: str) -> StorageError:
 
 
 class S3ObjectStore:
-    def __init__(self, client: Any, bucket: str) -> None:
+    def __init__(self, client: Any, bucket: str, presign_client: Any = None) -> None:
         self._client = client
         self._bucket = bucket
+        # A presigned URL signs its host, so links for outside clients need a client built for
+        # the public address; everything else keeps using the internal one.
+        self._presign_client = presign_client or client
 
     def ensure_bucket(self) -> None:
         """Create the bucket only if it is genuinely missing (404), never on a 403."""
@@ -94,7 +97,7 @@ class S3ObjectStore:
         return True
 
     def url(self, key: str, expires_s: int = 3600) -> str:
-        url: str = self._client.generate_presigned_url(
+        url: str = self._presign_client.generate_presigned_url(
             "get_object",
             Params={"Bucket": self._bucket, "Key": key},
             ExpiresIn=expires_s,

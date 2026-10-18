@@ -9,4 +9,8 @@ def get_store() -> S3ObjectStore:
     """The process-wide store, built once from the S3_* environment variables."""
     settings = StorageSettings()
     client = build_client(settings.s3_endpoint_url, settings.s3_access_key, settings.s3_secret_key)
-    return S3ObjectStore(client, settings.s3_bucket)
+    public = settings.s3_public_endpoint_url
+    presign = (
+        build_client(public, settings.s3_access_key, settings.s3_secret_key) if public else None
+    )
+    return S3ObjectStore(client, settings.s3_bucket, presign_client=presign)

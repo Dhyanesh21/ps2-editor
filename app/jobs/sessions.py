@@ -1,0 +1,218 @@
+"""Editing sessions for the API: load the saved state, call the engine, save the next state.
+
+The engine is pure, so a session is only its `SessionState` saved as JSON between instructions
+(table `sessions`). Nothing derived is stored: the timeline is a replay of the history on the
+untouched original, so it can never disagree with the history. The routes call these functions
+and add no logic of their own.
+"""
+
+import uuid
+from typing import Any
+
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.db import SessionRecord, TranscriptRecord, Video
+from app.engine.apply import Deps, SessionState, apply_instruction
+from app.engine.history import History, enabled_groups
+from app.engine.models import (
+    Answer,
+    OpMusic,
+    PendingQuestion,
+    Rational,
+    SentenceView,
+    Source,
+    Timeline,
+    TranscriptView,
+    WordView,
+)
+from app.engine.replay import replay
+from app.jobs.render import RenderRequest, RenderRights
+from app.media.config import MediaSettings
+from app.media.sentences import segment_sentences, sentence_text
+from app.media.transcript import Transcript, Word
+
+
+class ServiceError(Exception):
+    """A request the API cannot serve. `.code` is listed in the README error table."""
+
+    def __init__(self, code: str, message: str, details: dict[str, Any] | None = None) -> None:
+        super().__init__(f"{code}: {message}")
+        self.code = code
+        self.message = message
+        self.details = details or {}
+
+
+# ---------------- the state as JSON ----------------
+def state_to_json(state: SessionState) -> dict[str, Any]:
+    return {
+        "source": state.source.model_dump(mode="json"),
+        "transcript_sha256": state.transcript_sha256,
+        "view": state.view.model_dump(mode="json"),
+        "history": state.history.model_dump(mode="json"),
+        "pending": None if state.pending is None else state.pending.model_dump(mode="json"),
+    }
+
+
+def state_from_json(document: dict[str, Any]) -> SessionState:
+    pending = document["pending"]
+    return SessionState(
+        source=Source.model_validate(document["source"]),
+        transcript_sha256=document["transcript_sha256"],
+        view=TranscriptView.model_validate(document["view"]),
+        history=History.model_validate(document["history"]),
+        pending=None if pending is None else PendingQuestion.model_validate(pending),
+    )
+
+
+# ---------------- starting a session ----------------
+def _not_ready(video_id: str, why: str) -> ServiceError:
+    return ServiceError("VIDEO_NOT_READY", why, {"video_id": video_id})
+
+
+def _initial_state(video: Video, record: TranscriptRecord) -> SessionState:
+    document = record.json
+    probe = document.get("probe")
+    if probe is None or video.fps_num is None or video.fps_den is None or not video.duration_ms:
+        # intake ran before the probe facts were kept: the same upload again fills them in
+        raise _not_ready(video.id, "This video was processed by an older version: upload it again")
+    words = tuple(
+        Word(
+            id=w["id"],
+            text=w["text"],
+            start_ms=w["start_ms"],
+            end_ms=w["end_ms"],
+            confidence=w["confidence"],
+            speaker=w["speaker"],
+        )
+        for w in document["words"]
+    )
+    transcript = Transcript(words)
+    index = segment_sentences(words, MediaSettings().sentence_rules())
+    view = TranscriptView(
+        sha256=transcript.sha256(),
+        words=tuple(
+            WordView(
+                word_id=w.id, text=w.text, start_ms=w.start_ms, end_ms=w.end_ms, speaker=w.speaker
+            )
+            for w in words
+        ),
+        sentences=tuple(
+            SentenceView(
+                sentence_id=s.id,
+                first_word=s.first_word,
+                last_word=s.last_word,
+                start_ms=s.start_ms,
+                end_ms=s.end_ms,
+                text=sentence_text(transcript, s),
+            )
+            for s in index.sentences
+        ),
+    )
+    source = Source(
+        source_id=f"src_{video.sha256[:16]}",
+        sha256=video.sha256,
+        duration_ms=video.duration_ms,
+        fps=Rational(num=video.fps_num, den=video.fps_den),
+        width=probe["width"],
+        height=probe["height"],
+        has_audio=probe["has_audio"],
+        vfr_normalised="VFR_NORMALISED" in document["warnings"],
+    )
+    return SessionState(
+        source=source,
+        transcript_sha256=view.sha256,
+        view=view,
+        history=History(),
+        pending=None,
+    )
+
+
+def create_session(db: Session, video_id: str) -> str:
+    video = db.get(Video, video_id)
+    if video is None:
+        raise ServiceError("NOT_FOUND", "No such video", {"resource": "video", "id": video_id})
+    record = db.get(TranscriptRecord, video_id)
+    if video.status != "ready" or record is None:
+        raise _not_ready(video_id, "The video is still being processed")
+    session_id = str(uuid.uuid4())
+    db.add(
+        SessionRecord(
+            id=session_id, video_id=video_id, state=state_to_json(_initial_state(video, record))
+        )
+    )
+    db.commit()
+    return session_id
+
+
+# ---------------- using a session ----------------
+def _not_found(session_id: str) -> ServiceError:
+    return ServiceError("NOT_FOUND", "No such session", {"resource": "session", "id": session_id})
+
+
+def _load(
+    db: Session, session_id: str, *, lock: bool = False
+) -> tuple[SessionRecord, SessionState]:
+    record = db.get(SessionRecord, session_id, with_for_update=lock)
+    if record is None:
+        raise _not_found(session_id)
+    return record, state_from_json(record.state)
+
+
+def run_instruction(
+    sessions: "sessionmaker[Session]", session_id: str, instruction: str, deps: Deps
+) -> Answer:
+    """One instruction in, one Answer out. The row is locked while the engine runs, so two
+    instructions for one session queue up instead of overwriting each other's history."""
+    with sessions() as db:
+        record, state = _load(db, session_id, lock=True)
+        answer, next_state = apply_instruction(state, instruction, deps)
+        record.state = state_to_json(next_state)
+        db.commit()
+        return answer
+
+
+def _timeline(state: SessionState) -> Timeline:
+    # the same three lines as apply._replay: the timeline served is the one the Answer hashed
+    words = {w.word_id: (w.start_ms, w.end_ms) for w in state.view.words}
+    order = [w.word_id for w in state.view.words]
+    return replay(
+        state.source, state.transcript_sha256, words, order, enabled_groups(state.history)
+    )
+
+
+def get_timeline(db: Session, session_id: str) -> Timeline:
+    return _timeline(_load(db, session_id)[1])
+
+
+def get_history(db: Session, session_id: str) -> History:
+    return _load(db, session_id)[1].history
+
+
+def render_request_for(
+    db: Session, session_id: str, preset: str, preview_720p: bool, rights: RenderRights
+) -> RenderRequest:
+    record, state = _load(db, session_id)
+    timeline = _timeline(state)
+    # replay lists music in the order of the enabled groups and their ops; the seed lives only
+    # on the op (the Timeline has no field for it), so pair them up in that same order
+    ops = [
+        op
+        for group in sorted(enabled_groups(state.history), key=lambda g: g.seq)
+        for op in group.ops
+        if isinstance(op, OpMusic)
+    ]
+    seeds = {
+        music.music_id: op.generated_seed
+        for music, op in zip(timeline.music, ops, strict=True)
+        if op.generated_seed is not None
+    }
+    return RenderRequest.model_validate(
+        {
+            "video_id": record.video_id,
+            "timeline": timeline,
+            "preset": preset,
+            "music_seeds": seeds,
+            "preview_720p": preview_720p,
+            "rights": rights,
+        }
+    )

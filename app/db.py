@@ -62,6 +62,21 @@ class Job(Base):
     video: Mapped[Video | None] = relationship()  # same reason as TranscriptRecord.video
 
 
+class SessionRecord(Base):
+    """One editing session: a SessionState saved as JSON between instructions.
+
+    The engine is pure, so the session is only this state. Replaying `history` on the untouched
+    original gives the timeline; nothing derived is stored.
+    """
+
+    __tablename__ = "sessions"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    video_id: Mapped[str] = mapped_column(ForeignKey("videos.id"))
+    video: Mapped[Video] = relationship()  # same reason as TranscriptRecord.video
+    state: Mapped[dict[str, Any]] = mapped_column(JsonDoc)
+
+
 class ParseCacheRecord(Base):
     """One saved LLM parse. The key hashes the instruction and the context it was parsed in."""
 

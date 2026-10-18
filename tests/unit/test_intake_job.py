@@ -116,6 +116,30 @@ def test_a_good_upload_ends_ready_with_transcript_and_silence_map(
     assert all(len(span) == 2 and span[0] < span[1] for span in record.json["silences"])
 
 
+def test_the_transcript_record_keeps_the_probe_facts_a_session_needs(
+    db: Session,
+    sessions: sessionmaker[Session],
+    store: InMemoryObjectStore,
+    queue: FakeQueue,
+    upload: bytes,
+    av_clip: Path,
+    tmp_path: Path,
+) -> None:
+    from app.media.probe import probe
+
+    video_id, job_id = submit_upload(db, store, upload, queue)
+
+    run(job_id, sessions, store, tmp_path)
+
+    found = probe(av_clip)
+    record = load(sessions, TranscriptRecord, video_id)
+    assert record.json["probe"] == {
+        "width": found.width,
+        "height": found.height,
+        "has_audio": True,
+    }
+
+
 def test_the_original_is_stored_unchanged_under_its_hash(
     db: Session,
     sessions: sessionmaker[Session],

@@ -51,5 +51,11 @@ Codes are UPPER_SNAKE_CASE. Add every new code to this table.
 | `RENDER_TIMEOUT` | `render.run_render` | The render job ran longer than `RENDER_JOB_TIMEOUT_S` (default 3600 s) and RQ stopped it. Retryable. |
 | `RENDER_INTERNAL_ERROR` | `render.run_render` | Something unexpected broke while rendering. The details stay in the worker log, not in the job. Not retryable: report it. |
 | `RIGHTS_NOT_DECLARED` | `render.build_manifest` (a manifest warning, not an exception) | The render request gave no source-video licence or consent, so `manifest.json` records them as undeclared. The render still completes. |
+| `NOT_FOUND` | `jobs.sessions`, API job route | The job, session or video named in the request does not exist. `details` says which. |
+| `VIDEO_NOT_READY` | `jobs.sessions.create_session` | The video is still being processed (or was processed by an older version that did not keep its probe facts: upload it again). Not retryable as is; poll the intake job, then try again. |
+| `VALIDATION_FAILED` | API routes | The request body is missing, malformed, empty, or asks for both a file and a URL. `details.errors` lists what is wrong. |
+| `URL_NOT_ALLOWED` | `fetch.check_url`, `fetch.download` | The URL is not http/https, has a user name or password, or points (directly, by name or by redirect) at a non-public address. Not retryable. |
+| `URL_FETCH_FAILED` | `fetch.download` | The URL could not be downloaded: name not found, connection failed, an HTTP error, too many redirects, an interrupted or empty body. Retryable when the cause was the network or a 408/425/429/5xx. |
+| `PAYLOAD_TOO_LARGE` | `fetch.download`, API upload | The file is larger than `MAX_UPLOAD_BYTES` (upload) or `URL_MAX_BYTES` (URL). Not retryable. |
 
 The history functions raise these as `HistoryError`, replay raises `ReplayError`, timemap raises `TimeMapError`, the object store raises `StorageError` and the media code raises `MediaError` (which also carries `.retryable`) and the language code raises `LanguageError` (also carries `.message`); all carry the code in `.code`.
