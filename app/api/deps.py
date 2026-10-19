@@ -50,6 +50,16 @@ def get_rate_store() -> Redis:
     return get_queue().connection
 
 
+@lru_cache
+def get_ready_redis() -> Redis:
+    """A connection of its own for /ready, with short timeouts: a hung Redis must not hang it."""
+    settings = get_api_settings()
+    timeout = settings.ready_timeout_s
+    return Redis.from_url(
+        settings.redis_url, socket_connect_timeout=timeout, socket_timeout=timeout
+    )
+
+
 def get_callback_settings() -> CallbackSettings:
     return CallbackSettings()
 

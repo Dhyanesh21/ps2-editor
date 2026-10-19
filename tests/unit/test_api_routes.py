@@ -26,6 +26,7 @@ from app.db import Job, Video, init_db, make_engine
 from app.engine.models import Timeline
 from app.jobs.callbacks import CallbackSettings
 from app.jobs.render import output_key
+from app.storage import get_store
 from app.storage.memory import InMemoryObjectStore
 from app.storage.sources import source_key
 from tests.fixtures.api import (
@@ -33,6 +34,7 @@ from tests.fixtures.api import (
     TOKEN,
     FakeQueue,
     FakeRedis,
+    ReadyStore,
     mock_deps,
     seed_ready_video,
 )
@@ -48,6 +50,7 @@ class Api:
     store: InMemoryObjectStore
     queue: FakeQueue
     redis: FakeRedis
+    probe_store: ReadyStore
 
 
 @pytest.fixture
@@ -58,6 +61,7 @@ def api() -> Iterator[Api]:
     store = InMemoryObjectStore()
     queue = FakeQueue()
     redis = FakeRedis()
+    probe_store = ReadyStore()
     app.dependency_overrides[deps.get_sessions] = lambda: sessions
     app.dependency_overrides[deps.get_queue] = lambda: queue
     app.dependency_overrides[deps.get_editing_deps] = mock_deps
@@ -65,12 +69,14 @@ def api() -> Iterator[Api]:
         max_upload_bytes=1000, api_token=SecretStr(TOKEN), rate_limit_requests=1000
     )
     app.dependency_overrides[deps.get_rate_store] = lambda: redis
+    app.dependency_overrides[deps.get_ready_redis] = lambda: redis
+    app.dependency_overrides[get_store] = lambda: probe_store
     app.dependency_overrides[deps.get_callback_settings] = lambda: CallbackSettings(
         callback_hmac_key=SecretStr(CALLBACK_KEY)
     )
     app.dependency_overrides[require_store] = lambda: store
     client = TestClient(app, headers={"Authorization": f"Bearer {TOKEN}"})
-    yield Api(client, sessions, store, queue, redis)
+    yield Api(client, sessions, store, queue, redis, probe_store)
     app.dependency_overrides.clear()
 
 

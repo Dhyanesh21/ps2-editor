@@ -33,6 +33,17 @@ class ErrorBody(BaseModel):
     details: dict[str, Any] = {}
 
 
+class ErrorResponse(BaseModel):
+    """What every error answer is: the four fields under one `error` key."""
+
+    error: ErrorBody
+
+
+class ReadyBody(BaseModel):
+    status: Literal["ready"]
+    checks: dict[str, Literal["ok", "failed", "timeout"]]
+
+
 class JobView(BaseModel):
     job_id: str
     kind: str

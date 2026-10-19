@@ -17,3 +17,4 @@ class ApiSettings(BaseSettings):
     api_token: SecretStr = SecretStr("")  # every /api/v1 route needs it; empty = nobody gets in
     rate_limit_requests: int = 120  # per caller per window
     rate_limit_window_s: int = 60
+    ready_timeout_s: float = 3.0  # each /ready check; a hung dependency is reported, not waited for

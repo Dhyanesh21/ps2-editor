@@ -1,0 +1,1609 @@
+openapi: 3.1.0
+info:
+  title: IncuBrix PS2 editor
+  version: 0.1.0
+paths:
+  /api/v1/videos:
+    post:
+      summary: Post Video
+      operationId: post_video_api_v1_videos_post
+      security:
+      - HTTPBearer: []
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobAccepted'
+        '401':
+          description: The bearer token is missing or wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: The request is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Too many requests; see Retry-After.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: false
+        description: '1 to 255 printable characters. The same key with the same request returns the first
+          answer and never does the work twice (header Idempotent-Replayed: true). The same key with another
+          request is 422 IDEMPOTENCY_KEY_REUSED; while the first is still running it is 409 IDEMPOTENCY_IN_PROGRESS.'
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 255
+      requestBody:
+        required: true
+        description: A file or a URL, never both. Either way an optional callback_url is accepted.
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                url:
+                  type: string
+                callback_url:
+                  type: string
+          application/json:
+            schema:
+              type: object
+              properties:
+                url:
+                  type: string
+                callback_url:
+                  type: string
+  /api/v1/jobs/{job_id}:
+    get:
+      summary: Get Job
+      operationId: get_job_api_v1_jobs__job_id__get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Job Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobView'
+        '401':
+          description: The bearer token is missing or wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: The request is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Too many requests; see Retry-After.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/sessions:
+    post:
+      summary: Post Session
+      operationId: post_session_api_v1_sessions_post
+      security:
+      - HTTPBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionCreated'
+        '401':
+          description: The bearer token is missing or wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: The request is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Too many requests; see Retry-After.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: false
+        description: '1 to 255 printable characters. The same key with the same request returns the first
+          answer and never does the work twice (header Idempotent-Replayed: true). The same key with another
+          request is 422 IDEMPOTENCY_KEY_REUSED; while the first is still running it is 409 IDEMPOTENCY_IN_PROGRESS.'
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 255
+  /api/v1/sessions/{session_id}/instructions:
+    post:
+      summary: Post Instruction
+      operationId: post_instruction_api_v1_sessions__session_id__instructions_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Session Id
+      - name: Idempotency-Key
+        in: header
+        required: false
+        description: '1 to 255 printable characters. The same key with the same request returns the first
+          answer and never does the work twice (header Idempotent-Replayed: true). The same key with another
+          request is 422 IDEMPOTENCY_KEY_REUSED; while the first is still running it is 409 IDEMPOTENCY_IN_PROGRESS.'
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 255
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InstructionBody'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstructionAnswer'
+        '401':
+          description: The bearer token is missing or wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: The request is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Too many requests; see Retry-After.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/sessions/{session_id}/timeline:
+    get:
+      summary: Get Session Timeline
+      operationId: get_session_timeline_api_v1_sessions__session_id__timeline_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Session Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Timeline'
+        '401':
+          description: The bearer token is missing or wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: The request is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Too many requests; see Retry-After.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/sessions/{session_id}/history:
+    get:
+      summary: Get Session History
+      operationId: get_session_history_api_v1_sessions__session_id__history_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Session Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/History'
+        '401':
+          description: The bearer token is missing or wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: The request is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Too many requests; see Retry-After.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/sessions/{session_id}/render:
+    post:
+      summary: Post Render
+      operationId: post_render_api_v1_sessions__session_id__render_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Session Id
+      - name: Idempotency-Key
+        in: header
+        required: false
+        description: '1 to 255 printable characters. The same key with the same request returns the first
+          answer and never does the work twice (header Idempotent-Replayed: true). The same key with another
+          request is 422 IDEMPOTENCY_KEY_REUSED; while the first is still running it is 409 IDEMPOTENCY_IN_PROGRESS.'
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 255
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - $ref: '#/components/schemas/RenderBody'
+              - type: 'null'
+              title: Body
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobAccepted'
+        '401':
+          description: The bearer token is missing or wrong.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: The request is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Too many requests; see Retry-After.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /ready:
+    get:
+      summary: Ready
+      operationId: ready_ready_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadyBody'
+        '503':
+          description: A dependency is not answering.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /health:
+    get:
+      summary: Health
+      operationId: health_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties:
+                  type: string
+                type: object
+                title: Response Health Health Get
+components:
+  schemas:
+    Anchor:
+      properties:
+        source_ref:
+          type: string
+          title: Source Ref
+          default: main
+        first_word:
+          type: string
+          title: First Word
+        last_word:
+          type: string
+          title: Last Word
+      additionalProperties: false
+      type: object
+      required:
+      - first_word
+      - last_word
+      title: Anchor
+    AnchorPlacement:
+      properties:
+        anchor:
+          $ref: '#/components/schemas/WordAnchor'
+      additionalProperties: false
+      type: object
+      required:
+      - anchor
+      title: AnchorPlacement
+    AudioEffect:
+      properties:
+        effect_id:
+          type: string
+          title: Effect Id
+        group_id:
+          type: string
+          pattern: ^g_[0-9]{4,}$
+          title: Group Id
+        kind:
+          type: string
+          enum:
+          - mute
+          - bleep
+          title: Kind
+        anchor:
+          $ref: '#/components/schemas/WordAnchor'
+        out_spans:
+          items:
+            $ref: '#/components/schemas/OutSpan'
+          type: array
+          title: Out Spans
+        low_confidence:
+          type: boolean
+          title: Low Confidence
+          default: false
+      additionalProperties: false
+      type: object
+      required:
+      - effect_id
+      - group_id
+      - kind
+      - anchor
+      - out_spans
+      title: AudioEffect
+    CaptionStyle:
+      properties:
+        color:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Color
+        size:
+          anyOf:
+          - type: string
+            enum:
+            - s
+            - m
+            - l
+            - xl
+          - type: 'null'
+          title: Size
+        position:
+          anyOf:
+          - type: string
+            enum:
+            - bottom
+            - middle
+            - top
+          - type: 'null'
+          title: Position
+        font:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Font
+      additionalProperties: false
+      type: object
+      title: CaptionStyle
+    Clarification:
+      properties:
+        question:
+          type: string
+          title: Question
+        options:
+          items:
+            $ref: '#/components/schemas/Option'
+          type: array
+          title: Options
+        part_index:
+          type: integer
+          title: Part Index
+      additionalProperties: false
+      type: object
+      required:
+      - question
+      - options
+      - part_index
+      title: Clarification
+      description: A question instead of an edit. Options carry ids; the answer is stored as an id.
+    Duck:
+      properties:
+        enabled:
+          type: boolean
+          title: Enabled
+        depth_db:
+          type: number
+          maximum: 0.0
+          title: Depth Db
+        attack_ms:
+          anyOf:
+          - type: integer
+            minimum: 0.0
+          - type: 'null'
+          title: Attack Ms
+        release_ms:
+          anyOf:
+          - type: integer
+            minimum: 0.0
+          - type: 'null'
+          title: Release Ms
+      additionalProperties: false
+      type: object
+      required:
+      - enabled
+      - depth_db
+      title: Duck
+    Duration:
+      properties:
+        out_frames:
+          type: integer
+          minimum: 0.0
+          title: Out Frames
+        ms:
+          type: integer
+          minimum: 0.0
+          title: Ms
+      additionalProperties: false
+      type: object
+      required:
+      - out_frames
+      - ms
+      title: Duration
+    EditGroup:
+      properties:
+        group_id:
+          type: string
+          title: Group Id
+        seq:
+          type: integer
+          title: Seq
+        instruction:
+          type: string
+          title: Instruction
+        enabled:
+          type: boolean
+          title: Enabled
+          default: true
+        ops:
+          items:
+            oneOf:
+            - $ref: '#/components/schemas/OpCut'
+            - $ref: '#/components/schemas/OpSpeed'
+            - $ref: '#/components/schemas/OpReorder'
+            - $ref: '#/components/schemas/OpMute'
+            - $ref: '#/components/schemas/OpCaption'
+            - $ref: '#/components/schemas/OpStyle'
+            - $ref: '#/components/schemas/OpProtect'
+            - $ref: '#/components/schemas/OpMusic'
+            discriminator:
+              propertyName: op
+              mapping:
+                bleep: '#/components/schemas/OpMute'
+                caption: '#/components/schemas/OpCaption'
+                cut: '#/components/schemas/OpCut'
+                music: '#/components/schemas/OpMusic'
+                mute: '#/components/schemas/OpMute'
+                protect_pause: '#/components/schemas/OpProtect'
+                reorder: '#/components/schemas/OpReorder'
+                speed: '#/components/schemas/OpSpeed'
+                style_caption: '#/components/schemas/OpStyle'
+          type: array
+          title: Ops
+      additionalProperties: false
+      type: object
+      required:
+      - group_id
+      - seq
+      - instruction
+      - ops
+      title: EditGroup
+      description: One instruction = one group = one undo step.
+    ErrorBody:
+      properties:
+        code:
+          type: string
+          title: Code
+        message:
+          type: string
+          title: Message
+        retryable:
+          type: boolean
+          title: Retryable
+        details:
+          additionalProperties: true
+          type: object
+          title: Details
+          default: {}
+      type: object
+      required:
+      - code
+      - message
+      - retryable
+      title: ErrorBody
+      description: 'The inner part of every error: a failed request and a failed job show the same four
+        fields.'
+    ErrorResponse:
+      properties:
+        error:
+          $ref: '#/components/schemas/ErrorBody'
+      type: object
+      required:
+      - error
+      title: ErrorResponse
+      description: 'What every error answer is: the four fields under one `error` key.'
+    History:
+      properties:
+        groups:
+          items:
+            $ref: '#/components/schemas/EditGroup'
+          type: array
+          title: Groups
+          default: []
+        done:
+          items:
+            $ref: '#/components/schemas/HistoryAction'
+          type: array
+          title: Done
+          default: []
+        undone:
+          items:
+            $ref: '#/components/schemas/HistoryAction'
+          type: array
+          title: Undone
+          default: []
+      additionalProperties: false
+      type: object
+      title: History
+    HistoryAction:
+      properties:
+        action:
+          type: string
+          enum:
+          - add_group
+          - toggle_off
+          - toggle_on
+          title: Action
+        group_id:
+          type: string
+          title: Group Id
+      additionalProperties: false
+      type: object
+      required:
+      - action
+      - group_id
+      title: HistoryAction
+      description: What undo/redo reverse. Restore is an action too, so it can be undone.
+    InstructionAnswer:
+      properties:
+        status:
+          type: string
+          enum:
+          - applied
+          - needs_clarification
+          - rejected
+          title: Status
+        action:
+          type: string
+          enum:
+          - edit
+          - undo
+          - redo
+          - restore
+          - render
+          title: Action
+        summary:
+          type: string
+          title: Summary
+        timeline_hash:
+          type: string
+          title: Timeline Hash
+        ops:
+          items:
+            oneOf:
+            - $ref: '#/components/schemas/OpCut'
+            - $ref: '#/components/schemas/OpSpeed'
+            - $ref: '#/components/schemas/OpReorder'
+            - $ref: '#/components/schemas/OpMute'
+            - $ref: '#/components/schemas/OpCaption'
+            - $ref: '#/components/schemas/OpStyle'
+            - $ref: '#/components/schemas/OpProtect'
+            - $ref: '#/components/schemas/OpMusic'
+            discriminator:
+              propertyName: op
+              mapping:
+                bleep: '#/components/schemas/OpMute'
+                caption: '#/components/schemas/OpCaption'
+                cut: '#/components/schemas/OpCut'
+                music: '#/components/schemas/OpMusic'
+                mute: '#/components/schemas/OpMute'
+                protect_pause: '#/components/schemas/OpProtect'
+                reorder: '#/components/schemas/OpReorder'
+                speed: '#/components/schemas/OpSpeed'
+                style_caption: '#/components/schemas/OpStyle'
+          type: array
+          title: Ops
+        time_policy:
+          type: string
+          enum:
+          - current_output
+          - original
+          title: Time Policy
+        warnings:
+          items:
+            $ref: '#/components/schemas/TimelineWarning'
+          type: array
+          title: Warnings
+        code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Code
+        question:
+          anyOf:
+          - $ref: '#/components/schemas/Clarification'
+          - type: 'null'
+        parts:
+          items:
+            $ref: '#/components/schemas/PartResult'
+          type: array
+          title: Parts
+        render_job_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Render Job Id
+      additionalProperties: false
+      type: object
+      required:
+      - status
+      - action
+      - summary
+      - timeline_hash
+      - ops
+      - time_policy
+      - warnings
+      - parts
+      title: InstructionAnswer
+      description: 'The engine''s Answer, plus the render job when the instruction was ''render''.
+
+
+        The engine is pure and only says "Render requested."; the API starts the job. The three
+
+        outcomes (applied, needs_clarification, rejected) are the Answer''s own `status`, untouched.'
+    InstructionBody:
+      properties:
+        instruction:
+          type: string
+          title: Instruction
+      additionalProperties: false
+      type: object
+      required:
+      - instruction
+      title: InstructionBody
+    JobAccepted:
+      properties:
+        job_id:
+          type: string
+          title: Job Id
+        status:
+          type: string
+          enum:
+          - queued
+          - running
+          - succeeded
+          - failed
+          title: Status
+        video_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Video Id
+      type: object
+      required:
+      - job_id
+      - status
+      title: JobAccepted
+    JobView:
+      properties:
+        job_id:
+          type: string
+          title: Job Id
+        kind:
+          type: string
+          title: Kind
+        status:
+          type: string
+          enum:
+          - queued
+          - running
+          - succeeded
+          - failed
+          title: Status
+        progress:
+          type: integer
+          title: Progress
+        video_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Video Id
+        links:
+          additionalProperties:
+            type: string
+          type: object
+          title: Links
+        error:
+          anyOf:
+          - $ref: '#/components/schemas/ErrorBody'
+          - type: 'null'
+      type: object
+      required:
+      - job_id
+      - kind
+      - status
+      - progress
+      - video_id
+      - links
+      - error
+      title: JobView
+    Music:
+      properties:
+        music_id:
+          type: string
+          title: Music Id
+        group_id:
+          type: string
+          pattern: ^g_[0-9]{4,}$
+          title: Group Id
+        asset:
+          $ref: '#/components/schemas/MusicAsset'
+        placement:
+          anyOf:
+          - $ref: '#/components/schemas/WholeVideoPlacement'
+          - $ref: '#/components/schemas/AnchorPlacement'
+          title: Placement
+        gain_db:
+          type: number
+          maximum: 0.0
+          title: Gain Db
+        duck:
+          $ref: '#/components/schemas/Duck'
+      additionalProperties: false
+      type: object
+      required:
+      - music_id
+      - group_id
+      - asset
+      - placement
+      - gain_db
+      - duck
+      title: Music
+    MusicAsset:
+      properties:
+        uri:
+          type: string
+          title: Uri
+        sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+          title: Sha256
+        licence:
+          type: string
+          title: Licence
+        ai_generated:
+          type: boolean
+          title: Ai Generated
+          default: false
+      additionalProperties: false
+      type: object
+      required:
+      - uri
+      - sha256
+      - licence
+      title: MusicAsset
+    OpCaption:
+      properties:
+        op:
+          type: string
+          const: caption
+          title: Op
+          default: caption
+        caption_id:
+          type: string
+          title: Caption Id
+        anchor:
+          $ref: '#/components/schemas/Anchor'
+        text:
+          type: string
+          title: Text
+        style:
+          $ref: '#/components/schemas/Style'
+        kind:
+          type: string
+          enum:
+          - caption
+          - auto_caption
+          title: Kind
+          default: caption
+        why:
+          $ref: '#/components/schemas/Provenance'
+      additionalProperties: false
+      type: object
+      required:
+      - caption_id
+      - anchor
+      - text
+      - style
+      - why
+      title: OpCaption
+    OpCut:
+      properties:
+        op:
+          type: string
+          const: cut
+          title: Op
+          default: cut
+        src_ms:
+          prefixItems:
+          - type: integer
+          - type: integer
+          type: array
+          maxItems: 2
+          minItems: 2
+          title: Src Ms
+        why:
+          $ref: '#/components/schemas/Provenance'
+      additionalProperties: false
+      type: object
+      required:
+      - src_ms
+      - why
+      title: OpCut
+    OpMusic:
+      properties:
+        op:
+          type: string
+          const: music
+          title: Op
+          default: music
+        asset_sha256:
+          type: string
+          title: Asset Sha256
+        generated_seed:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Generated Seed
+        placement:
+          anyOf:
+          - type: string
+            const: whole_video
+          - $ref: '#/components/schemas/Anchor'
+          title: Placement
+        gain_db:
+          type: number
+          title: Gain Db
+        duck_db:
+          type: number
+          title: Duck Db
+        why:
+          $ref: '#/components/schemas/Provenance'
+      additionalProperties: false
+      type: object
+      required:
+      - asset_sha256
+      - generated_seed
+      - placement
+      - gain_db
+      - duck_db
+      - why
+      title: OpMusic
+    OpMute:
+      properties:
+        op:
+          type: string
+          enum:
+          - mute
+          - bleep
+          title: Op
+        anchor:
+          $ref: '#/components/schemas/Anchor'
+        why:
+          $ref: '#/components/schemas/Provenance'
+      additionalProperties: false
+      type: object
+      required:
+      - op
+      - anchor
+      - why
+      title: OpMute
+    OpProtect:
+      properties:
+        op:
+          type: string
+          const: protect_pause
+          title: Op
+          default: protect_pause
+        src_ms:
+          prefixItems:
+          - type: integer
+          - type: integer
+          type: array
+          maxItems: 2
+          minItems: 2
+          title: Src Ms
+        why:
+          $ref: '#/components/schemas/Provenance'
+      additionalProperties: false
+      type: object
+      required:
+      - src_ms
+      - why
+      title: OpProtect
+    OpReorder:
+      properties:
+        op:
+          type: string
+          const: reorder
+          title: Op
+          default: reorder
+        block:
+          $ref: '#/components/schemas/Anchor'
+        after_word:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: After Word
+        why:
+          $ref: '#/components/schemas/Provenance'
+      additionalProperties: false
+      type: object
+      required:
+      - block
+      - after_word
+      - why
+      title: OpReorder
+    OpSpeed:
+      properties:
+        op:
+          type: string
+          const: speed
+          title: Op
+          default: speed
+        src_ms:
+          prefixItems:
+          - type: integer
+          - type: integer
+          type: array
+          maxItems: 2
+          minItems: 2
+          title: Src Ms
+        num:
+          type: integer
+          minimum: 1.0
+          title: Num
+        den:
+          type: integer
+          minimum: 1.0
+          title: Den
+        why:
+          $ref: '#/components/schemas/Provenance'
+      additionalProperties: false
+      type: object
+      required:
+      - src_ms
+      - num
+      - den
+      - why
+      title: OpSpeed
+    OpStyle:
+      properties:
+        op:
+          type: string
+          const: style_caption
+          title: Op
+          default: style_caption
+        caption_id:
+          type: string
+          title: Caption Id
+        style:
+          $ref: '#/components/schemas/Style'
+        why:
+          $ref: '#/components/schemas/Provenance'
+      additionalProperties: false
+      type: object
+      required:
+      - caption_id
+      - style
+      - why
+      title: OpStyle
+    Option:
+      properties:
+        option_id:
+          type: string
+          title: Option Id
+        label:
+          type: string
+          title: Label
+      additionalProperties: false
+      type: object
+      required:
+      - option_id
+      - label
+      title: Option
+      description: One answer to a question. The id is what gets stored, never the label.
+    OutSpan:
+      properties:
+        out_in_frame:
+          type: integer
+          minimum: 0.0
+          title: Out In Frame
+        out_out_frame:
+          type: integer
+          minimum: 0.0
+          title: Out Out Frame
+      additionalProperties: false
+      type: object
+      required:
+      - out_in_frame
+      - out_out_frame
+      title: OutSpan
+    PartResult:
+      properties:
+        index:
+          type: integer
+          title: Index
+        status:
+          type: string
+          enum:
+          - ok
+          - failed
+          - asking
+          title: Status
+        code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Code
+        message:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Message
+      additionalProperties: false
+      type: object
+      required:
+      - index
+      - status
+      title: PartResult
+      description: How one part of a multi-part instruction went. `asking` = it needs an answer first.
+    Provenance:
+      properties:
+        instruction:
+          type: string
+          title: Instruction
+        matched:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Matched
+        time_policy:
+          type: string
+          enum:
+          - current_output
+          - original
+          title: Time Policy
+          default: current_output
+        decided_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Decided By
+        snapped_ms:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Snapped Ms
+      additionalProperties: false
+      type: object
+      required:
+      - instruction
+      title: Provenance
+      description: 'Why this operation exists: the audit trail the brief''s ''say what it did'' needs.'
+    Rational:
+      properties:
+        num:
+          type: integer
+          minimum: 1.0
+          title: Num
+        den:
+          type: integer
+          minimum: 1.0
+          title: Den
+      additionalProperties: false
+      type: object
+      required:
+      - num
+      - den
+      title: Rational
+    ReadyBody:
+      properties:
+        status:
+          type: string
+          const: ready
+          title: Status
+        checks:
+          additionalProperties:
+            type: string
+            enum:
+            - ok
+            - failed
+            - timeout
+          type: object
+          title: Checks
+      type: object
+      required:
+      - status
+      - checks
+      title: ReadyBody
+    RenderBody:
+      properties:
+        preset:
+          type: string
+          enum:
+          - social
+          - podcast
+          title: Preset
+          default: podcast
+        preview_720p:
+          type: boolean
+          title: Preview 720P
+          default: false
+        source_licence:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Source Licence
+        source_consent:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Source Consent
+        callback_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Callback Url
+      additionalProperties: false
+      type: object
+      title: RenderBody
+    Segment:
+      properties:
+        seg_id:
+          type: string
+          title: Seg Id
+        src_in_ms:
+          type: integer
+          minimum: 0.0
+          title: Src In Ms
+        src_out_ms:
+          type: integer
+          minimum: 1.0
+          title: Src Out Ms
+        src_in_frame:
+          type: integer
+          minimum: 0.0
+          title: Src In Frame
+        src_out_frame:
+          type: integer
+          minimum: 1.0
+          title: Src Out Frame
+        speed:
+          $ref: '#/components/schemas/Rational'
+        out_in_frame:
+          type: integer
+          minimum: 0.0
+          title: Out In Frame
+        out_out_frame:
+          type: integer
+          minimum: 1.0
+          title: Out Out Frame
+      additionalProperties: false
+      type: object
+      required:
+      - seg_id
+      - src_in_ms
+      - src_out_ms
+      - src_in_frame
+      - src_out_frame
+      - speed
+      - out_in_frame
+      - out_out_frame
+      title: Segment
+    SessionCreate:
+      properties:
+        video_id:
+          type: string
+          title: Video Id
+      additionalProperties: false
+      type: object
+      required:
+      - video_id
+      title: SessionCreate
+    SessionCreated:
+      properties:
+        session_id:
+          type: string
+          title: Session Id
+        video_id:
+          type: string
+          title: Video Id
+      type: object
+      required:
+      - session_id
+      - video_id
+      title: SessionCreated
+    Source:
+      properties:
+        source_id:
+          type: string
+          title: Source Id
+        sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+          title: Sha256
+        duration_ms:
+          type: integer
+          minimum: 1.0
+          title: Duration Ms
+        fps:
+          $ref: '#/components/schemas/Rational'
+        width:
+          type: integer
+          minimum: 1.0
+          title: Width
+        height:
+          type: integer
+          minimum: 1.0
+          title: Height
+        has_audio:
+          type: boolean
+          title: Has Audio
+        vfr_normalised:
+          type: boolean
+          title: Vfr Normalised
+      additionalProperties: false
+      type: object
+      required:
+      - source_id
+      - sha256
+      - duration_ms
+      - fps
+      - width
+      - height
+      - has_audio
+      - vfr_normalised
+      title: Source
+    SrcRange:
+      properties:
+        src_in_ms:
+          type: integer
+          minimum: 0.0
+          title: Src In Ms
+        src_out_ms:
+          type: integer
+          minimum: 0.0
+          title: Src Out Ms
+      additionalProperties: false
+      type: object
+      required:
+      - src_in_ms
+      - src_out_ms
+      title: SrcRange
+    Style:
+      properties:
+        color:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Color
+        size:
+          anyOf:
+          - type: string
+            enum:
+            - s
+            - m
+            - l
+            - xl
+            - bigger
+            - smaller
+          - type: 'null'
+          title: Size
+        position:
+          anyOf:
+          - type: string
+            enum:
+            - bottom
+            - middle
+            - top
+          - type: 'null'
+          title: Position
+      additionalProperties: false
+      type: object
+      title: Style
+    Timeline:
+      properties:
+        schema_version:
+          type: string
+          const: '1.0'
+          title: Schema Version
+        source:
+          $ref: '#/components/schemas/Source'
+        transcript_sha256:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+          title: Transcript Sha256
+        time_policy:
+          type: string
+          const: current_output
+          title: Time Policy
+        segments:
+          items:
+            $ref: '#/components/schemas/Segment'
+          type: array
+          title: Segments
+        captions:
+          items:
+            $ref: '#/components/schemas/TimelineCaption'
+          type: array
+          title: Captions
+        audio_effects:
+          items:
+            $ref: '#/components/schemas/AudioEffect'
+          type: array
+          title: Audio Effects
+        music:
+          items:
+            $ref: '#/components/schemas/Music'
+          type: array
+          title: Music
+        protected_ranges:
+          items:
+            $ref: '#/components/schemas/SrcRange'
+          type: array
+          title: Protected Ranges
+        applied_groups:
+          items:
+            type: string
+            pattern: ^g_[0-9]{4,}$
+          type: array
+          title: Applied Groups
+        duration:
+          $ref: '#/components/schemas/Duration'
+        warnings:
+          items:
+            $ref: '#/components/schemas/TimelineWarning'
+          type: array
+          title: Warnings
+      additionalProperties: false
+      type: object
+      required:
+      - schema_version
+      - source
+      - transcript_sha256
+      - time_policy
+      - segments
+      - captions
+      - audio_effects
+      - music
+      - applied_groups
+      - duration
+      - warnings
+      title: Timeline
+      description: Derived by replaying enabled groups on the untouched original. No ids, clocks or randomness.
+    TimelineCaption:
+      properties:
+        caption_id:
+          type: string
+          pattern: ^cap_[0-9]{4,}$
+          title: Caption Id
+        group_id:
+          type: string
+          pattern: ^g_[0-9]{4,}$
+          title: Group Id
+        kind:
+          type: string
+          enum:
+          - caption
+          - auto_caption
+          - text_overlay
+          title: Kind
+          default: caption
+        anchor:
+          $ref: '#/components/schemas/WordAnchor'
+        text:
+          type: string
+          minLength: 1
+          title: Text
+        style:
+          $ref: '#/components/schemas/CaptionStyle'
+        status:
+          type: string
+          enum:
+          - shown
+          - partial
+          - hidden
+          title: Status
+        out_in_frame:
+          anyOf:
+          - type: integer
+            minimum: 0.0
+          - type: 'null'
+          title: Out In Frame
+        out_out_frame:
+          anyOf:
+          - type: integer
+            minimum: 0.0
+          - type: 'null'
+          title: Out Out Frame
+        min_display_extended:
+          type: boolean
+          title: Min Display Extended
+          default: false
+      additionalProperties: false
+      type: object
+      required:
+      - caption_id
+      - group_id
+      - anchor
+      - text
+      - style
+      - status
+      - out_in_frame
+      - out_out_frame
+      title: TimelineCaption
+    TimelineWarning:
+      properties:
+        code:
+          type: string
+          pattern: ^[A-Z][A-Z0-9_]*$
+          title: Code
+        message:
+          type: string
+          title: Message
+        group_id:
+          anyOf:
+          - type: string
+            pattern: ^g_[0-9]{4,}$
+          - type: 'null'
+          title: Group Id
+        word_ids:
+          anyOf:
+          - items:
+              type: string
+              pattern: ^w_[0-9]{4,}$
+            type: array
+          - type: 'null'
+          title: Word Ids
+      additionalProperties: false
+      type: object
+      required:
+      - code
+      - message
+      title: TimelineWarning
+    WholeVideoPlacement:
+      properties:
+        whole_video:
+          type: boolean
+          const: true
+          title: Whole Video
+      additionalProperties: false
+      type: object
+      required:
+      - whole_video
+      title: WholeVideoPlacement
+    WordAnchor:
+      properties:
+        first_word:
+          type: string
+          pattern: ^w_[0-9]{4,}$
+          title: First Word
+        last_word:
+          type: string
+          pattern: ^w_[0-9]{4,}$
+          title: Last Word
+      additionalProperties: false
+      type: object
+      required:
+      - first_word
+      - last_word
+      title: WordAnchor
+  securitySchemes:
+    HTTPBearer:
+      type: http
+      description: The API_TOKEN of this service.
+      scheme: bearer

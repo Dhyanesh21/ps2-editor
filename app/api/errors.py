@@ -98,6 +98,7 @@ ERRORS: dict[str, ErrorSpec] = {
     "IDEMPOTENCY_IN_PROGRESS": ErrorSpec(
         409, True, "A request with that Idempotency-Key is still running."
     ),
+    "NOT_READY": ErrorSpec(503, True, "The service is not ready yet. Try again shortly."),
     "UNAUTHORIZED": ErrorSpec(401, False, "A valid API token is required."),
     "RATE_LIMITED": ErrorSpec(429, True, "Too many requests. Wait a moment and try again."),
     "INTERNAL_ERROR": ErrorSpec(500, False, "Something went wrong on our side."),

@@ -14,7 +14,9 @@ RUN mkdir app && touch app/__init__.py \
 
 COPY app ./app
 COPY schemas ./schemas
-COPY README.md .env.example ./
+COPY README.md CLAUDE.md .env.example docker-compose.yml Makefile openapi.yaml ./
+COPY scripts ./scripts
+COPY docs ./docs
 COPY tests ./tests
 
 # No CMD: docker-compose sets the command for api and worker.

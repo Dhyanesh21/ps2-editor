@@ -1,7 +1,24 @@
 # IncuBrix PS2: prompt-based video editing engine
 
 Turns typed instructions into exact, reversible edits on a talking-head video. This README is a
-stub: setup steps and the architecture diagram come in Phase 9. See `CLAUDE.md` for the rules.
+stub: the architecture diagram comes in Phase 9. See `CLAUDE.md` for the rules.
+
+## Quick start
+
+```
+docker compose up -d        # api, worker, postgres, redis and seaweedfs (S3-compatible storage);
+                            # no .env needed: .env.example is the baseline
+cp .env.example .env        # only to change a setting or add a key; .env overrides the example
+                            # (`make up` does the copy for you when there is no .env)
+curl localhost:8000/ready   # 200 once the database, Redis and storage all answer
+make test                   # every test (unit, integration, end to end) in the container; no API keys
+make openapi                # rewrite openapi.yaml after changing a route
+```
+
+Every `/api/v1` request needs `Authorization: Bearer <API_TOKEN>` (the value in `.env`, else the
+placeholder in `.env.example`, which is public: set your own in `.env` for anything but a local
+try-out; an empty token refuses everyone). `/health` and `/ready` are open. `make test` blanks the provider keys, so
+it never calls a paid service, and it fails (instead of skipping) when storage or ffmpeg is missing.
 
 ## Error codes
 
@@ -61,6 +78,7 @@ Codes are UPPER_SNAKE_CASE. Add every new code to this table.
 | `TIMELINE_SOURCE_MISMATCH` | `render.submit_render` | A render was asked for with a timeline made from a different original than the video it names. Not retryable: the API never builds such a request itself, so this means a caller bug. |
 | `IDEMPOTENCY_KEY_REUSED` | `idempotency.IdempotentRoute` | The `Idempotency-Key` was already used for a different request (another path, query or body). Use a new key for a new request. Not retryable. |
 | `IDEMPOTENCY_IN_PROGRESS` | `idempotency.IdempotentRoute` | A request with the same `Idempotency-Key` and the same content is still running. Retryable: send it again shortly and the finished answer is replayed. |
+| `NOT_READY` | `ready.ready` | `GET /ready` found the database, Redis or storage not answering (or too slow). `details.checks` names each as `ok`, `failed` or `timeout`; the reason is in the server log, never in the response. Retryable. |
 | `UNAUTHORIZED` | `auth.authenticate` | The `Authorization: Bearer <token>` header is missing, malformed or wrong, or the server has no `API_TOKEN` set (it then refuses everyone). The answer is the same in every case. Not retryable until the token is fixed. |
 | `RATE_LIMITED` | `ratelimit.check` | The caller sent more than `RATE_LIMIT_REQUESTS` requests in the current `RATE_LIMIT_WINDOW_S` window. `Retry-After` (and `details.retry_after_s`) say how many seconds to wait. Retryable. |
 | `INTERNAL_ERROR` | `correlation.CorrelationMiddleware` | Something unexpected broke while serving a request. `details.correlation_id` is the `X-Correlation-Id` to quote: the cause is in the server log under that id, never in the response. Not retryable as is. A failed job whose stored code is missing or unknown also shows this. |

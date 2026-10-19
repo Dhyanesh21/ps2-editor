@@ -1,6 +1,7 @@
-.PHONY: up down logs test lint
+.PHONY: up down logs test lint openapi
 
 up:
+	[ -f .env ] || cp .env.example .env
 	docker compose up -d --build
 
 down:
@@ -10,9 +11,13 @@ logs:
 	docker compose logs -f
 
 test:
-	docker compose exec -e REQUIRE_INTEGRATION=1 api pytest -rs
+	# The provider keys are blanked, so no test can reach a paid API even if .env has real ones.
+	docker compose exec -e REQUIRE_INTEGRATION=1 -e DEEPGRAM_API_KEY= -e GROQ_API_KEY= api pytest -rs
 
 lint:
-	ruff check app tests
-	ruff format --check app tests
+	ruff check app tests scripts
+	ruff format --check app tests scripts
 	mypy
+
+openapi:
+	python3 scripts/export_openapi.py

@@ -2,6 +2,7 @@
 
 import json
 import tempfile
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -55,6 +56,11 @@ class FakeRedis:
         self.expiries: dict[str, int] = {}
         self.down = False
 
+    def ping(self) -> bool:
+        if self.down:
+            raise RedisError("connection refused")
+        return True
+
     def incr(self, key: str) -> int:
         if self.down:
             raise RedisError("connection refused")
@@ -66,6 +72,22 @@ class FakeRedis:
             raise RedisError("connection refused")
         self.expiries[key] = seconds
         return True
+
+
+class ReadyStore:
+    """What /ready needs from storage: `ensure_bucket`, which can fail, or hang for `delay_s`."""
+
+    def __init__(self) -> None:
+        self.error: Exception | None = None
+        self.delay_s = 0.0
+        self.calls = 0
+
+    def ensure_bucket(self) -> None:
+        self.calls += 1
+        if self.delay_s:
+            time.sleep(self.delay_s)
+        if self.error is not None:
+            raise self.error
 
 
 class InlineQueue:

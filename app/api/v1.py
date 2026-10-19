@@ -19,6 +19,7 @@ from app.api.deps import (
     get_sessions,
 )
 from app.api.errors import ApiError
+from app.api.openapi import ENVELOPE, UPLOAD_BODY, post_extras
 from app.api.schemas import (
     PUBLIC_STATUS,
     InstructionAnswer,
@@ -52,7 +53,12 @@ from app.storage.base import ObjectStore
 
 PREFIX = "/api/v1"
 MAX_CALLBACK_URL = 2048  # what the job_callbacks column holds
-router = APIRouter(prefix=PREFIX, route_class=ProtectedRoute, dependencies=[Security(bearer)])
+router = APIRouter(
+    prefix=PREFIX,
+    route_class=ProtectedRoute,
+    dependencies=[Security(bearer)],
+    responses=ENVELOPE,
+)
 
 Db = Annotated[Session, Depends(db_session)]
 Store = Annotated[ObjectStore, Depends(require_store)]
@@ -122,7 +128,12 @@ async def _read_input(
     return data, url, callback_url
 
 
-@router.post("/videos", status_code=202, response_model=JobAccepted)
+@router.post(
+    "/videos",
+    status_code=202,
+    response_model=JobAccepted,
+    openapi_extra=post_extras(requestBody=UPLOAD_BODY),
+)
 async def post_video(
     request: Request,
     response: Response,
@@ -154,7 +165,9 @@ def get_job(job_id: str, db: Db, store: Store, settings: Settings) -> JobView:
     return job_view(job, store, settings.result_link_expires_s)
 
 
-@router.post("/sessions", status_code=201, response_model=SessionCreated)
+@router.post(
+    "/sessions", status_code=201, response_model=SessionCreated, openapi_extra=post_extras()
+)
 def post_session(body: SessionCreate, db: Db) -> SessionCreated:
     return SessionCreated(session_id=create_session(db, body.video_id), video_id=body.video_id)
 
@@ -172,7 +185,11 @@ def _start_render(
     return submit_render(db, request, queue, callback_url=callback_url)
 
 
-@router.post("/sessions/{session_id}/instructions", response_model=InstructionAnswer)
+@router.post(
+    "/sessions/{session_id}/instructions",
+    response_model=InstructionAnswer,
+    openapi_extra=post_extras(),
+)
 def post_instruction(
     session_id: str,
     body: InstructionBody,
@@ -203,7 +220,12 @@ def get_session_history(session_id: str, db: Db) -> History:
     return get_history(db, session_id)
 
 
-@router.post("/sessions/{session_id}/render", status_code=202, response_model=JobAccepted)
+@router.post(
+    "/sessions/{session_id}/render",
+    status_code=202,
+    response_model=JobAccepted,
+    openapi_extra=post_extras(),
+)
 def post_render(
     session_id: str,
     response: Response,

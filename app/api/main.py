@@ -9,6 +9,7 @@ from app.api.body_limit import BodyLimitMiddleware
 from app.api.correlation import CorrelationMiddleware
 from app.api.deps import get_api_settings
 from app.api.errors import install_handlers
+from app.api.ready import router as ready
 from app.api.storage_deps import storage_lifespan
 from app.api.v1 import PREFIX
 from app.api.v1 import router as v1
@@ -47,6 +48,7 @@ app.add_middleware(BodyLimitMiddleware, limit=upload_limit)
 app.add_middleware(CorrelationMiddleware)  # added last, so it is the outermost layer
 install_handlers(app)
 app.include_router(v1)
+app.include_router(ready)
 
 
 @app.get("/health")
