@@ -88,6 +88,7 @@ CAPTION_ADDED = "Added caption '{text}'{where} ({basis}). "
 STYLE_CHANGED = "Changed the style of caption '{text}'. "
 NEW_LENGTH = "New length {length}. "
 CAPTION_HIDDEN = "Caption '{text}' removed: its words were cut."
+BASIS_SHARED = "'original' applies to all {n} times in this instruction."  # ADR-0009
 UNDID, REDID, RESTORED = (
     "Undid: {instruction}.",
     "Redid: {instruction}.",
@@ -307,8 +308,20 @@ def _edit(
             return _ask(state, question, timeline, now, deps, parts)
     history = add_group(state.history, instruction, carried)
     group_id = history.groups[-1].group_id
+    notes = _basis_notes(instruction, deps, policy, group_id)
     return _applied(
-        state, history, timeline, now, "edit", None, carried, policy, group_id, parts, instruction
+        state,
+        history,
+        timeline,
+        now,
+        "edit",
+        None,
+        carried,
+        policy,
+        group_id,
+        parts,
+        instruction,
+        notes,
     )
 
 
@@ -372,6 +385,21 @@ def _policy(instruction: str, deps: Deps) -> str:
     return "original" if said else "current_output"
 
 
+def _basis_notes(instruction: str, deps: Deps, policy: str, group_id: str) -> list[TimelineWarning]:
+    """One basis per instruction (ADR-0009): when 'original' was said and there are several
+    times, every one of them was read as original time, and the user is told so."""
+    if policy != "original":
+        return []
+    try:
+        count = len(deps.parse_time(instruction))
+    except ValueError:
+        return []
+    if count < 2:
+        return []
+    message = BASIS_SHARED.format(n=count)
+    return [TimelineWarning(code="TIME_BASIS_SHARED", message=message, group_id=group_id)]
+
+
 def _rejected(
     state: SessionState,
     now: str,
@@ -431,13 +459,15 @@ def _applied(
     group_id: str | None = None,
     parts: list[PartResult] | None = None,
     instruction: str = "",
+    notes: list[TimelineWarning] | None = None,
 ) -> Outcome:
     after = _replay(state, history)
     hidden = _hidden_captions(before, after, group_id)
+    told = [*hidden, *(notes or [])]  # warnings the summary also says in words
     new_warnings = [w for w in after.warnings if w not in before.warnings]
     if summary is None:
         summary = _summarise(ops, before, after, state.view, policy == "original")
-    text = " ".join([summary.strip(), *(w.message for w in hidden)])
+    text = " ".join([summary.strip(), *(w.message for w in told)])
     answer = Answer(
         status="applied",
         action=action,  # type: ignore[arg-type]
@@ -445,7 +475,7 @@ def _applied(
         timeline_hash=timeline_hash(after),
         ops=ops,
         time_policy=policy,  # type: ignore[arg-type]
-        warnings=[*new_warnings, *hidden],
+        warnings=[*new_warnings, *told],
         parts=parts or [],
     )
     return answer, replace(state, history=history, pending=None)

@@ -528,6 +528,41 @@ def test_the_original_is_used_only_when_the_user_says_so() -> None:
     assert cuts_of(answer) == [(40_000, 50_000)]
 
 
+def test_original_in_an_instruction_with_two_times_covers_both_and_the_answer_says_so() -> None:
+    """ADR-0009: one basis per instruction. 'original' anywhere means every time in it."""
+    state = make_state(history_of([cut(0, 10_000)]))
+    text = "Cut 0:10-0:20 of the original and speed up 0:30-0:40 by 2x"
+    script = {
+        text: many(
+            Intent(op="cut", target=at("0:10-0:20")),
+            Intent(op="speed", target=at("0:30-0:40"), factor=2, factor_mode="absolute"),
+        )
+    }
+    answer, _ = run(text, state, script)
+    assert answer.status == "applied" and answer.time_policy == "original"
+    assert cuts_of(answer) == [(10_000, 20_000)]  # original time, not shifted by the 0-10 s cut
+    assert [w.code for w in answer.warnings] == ["TIME_BASIS_SHARED"]
+    assert answer.summary.endswith("'original' applies to all 2 times in this instruction.")
+
+
+def test_one_time_in_the_original_has_no_basis_warning() -> None:
+    state = make_state(history_of([cut(0, 10_000)]))
+    script = {"cut 0:30-0:40 in the original": one(op="cut", target=at("0:30-0:40"))}
+    answer, _ = run("cut 0:30-0:40 in the original", state, script)
+    assert answer.warnings == []
+
+
+def test_two_times_in_current_time_have_no_basis_warning() -> None:
+    text = "cut 0:10-0:20 and 0:30-0:40"
+    script = {
+        text: many(
+            Intent(op="cut", target=at("0:10-0:20")), Intent(op="cut", target=at("0:30-0:40"))
+        )
+    }
+    answer, _ = run(text, script=script)
+    assert answer.time_policy == "current_output" and answer.warnings == []
+
+
 def test_a_question_and_a_rejection_state_the_policy_too() -> None:
     asked, _ = ask_pricing()
     assert asked.time_policy == "current_output"
