@@ -51,6 +51,10 @@ default 30) and sent again. The runner's own failures (`RUNNER_TIMEOUT`, `RUNNER
 `RUNNER_MANIFEST_UNREADABLE`, `RUNNER_UNEXPECTED_STATUS`) appear only in its results, never from the
 API, so they are not in the table below.
 
+`scripts/determinism.sh sessions/ --base-url http://localhost:8000` runs every session 3 times (`RUNS=`)
+into one folder and exits non-zero if any step's `timeline_hash` differs between runs, or a run fails.
+It prints how each reply arrived (200 or 202) per run: the hash must not depend on it.
+
 ## Error codes
 
 Codes are UPPER_SNAKE_CASE. Add every new code to this table.

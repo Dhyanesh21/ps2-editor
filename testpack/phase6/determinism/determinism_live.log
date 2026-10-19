@@ -1,0 +1,39 @@
+run 1 of 3 -> results/determinism_20261019T091944Z/run_1
+PASS ami_four_speakers hash 20381e999cfc7ca1df4b30cb13e3699ad5d773ddd78763fa36761fde73fdc497
+PASS clip_c_short hash 0b317ba8b464ab5dc8343ef9ffb982550e8d3af75e583023ecf577e5598fcebb
+PASS worked_example hash d17facb02ab6c3d10854456874863103959f76bf0fb22ba2cfa8397439d669b7
+results: results/determinism_20261019T091944Z/run_1
+run 2 of 3 -> results/determinism_20261019T091944Z/run_2
+PASS ami_four_speakers hash 20381e999cfc7ca1df4b30cb13e3699ad5d773ddd78763fa36761fde73fdc497
+PASS clip_c_short hash 0b317ba8b464ab5dc8343ef9ffb982550e8d3af75e583023ecf577e5598fcebb
+PASS worked_example hash d17facb02ab6c3d10854456874863103959f76bf0fb22ba2cfa8397439d669b7
+results: results/determinism_20261019T091944Z/run_2
+run 3 of 3 -> results/determinism_20261019T091944Z/run_3
+PASS ami_four_speakers hash 20381e999cfc7ca1df4b30cb13e3699ad5d773ddd78763fa36761fde73fdc497
+PASS clip_c_short hash 0b317ba8b464ab5dc8343ef9ffb982550e8d3af75e583023ecf577e5598fcebb
+PASS worked_example hash d17facb02ab6c3d10854456874863103959f76bf0fb22ba2cfa8397439d669b7
+results: results/determinism_20261019T091944Z/run_3
+how each reply arrived, one column per run:
+  ami_four_speakers step 1: 202 200 200
+  ami_four_speakers step 2: 200 200 200
+  ami_four_speakers step 3: 200+200 200+200 200+200
+  ami_four_speakers step 4: 200 200 200
+  ami_four_speakers step 5: 200 200 200
+  ami_four_speakers step 6: 200 200 200
+  ami_four_speakers step 7: 202 202 202
+  clip_c_short step 1: 200 200 200
+  clip_c_short step 2: 200+200 200+200 200+200
+  clip_c_short step 3: 200 200 200
+  clip_c_short step 4: 200 200 200
+  clip_c_short step 5: 200 200 200
+  clip_c_short step 6: 200 200 200
+  clip_c_short step 7: 202 202 202
+  worked_example step 1: 200 200 200
+  worked_example step 2: 200 200 200
+  worked_example step 3: 200+200 200+200 200+200
+  worked_example step 4: 200 200 200
+  worked_example step 5: 200 200 200
+  worked_example step 6: 200 200 200
+  worked_example step 7: 200 200 200
+  worked_example step 8: 202 202 202
+SAME: every timeline_hash agrees across 3 runs

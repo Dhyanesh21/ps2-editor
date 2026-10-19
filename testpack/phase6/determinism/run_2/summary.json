@@ -1,0 +1,33 @@
+{
+  "passed": true,
+  "run_id": "20261019T092503Z-eaf1e6",
+  "sessions": [
+    {
+      "error": null,
+      "failed_steps": [],
+      "file": "sessions/ami_four_speakers.yaml",
+      "final_timeline_hash": "20381e999cfc7ca1df4b30cb13e3699ad5d773ddd78763fa36761fde73fdc497",
+      "passed": true,
+      "seconds": 35.688,
+      "session": "ami_four_speakers"
+    },
+    {
+      "error": null,
+      "failed_steps": [],
+      "file": "sessions/clip_c_short.yaml",
+      "final_timeline_hash": "0b317ba8b464ab5dc8343ef9ffb982550e8d3af75e583023ecf577e5598fcebb",
+      "passed": true,
+      "seconds": 31.862,
+      "session": "clip_c_short"
+    },
+    {
+      "error": null,
+      "failed_steps": [],
+      "file": "sessions/worked_example.yaml",
+      "final_timeline_hash": "d17facb02ab6c3d10854456874863103959f76bf0fb22ba2cfa8397439d669b7",
+      "passed": true,
+      "seconds": 202.906,
+      "session": "worked_example"
+    }
+  ]
+}
