@@ -48,9 +48,26 @@ class CaptionRef(Strict):
     hint: str = Field(description="How the user referred to it: 'that caption'.")
 
 
+GroupType = Literal[
+    "cut", "speed", "reorder", "mute", "bleep", "caption", "style_caption", "protect_pause", "music"
+]
+
+
 class EditRef(Strict):
+    """A past edit. Position and kind come from `ordinal` / `group_type`, never from the hint's
+    words; the hint is read for content words ('the intro') only when `ordinal` is null."""
+
     kind: Literal["edit_ref"] = "edit_ref"
     hint: str = Field(description="How the user referred to a past edit: 'the intro'.")
+    # default= by keyword: mypy (no pydantic plugin) then knows EditRef(hint=...) is complete
+    ordinal: int | None = Field(
+        default=None,
+        description="1 = first, 2 = second, -1 = last, -2 = second-to-last; null if none",
+    )
+    group_type: GroupType | None = Field(
+        default=None,
+        description="the kind of edit meant: 'the cut', 'what I removed' = cut; null if any",
+    )
 
 
 class MusicRef(Strict):

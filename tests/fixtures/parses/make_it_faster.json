@@ -1,0 +1,21 @@
+{
+  "instruction": "Make it faster",
+  "result": {
+    "intents": [
+      {
+        "op": "speed",
+        "target": null,
+        "after": null,
+        "keep": null,
+        "factor": null,
+        "factor_mode": "relative",
+        "text": null,
+        "style": null,
+        "min_silence_s": null,
+        "preset": null,
+        "music_source": null,
+        "reason": null
+      }
+    ]
+  }
+}

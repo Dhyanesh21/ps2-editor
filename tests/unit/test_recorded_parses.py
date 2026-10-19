@@ -14,7 +14,7 @@ import pytest
 from app.decider import MockDecider
 from app.engine.apply import Deps, SessionState, apply_instruction
 from app.engine.history import History
-from app.engine.models import Answer
+from app.engine.models import Answer, OpMusic, Provenance
 from app.parser.llm import MockParser
 from app.parser.router import route
 from app.parser.timeexpr import parse
@@ -40,10 +40,13 @@ RECORDED = [
     ("Write me a poem", "rejected", "NOT_AN_EDIT"),
     # 7.4, Groq's own parses from the live run of sessions/7_4_ambiguity.yaml (2026-10-19)
     ("Make it shorter", "rejected", "NOTHING_TO_TARGET"),  # no pause over 1 s, no um/uh here
-    ("Put back what I removed", "rejected", "NOTHING_TO_TARGET"),  # nothing removed yet
+    ("Put back what I removed", "rejected", "NOTHING_TO_TARGET"),  # nothing removed yet (group_type
+    # "cut" added by hand in 7.5: the live parse had only the hint)
     ("Remove everything after I say thanks", "applied", None),  # 'thanks' is said once
     # written by hand in the shape the prompt asks for: not yet sent to the live model
     ("Cut that caption", "rejected", "NOTHING_TO_TARGET"),  # no caption yet
+    ("Make it faster", "needs_clarification", None),  # asks how much (7.5)
+    ("Undo the second-to-last cut but keep the music", "rejected", "NOTHING_TO_TARGET"),  # no music
 ]
 
 
@@ -115,7 +118,7 @@ def test_real_parse_of_make_that_caption_red_styles_the_only_caption() -> None:
 def test_every_saved_parse_loads() -> None:
     # MockParser raises ValueError if any file is invalid or an instruction is saved twice
     MockParser(FIXTURES)
-    assert len(list(FIXTURES.glob("*.json"))) >= 29
+    assert len(list(FIXTURES.glob("*.json"))) >= 31
 
 
 def test_make_it_3x_faster_does_not_crash_and_is_never_silent() -> None:
@@ -123,3 +126,22 @@ def test_make_it_3x_faster_does_not_crash_and_is_never_silent() -> None:
     # to do. For now the answer must exist and say what happened.
     answer, _ = say("Make it 3x faster")
     assert answer.summary and answer.status in {"applied", "needs_clarification", "rejected"}
+
+
+def music_op() -> OpMusic:
+    return OpMusic(
+        asset_sha256="ef" * 32,
+        generated_seed=1,
+        placement="whole_video",
+        gain_db=-18.0,
+        duck_db=-12.0,
+        why=Provenance(instruction="add music"),
+    )
+
+
+def test_real_shape_of_undo_the_second_to_last_cut_keeps_the_music() -> None:
+    history = history_of([cut(0, 5_000)], [music_op()], [cut(20_000, 25_000)])
+    answer, after = say("Undo the second-to-last cut but keep the music", history)
+    assert (answer.status, answer.action) == ("applied", "restore")
+    assert answer.summary == "Undid: edit 1. The music stays."
+    assert [g.enabled for g in after.history.groups] == [False, True, True]

@@ -44,11 +44,13 @@ Rules:
   "pricing"), caption_ref ("that caption", "it" for a caption), edit_ref (a past edit),
   music_ref ("the music"), whole_video, or vague (you cannot tell what part is meant).
 - speed: factor is the number the user said (2 for 2x, 0.5 for half speed). factor_mode is
-  "absolute" for "at 3x" and "relative" for "3x faster" or "twice as fast again".
+  "absolute" for "at 3x" and "relative" for "3x faster" or "twice as fast again". "Make it
+  faster" / "speed it up more" with no number: factor_mode "relative", factor null, target null.
 - words: extent "after" for "everything after I say thanks", "before" for "everything before
   ...", otherwise null (only those words).
 - vague: "the boring part", "make it shorter", "cut the bad bits": cut with target vague and
-  the user's phrase as hint. Never invent a time or a topic for it.
+  the user's phrase as hint. Never invent a time or a topic for it. A part with a named subject
+  ("the part about pricing") is topic, never vague.
 - caption_ref also names a place: "cut that caption" is cut with target caption_ref.
 - caption: text is exactly what the user typed. style_caption: size "bigger"/"smaller" for relative.
 - bleep / mute: target is usually the words to hide (words) or a time phrase.
@@ -63,7 +65,14 @@ Rules:
   (words "thanks"), or a time phrase for "keep the pause at 1:20".
 - restore: "put the intro back", "bring back the part I cut": the target is a past edit, so it is
   edit_ref with the user's own words as hint ("the intro", "what I removed"), never a time, even
-  if an edit in the context names one.
+  if an edit in the context names one. "put back what I removed" / "the part I cut" = edit_ref
+  with group_type "cut".
+- edit_ref fields: ordinal is the position the user said (1 "the first", 2 "the second", -1 "the
+  last", -2 "the second-to-last" / "penultimate"), else null. group_type is the kind of edit they
+  named ("the cut", "what I removed" = cut; "the speed change" = speed; "the caption" = caption),
+  else null. "the second-to-last cut" = ordinal -2, group_type cut.
+- undo with a named edit ("undo the second-to-last cut") is op undo with that edit_ref as target;
+  a plain "undo" has target null.
 - keep: for undo/redo/restore only, when the user says "but keep the music": keep is music_ref.
 - Use null for every field that does not apply. The context lists the current captions and edits so
   you can tell what "that caption" or "the intro edit" refers to.

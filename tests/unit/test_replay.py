@@ -409,3 +409,20 @@ def test_a_caption_on_a_dropped_sliver_is_hidden() -> None:
 
 def test_a_normal_timeline_has_no_warnings() -> None:
     assert _timeline([_group(1, _cut(0, 1000)), _group(2, _speed(1000, 2000, 2))]).warnings == []
+
+
+def test_a_later_speed_that_covers_an_earlier_one_replaces_it() -> None:
+    segments = _run([_group(1, _speed(10_000, 20_000, 2)), _group(2, _speed(5_000, 25_000, 3))])
+    assert [(s.src_in_ms, s.src_out_ms, s.speed.num) for s in segments] == [
+        (0, 5_000, 1),
+        (5_000, 25_000, 3),
+        (25_000, 300_000, 1),
+    ]
+
+
+def test_switching_the_later_speed_off_brings_the_earlier_one_back() -> None:
+    groups = [
+        _group(1, _speed(10_000, 20_000, 2)),
+        _group(2, _speed(15_000, 25_000, 3), enabled=False),
+    ]
+    assert _edges(_run(groups)) == _edges(_run([_group(1, _speed(10_000, 20_000, 2))]))

@@ -42,6 +42,7 @@ from app.engine.models import (
     Clarification,
     EditGroup,
     EditRef,
+    GroupType,
     Intent,
     MusicRef,
     OpCaption,
@@ -74,7 +75,7 @@ from app.engine.timemap import (
     segment_out_ms,
     source_to_output,
 )
-from app.engine.validator import LanguageError
+from app.engine.validator import SPEED_MAX, LanguageError
 
 SCORE_THRESHOLD = 0.7  # decider.score at or above this counts as "about the topic"
 # embed.score (MiniLM cosine) at or above this counts: on the fake transcript 'cost' scores 0.32
@@ -613,6 +614,61 @@ def _speed_ops(ctx: _Ctx, region: _Region, factor: Fraction, relative: bool) -> 
     if not ops:
         raise _fail("NOTHING_TO_TARGET", "That part is already cut or shorter than one frame")
     return ops
+
+
+# "make it faster" with no number: how much is asked, never guessed (7.5)
+_FASTER = (
+    ("o_faster_5_4", "1.25x faster", Fraction(5, 4)),
+    ("o_faster_3_2", "1.5x faster", Fraction(3, 2)),
+    ("o_faster_2", "2x faster", Fraction(2)),
+)
+
+
+def _shown_speed(speed: Fraction) -> str:
+    return f"{float(speed):g}x"
+
+
+def _faster_ops(ctx: _Ctx, intent: Intent) -> list[Operation] | Clarification:
+    """Speed with factor_mode 'relative' and no factor: ask how much faster, then multiply.
+
+    A time the user named is used as given. Otherwise ('it', the whole video, an earlier edit)
+    the parts already playing at a speed other than 1x are meant, or the whole video when none
+    are. A choice that would take any of those parts past 4x is left out of the question.
+    """
+    sped = [s for s in ctx.timeline.segments if (s.speed.num, s.speed.den) != (1, 1)]
+    if isinstance(intent.target, TimeTarget):
+        region = _time_region(ctx, intent.target, want_range=True)
+        low, high = region.pieces[0][0], region.pieces[-1][1]
+        playing = [s for s in ctx.timeline.segments if s.src_in_ms < high and s.src_out_ms > low]
+        now = "That part plays at {speeds} now."
+    elif intent.target is None or intent.target.kind in ("whole_video", "edit_ref", "vague"):
+        if sped:
+            pieces = tuple((s.src_in_ms, s.src_out_ms) for s in sped)
+            region, playing = _Region(pieces=pieces, matched="the sped-up parts"), sped
+            now = "The sped-up parts play at {speeds} now."
+        else:
+            region, playing = _whole_region(ctx), list(ctx.timeline.segments)
+            now = "It all plays at {speeds} now."
+    else:
+        raise _fail("UNSUPPORTED", "Say how much faster, for example '1.5x faster'")
+    speeds = list(dict.fromkeys(Fraction(s.speed.num, s.speed.den) for s in playing))
+    fastest = max(speeds, default=Fraction(1))
+    allowed = [(oid, label, f) for oid, label, f in _FASTER if f * fastest <= SPEED_MAX]
+    if not allowed:
+        raise _fail(
+            "SPEED_OUT_OF_LIMITS", f"That already plays at {_shown_speed(fastest)}: 4x is the most"
+        )
+    if ctx.choice is None:
+        shown = " and ".join(_shown_speed(x) for x in speeds)
+        return Clarification(
+            question="How much faster? " + now.format(speeds=shown),
+            options=[Option(option_id=oid, label=label) for oid, label, _ in allowed],
+            part_index=ctx.part_index,
+        )
+    for oid, _, factor in allowed:
+        if oid == ctx.choice:
+            return _speed_ops(ctx, region, factor, relative=True)
+    raise _fail("NOTHING_TO_TARGET", "That choice is not one of the options any more")
 
 
 def _overlapping_words(ctx: _Ctx, pieces: Sequence[Piece]) -> tuple[str, str] | None:
@@ -1256,6 +1312,8 @@ def resolve_intent(
         return _silence_ops(ctx, intent)
     if intent.op == "cut" and (intent.target is None or intent.target.kind == "vague"):
         return _vague_cut_ops(ctx, intent)
+    if intent.op == "speed" and intent.factor is None and intent.factor_mode == "relative":
+        return _faster_ops(ctx, intent)
     factor = _speed_factor(intent) if intent.op == "speed" else None
     if intent.op == "caption" and not (intent.text or "").strip():
         raise _fail("UNSUPPORTED", "Say what the caption should say")
@@ -1278,14 +1336,21 @@ def resolve_intent(
     return _caption_ops(ctx, intent, region, caption_offset)
 
 
-_ORDINALS = {"first": 0, "second": 1, "third": 2, "fourth": 3, "fifth": 4}
-_LATEST = {"last", "latest", "previous", "recent"}
 _BEGINNING = {"intro", "beginning", "start", "opening"}  # "put the intro back"
-_REMOVAL = {"removed", "remove", "cut", "cuts", "deleted", "took", "out", "what"}  # cut groups only
 _NOT_CONTENT = {
     "the", "a", "an", "that", "this", "it", "my", "one", "ones", "edit", "edits", "change",
     "changes", "again", "please", "of", "to", "i", "me", "part", "bit",
 }  # fmt: skip
+_GROUP_NOUN = {
+    "cut": "cut", "speed": "speed change", "reorder": "move", "mute": "mute", "bleep": "bleep",
+    "caption": "caption", "style_caption": "caption style", "protect_pause": "protected pause",
+    "music": "music edit",
+}  # fmt: skip
+
+
+def _counted_groups(n: int, group_type: GroupType | None) -> str:
+    noun = _GROUP_NOUN[group_type] if group_type is not None else "edit"
+    return f"There is only 1 {noun}" if n == 1 else f"There are only {n} {noun}s"
 
 
 def resolve_edit_ref(
@@ -1296,35 +1361,38 @@ def resolve_edit_ref(
     history: History,
     choice: str | None = None,
 ) -> str | Clarification:
-    """Which edit group does 'the intro' / 'the last edit' mean? Returns its group_id.
+    """Which edit group does 'the intro' / 'the second-to-last cut' mean? Returns its group_id.
 
-    Only switched-on groups can be meant (restore switches one off). Position words (last,
-    first, second) win; otherwise the content words of the hint are looked up in each group's
-    instruction and in what its operations matched. When no group's words match, 'the intro' /
-    'the beginning' means a group that cut the start of the video. Removal words ('what I
-    removed', 'the part I cut') narrow the choice to groups that cut something. Several matches
-    become a Clarification: the most recent is never assumed.
+    Only switched-on groups can be meant (restore switches one off). The parser's fields decide
+    first: `group_type` keeps the groups holding that op ('the cut', 'what I removed' = cut, so
+    keep_only, fillers and pauses count), then `ordinal` counts among them (-2 = second-to-last)
+    and the hint is not read. Without an ordinal the hint's content words are looked up in each
+    remaining group's instruction and in what its operations matched; when none match, 'the
+    intro' / 'the beginning' means a group that cut the start of the video, and with a group_type
+    every group of that type is left ('the cut'). Several matches become a Clarification: the
+    most recent is never assumed.
     """
     groups = sorted((g for g in history.groups if g.enabled), key=lambda g: g.seq)
     if not groups:
         raise _fail("NOTHING_TO_TARGET", "There is no edit to point at")
+    if target.group_type is not None:
+        groups = [g for g in groups if any(op.op == target.group_type for op in g.ops)]
+        if not groups:
+            noun = _GROUP_NOUN[target.group_type]
+            raise _fail("NOTHING_TO_TARGET", f"There is no {noun} to point at ('{target.hint}')")
     options = _group_options(groups)
     if choice is not None:
         return _choose_group(options, choice, part_index)
+    if target.ordinal is not None:
+        index = target.ordinal - 1 if target.ordinal > 0 else len(groups) + target.ordinal
+        if target.ordinal == 0 or not 0 <= index < len(groups):
+            raise _fail("NOTHING_TO_TARGET", _counted_groups(len(groups), target.group_type))
+        return groups[index].group_id
 
     words = re.findall(r"[a-z0-9']+", target.hint.lower())
-    for word in words:
-        if word in _LATEST:
-            return groups[-1].group_id
-        if word in _ORDINALS:
-            if _ORDINALS[word] >= len(groups):
-                raise _fail("NOTHING_TO_TARGET", f"There are only {len(groups)} edits")
-            return groups[_ORDINALS[word]].group_id
-    if _REMOVAL & set(words):  # "put back what I removed": only edits that cut can be meant
-        options = [(oid, label, g) for oid, label, g in options if _removes(g)]
-        if not options:
-            raise _fail("NOTHING_TO_TARGET", "No edit has removed anything yet")
-    content = {w for w in words if w not in _NOT_CONTENT | _REMOVAL}
+    content = {w for w in words if w not in _NOT_CONTENT}
+    if target.group_type is not None:  # the word naming the kind is the field, not content
+        content -= {target.group_type, *_GROUP_NOUN[target.group_type].split()}
     if content:
         matched = [
             (option_id, label, g)
@@ -1333,6 +1401,8 @@ def resolve_edit_ref(
         ]
         if not matched and content & _BEGINNING:
             matched = [(oid, label, g) for oid, label, g in options if _cuts_the_beginning(g)]
+        if not matched and target.group_type is not None:  # "the cut": every one of that type
+            matched = options
         if not matched:
             raise _fail("NOTHING_TO_TARGET", f"No edit mentions '{target.hint}'")
     else:  # "that", "it": the only edit, or ask
@@ -1396,11 +1466,6 @@ def _choose_group(
         options=[Option(option_id=oid, label=label) for oid, label, _ in options],
         part_index=part_index,
     )
-
-
-def _removes(group: EditGroup) -> bool:
-    """Did this group take anything out? Cuts only: keep_only, fillers and pauses are cuts too."""
-    return any(isinstance(op, OpCut) for op in group.ops)
 
 
 def _cuts_the_beginning(group: EditGroup) -> bool:

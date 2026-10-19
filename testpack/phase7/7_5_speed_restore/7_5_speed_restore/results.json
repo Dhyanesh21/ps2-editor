@@ -1,0 +1,750 @@
+{
+  "error": null,
+  "file": "sessions/7_5_speed_restore.yaml",
+  "final_timeline_hash": "e2a4d18420db3d8ffb9a6aafdfc5592908f85fe12f6cf816113ed04bfd655a5f",
+  "passed": true,
+  "run_id": "20261019T175325Z-5546e5",
+  "seconds": 102.361,
+  "session": "7_5_speed_restore",
+  "session_id": "3efecd25-56fa-4df2-9f36-2b7d47f322da",
+  "steps": [
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "207.800 s, expected 3:27.8 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:27.8",
+        "status": "applied"
+      },
+      "instruction": "Speed up from 1:00 to 1:30 by 2x",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6234,
+        "actual_s": 207.8,
+        "expected": "3:27.8",
+        "fps": "30/1"
+      },
+      "n": 1,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "den": 1,
+                "num": 2,
+                "op": "speed",
+                "src_ms": [
+                  60000,
+                  90000
+                ],
+                "why": {
+                  "decided_by": null,
+                  "instruction": "Speed up from 1:00 to 1:30 by 2x",
+                  "matched": "from 1:00 to 1:30",
+                  "snapped_ms": null,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Sped up 1:00-1:30 to 2x (current time). New length 3:27.",
+            "time_policy": "current_output",
+            "timeline_hash": "b5f1f5d6115349a8f1b1bb7ebabe2e0ad1f449ce9962408740ceb6d435e465d0",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 3,
+          "sent": "Speed up from 1:00 to 1:30 by 2x",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "b5f1f5d6115349a8f1b1bb7ebabe2e0ad1f449ce9962408740ceb6d435e465d0"
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "201.133 s, expected 3:21.133 (0.01 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:21.133",
+        "status": "applied"
+      },
+      "instruction": "Speed up from 1:10 to 1:40 by 1.5x",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6034,
+        "actual_s": 201.133,
+        "expected": "3:21.133",
+        "fps": "30/1"
+      },
+      "n": 2,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "den": 2,
+                "num": 3,
+                "op": "speed",
+                "src_ms": [
+                  80000,
+                  90000
+                ],
+                "why": {
+                  "decided_by": null,
+                  "instruction": "Speed up from 1:10 to 1:40 by 1.5x",
+                  "matched": "from 1:10 to 1:40",
+                  "snapped_ms": null,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "den": 2,
+                "num": 3,
+                "op": "speed",
+                "src_ms": [
+                  90000,
+                  115000
+                ],
+                "why": {
+                  "decided_by": null,
+                  "instruction": "Speed up from 1:10 to 1:40 by 1.5x",
+                  "matched": "from 1:10 to 1:40",
+                  "snapped_ms": null,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Sped up 1:10-1:40 to 1.5x (current time). New length 3:21.",
+            "time_policy": "current_output",
+            "timeline_hash": "c0d2ff5effac80a2677d8dc8e01bfb74dd8a20d8cfec4364588a3c38d9eb4524",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 2,
+          "sent": "Speed up from 1:10 to 1:40 by 1.5x",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "c0d2ff5effac80a2677d8dc8e01bfb74dd8a20d8cfec4364588a3c38d9eb4524"
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected needs_clarification, got needs_clarification",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "3",
+          "name": "options",
+          "passed": true
+        },
+        {
+          "detail": "1.25x faster",
+          "name": "options_contain",
+          "passed": true
+        },
+        {
+          "detail": "1.5x faster",
+          "name": "options_contain",
+          "passed": true
+        },
+        {
+          "detail": "2x faster",
+          "name": "options_contain",
+          "passed": true
+        },
+        {
+          "detail": "201.133 s, expected 3:21.133 (0.01 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:21.133",
+        "options": 3,
+        "options_contain": [
+          "1.25x faster",
+          "1.5x faster",
+          "2x faster"
+        ],
+        "status": "needs_clarification"
+      },
+      "instruction": "Make it faster",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6034,
+        "actual_s": 201.133,
+        "expected": "3:21.133",
+        "fps": "30/1"
+      },
+      "n": 3,
+      "options": [
+        "1.25x faster",
+        "1.5x faster",
+        "2x faster"
+      ],
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "asking"
+              }
+            ],
+            "question": {
+              "options": [
+                {
+                  "label": "1.25x faster",
+                  "option_id": "o_faster_5_4"
+                },
+                {
+                  "label": "1.5x faster",
+                  "option_id": "o_faster_3_2"
+                },
+                {
+                  "label": "2x faster",
+                  "option_id": "o_faster_2"
+                }
+              ],
+              "part_index": 0,
+              "question": "How much faster? The sped-up parts play at 2x and 1.5x now."
+            },
+            "render_job_id": null,
+            "status": "needs_clarification",
+            "summary": "How much faster? The sped-up parts play at 2x and 1.5x now.",
+            "time_policy": "current_output",
+            "timeline_hash": "c0d2ff5effac80a2677d8dc8e01bfb74dd8a20d8cfec4364588a3c38d9eb4524",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 2,
+          "sent": "Make it faster",
+          "status": "needs_clarification"
+        }
+      ],
+      "status": "needs_clarification",
+      "timeline_hash": "c0d2ff5effac80a2677d8dc8e01bfb74dd8a20d8cfec4364588a3c38d9eb4524"
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "Sped up 1:00-1:10 to 3x (current time). Sped up 1:10-1:33 to 2.25x (current time). New length 3:10.",
+          "name": "summary",
+          "passed": true
+        },
+        {
+          "detail": "190.033 s, expected 3:10.033 (0.01 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:10.033",
+        "status": "applied",
+        "summary_contains": "to 2.25x"
+      },
+      "instruction": "1.5x faster",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 5701,
+        "actual_s": 190.033,
+        "expected": "3:10.033",
+        "fps": "30/1"
+      },
+      "n": 4,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "den": 1,
+                "num": 3,
+                "op": "speed",
+                "src_ms": [
+                  60000,
+                  80000
+                ],
+                "why": {
+                  "decided_by": null,
+                  "instruction": "Make it faster",
+                  "matched": "the sped-up parts",
+                  "snapped_ms": null,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "den": 4,
+                "num": 9,
+                "op": "speed",
+                "src_ms": [
+                  80000,
+                  115000
+                ],
+                "why": {
+                  "decided_by": null,
+                  "instruction": "Make it faster",
+                  "matched": "the sped-up parts",
+                  "snapped_ms": null,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Sped up 1:00-1:10 to 3x (current time). Sped up 1:10-1:33 to 2.25x (current time). New length 3:10.",
+            "time_policy": "current_output",
+            "timeline_hash": "498388c74dbdbd24315a8a2d5e28950b1eaa8bb70f172e1581ba47ef36729ab4",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "1.5x faster",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "498388c74dbdbd24315a8a2d5e28950b1eaa8bb70f172e1581ba47ef36729ab4"
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "180.033 s, expected 3:00.033 (0.01 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:00.033",
+        "status": "applied"
+      },
+      "instruction": "Remove 0:10-0:20",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 5401,
+        "actual_s": 180.033,
+        "expected": "3:00.033",
+        "fps": "30/1"
+      },
+      "n": 5,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "op": "cut",
+                "src_ms": [
+                  10000,
+                  20000
+                ],
+                "why": {
+                  "decided_by": null,
+                  "instruction": "Remove 0:10-0:20",
+                  "matched": "0:10-0:20",
+                  "snapped_ms": null,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Cut 0:10-0:20 (current time). New length 3:00.",
+            "time_policy": "current_output",
+            "timeline_hash": "e76ab03fd0c93a65bfcf3e3704bc55e858e946fb708e60fab597b8990cc41999",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "Remove 0:10-0:20",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "e76ab03fd0c93a65bfcf3e3704bc55e858e946fb708e60fab597b8990cc41999"
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "Added generated background music (seed 1).",
+          "name": "summary",
+          "passed": true
+        },
+        {
+          "detail": "180.033 s, expected 3:00.033 (0.01 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:00.033",
+        "status": "applied",
+        "summary_contains": "background music"
+      },
+      "instruction": "Add background music",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 5401,
+        "actual_s": 180.033,
+        "expected": "3:00.033",
+        "fps": "30/1"
+      },
+      "n": 6,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": "PROVIDER_UNAVAILABLE",
+            "ops": [],
+            "parts": [],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "The language model service is busy, down or refused the request. Try again later.",
+            "time_policy": "current_output",
+            "timeline_hash": "e76ab03fd0c93a65bfcf3e3704bc55e858e946fb708e60fab597b8990cc41999",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 2,
+          "sent": "Add background music",
+          "status": "rejected"
+        },
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "asset_sha256": "9f2cf3fa8e13c8f8b7433ad3890bdc35ba71792e5a1df1c6dc00213eacb67fe2",
+                "duck_db": -12.0,
+                "gain_db": -18.0,
+                "generated_seed": 1,
+                "op": "music",
+                "placement": "whole_video",
+                "why": {
+                  "decided_by": null,
+                  "instruction": "Add background music",
+                  "matched": "the whole video",
+                  "snapped_ms": null,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Added generated background music (seed 1).",
+            "time_policy": "current_output",
+            "timeline_hash": "b3ad67571fe3f26fee4d8c1814921c6331344a9ad6391cdec537ec91509a11c1",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 3,
+          "sent": "Add background music",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "b3ad67571fe3f26fee4d8c1814921c6331344a9ad6391cdec537ec91509a11c1"
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "170.033 s, expected 2:50.033 (0.01 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "2:50.033",
+        "status": "applied"
+      },
+      "instruction": "Remove 2:00-2:10",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 5101,
+        "actual_s": 170.033,
+        "expected": "2:50.033",
+        "fps": "30/1"
+      },
+      "n": 7,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "op": "cut",
+                "src_ms": [
+                  162767,
+                  172767
+                ],
+                "why": {
+                  "decided_by": null,
+                  "instruction": "Remove 2:00-2:10",
+                  "matched": "2:00-2:10",
+                  "snapped_ms": null,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Cut 2:00-2:10 (current time). New length 2:50.",
+            "time_policy": "current_output",
+            "timeline_hash": "3534a2c608f506070124d6c8f81cf81eb15c48012378ffbb71622170240f6abb",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "Remove 2:00-2:10",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "3534a2c608f506070124d6c8f81cf81eb15c48012378ffbb71622170240f6abb"
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "Undid: Remove 0:10-0:20. The music stays.",
+          "name": "summary",
+          "passed": true
+        },
+        {
+          "detail": "180.033 s, expected 3:00.033 (0.01 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:00.033",
+        "status": "applied",
+        "summary_contains": "Undid: Remove 0:10-0:20. The music stays."
+      },
+      "instruction": "Undo the second-to-last cut but keep the music",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 5401,
+        "actual_s": 180.033,
+        "expected": "3:00.033",
+        "fps": "30/1"
+      },
+      "n": 8,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": "PROVIDER_UNAVAILABLE",
+            "ops": [],
+            "parts": [],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "The language model service is busy, down or refused the request. Try again later.",
+            "time_policy": "current_output",
+            "timeline_hash": "3534a2c608f506070124d6c8f81cf81eb15c48012378ffbb71622170240f6abb",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 2,
+          "sent": "Undo the second-to-last cut but keep the music",
+          "status": "rejected"
+        },
+        {
+          "answer": {
+            "action": "restore",
+            "code": null,
+            "ops": [],
+            "parts": [],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Undid: Remove 0:10-0:20. The music stays.",
+            "time_policy": "current_output",
+            "timeline_hash": "e2a4d18420db3d8ffb9a6aafdfc5592908f85fe12f6cf816113ed04bfd655a5f",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 2,
+          "sent": "Undo the second-to-last cut but keep the music",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "e2a4d18420db3d8ffb9a6aafdfc5592908f85fe12f6cf816113ed04bfd655a5f"
+    }
+  ],
+  "video": "sessions/../samples/me_1speaker.mp4",
+  "video_id": "v_9d14d4a045afe32b"
+}

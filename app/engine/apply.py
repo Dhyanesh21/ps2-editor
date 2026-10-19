@@ -263,13 +263,13 @@ def _action(
     if intent.op == "render":
         return _applied(state, history, timeline, now, "render", RENDER_REQUESTED, [], policy)
     kept = _music_to_keep(intent.keep, history)
-    if intent.op == "undo":
+    if intent.op == "undo" and intent.target is None:
         new = undo(history)
         group_id, template, action = history.done[-1].group_id, UNDID, "undo"
     elif intent.op == "redo":
         new = redo(history)
         group_id, template, action = history.undone[-1].group_id, REDID, "redo"
-    else:
+    else:  # restore, or an undo that names its edit ("undo the second-to-last cut"): one group off
         target = intent.target if intent.target is not None else EditRef(hint="that edit")
         if isinstance(target, VagueTarget):  # only past edits can be put back: the hint names one
             target = EditRef(hint=target.hint)
@@ -299,7 +299,8 @@ def _action(
                 found, instruction=instruction, parse=parse, choices=choices, timeline_hash=now
             )
             return _ask(state, question, timeline, now, deps)
-        new, group_id, template, action = restore(history, found), found, RESTORED, "restore"
+        template = UNDID if intent.op == "undo" else RESTORED
+        new, group_id, action = restore(history, found), found, "restore"
     if any(not g.enabled for g in new.groups if g.group_id in kept):
         raise LanguageError("CONFLICTS_WITH_EDIT", MUSIC_NOT_KEPT)
     said = next(g.instruction for g in history.groups if g.group_id == group_id)

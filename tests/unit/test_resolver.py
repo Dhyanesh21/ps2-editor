@@ -634,9 +634,21 @@ def three_edits() -> History:
     )
 
 
-def edit(hint: str, history: History, choice: str | None = None) -> str | Clarification:
+GroupType = Literal[
+    "cut", "speed", "reorder", "mute", "bleep", "caption", "style_caption", "protect_pause", "music"
+]
+
+
+def edit(
+    hint: str,
+    history: History,
+    choice: str | None = None,
+    *,
+    ordinal: int | None = None,
+    group_type: GroupType | None = None,
+) -> str | Clarification:
     return resolve_edit_ref(
-        EditRef(hint=hint),
+        EditRef(hint=hint, ordinal=ordinal, group_type=group_type),
         instruction="restore " + hint,
         part_index=0,
         history=history,
@@ -645,37 +657,37 @@ def edit(hint: str, history: History, choice: str | None = None) -> str | Clarif
 
 
 @pytest.mark.parametrize(
-    ("hint", "want"),
+    ("hint", "ordinal", "want"),
     [
-        ("the last edit", "g_0003"),
-        ("the previous edit", "g_0003"),
-        ("the first one", "g_0001"),
-        ("the intro", "g_0001"),
-        ("the speed change", "g_0002"),
+        ("the last edit", -1, "g_0003"),
+        ("the previous edit", -1, "g_0003"),
+        ("the first one", 1, "g_0001"),
+        ("the intro", None, "g_0001"),
+        ("the speed change", None, "g_0002"),
     ],
 )
-def test_edit_ref_by_position_or_words(hint: str, want: str) -> None:
-    assert edit(hint, three_edits()) == want
+def test_edit_ref_by_position_or_words(hint: str, ordinal: int | None, want: str) -> None:
+    assert edit(hint, three_edits(), ordinal=ordinal) == want
 
 
 def test_edit_ref_with_several_matches_is_a_question() -> None:
-    question = edit("the cut", three_edits())
+    question = edit("the cut", three_edits(), group_type="cut")
     assert isinstance(question, Clarification)
     assert [o.option_id for o in question.options] == ["o_g_0001", "o_g_0003"]
-    assert edit("the cut", three_edits(), choice="o_g_0003") == "g_0003"
+    assert edit("the cut", three_edits(), choice="o_g_0003", group_type="cut") == "g_0003"
 
 
 def test_edit_ref_with_no_match_or_no_history() -> None:
     with pytest.raises(LanguageError) as none:
         edit("the pricing", three_edits())
     with pytest.raises(LanguageError) as empty:
-        edit("the last edit", History())
+        edit("the last edit", History(), ordinal=-1)
     assert (none.value.code, empty.value.code) == ("NOTHING_TO_TARGET", "NOTHING_TO_TARGET")
 
 
 def test_edit_ref_skips_switched_off_groups() -> None:
     history = toggle_off(three_edits(), "g_0003")
-    assert edit("the last edit", history) == "g_0002"
+    assert edit("the last edit", history, ordinal=-1) == "g_0002"
 
 
 def test_edit_ref_it_with_one_edit() -> None:
@@ -990,6 +1002,7 @@ def test_after_the_last_words_cuts_only_the_silence_left() -> None:
 
 
 # ---------------- 7.4: "put back what I removed" (A2b) ----------------
+# The parser marks a removal with group_type "cut" (7.5): the hint's words are never read.
 def two_cuts_and_a_caption() -> History:
     return named_history(
         ("Remove 0:10-0:20", [cut(10_000, 20_000)]),
@@ -1000,10 +1013,10 @@ def two_cuts_and_a_caption() -> History:
 
 @pytest.mark.parametrize("hint", ["what I removed", "the part I cut", "what I deleted"])
 def test_put_back_what_i_removed_asks_among_the_cuts_only(hint: str) -> None:
-    question = edit(hint, two_cuts_and_a_caption())
+    question = edit(hint, two_cuts_and_a_caption(), group_type="cut")
     assert isinstance(question, Clarification)
     assert [o.option_id for o in question.options] == ["o_g_0001", "o_g_0003"]  # never guessed
-    assert edit(hint, two_cuts_and_a_caption(), choice="o_g_0001") == "g_0001"
+    assert edit(hint, two_cuts_and_a_caption(), choice="o_g_0001", group_type="cut") == "g_0001"
 
 
 def test_put_back_what_i_removed_with_one_cut_needs_no_question() -> None:
@@ -1011,13 +1024,13 @@ def test_put_back_what_i_removed_with_one_cut_needs_no_question() -> None:
         ("Add a caption 'Hi' at 0:40", [caption(1, 27, 30, "Hi")]),
         ("Remove 0:10-0:20", [cut(10_000, 20_000)]),
     )
-    assert edit("what I removed", history) == "g_0002"
+    assert edit("what I removed", history, group_type="cut") == "g_0002"
 
 
 def test_put_back_what_i_removed_with_no_cut_is_nothing_to_target() -> None:
     history = named_history(("Add a caption 'Hi' at 0:40", [caption(1, 27, 30, "Hi")]))
     with pytest.raises(LanguageError) as error:
-        edit("what I removed", history)
+        edit("what I removed", history, group_type="cut")
     assert error.value.code == "NOTHING_TO_TARGET"
 
 
@@ -1026,9 +1039,137 @@ def test_two_edits_with_the_same_words_get_labels_that_tell_them_apart() -> None
         ("Remove 0:30-0:40", [cut(30_000, 40_000)]),
         ("Remove 0:30-0:40", [cut(40_000, 50_000)]),
     )
-    question = edit("what I removed", history)
+    question = edit("what I removed", history, group_type="cut")
     assert isinstance(question, Clarification)
     assert [o.label for o in question.options] == [
         "Remove 0:30-0:40 (edit 1)",
         "Remove 0:30-0:40 (edit 2)",
     ]
+
+
+# ---------------- 7.5: ordinal + group_type pick a past edit (A3d, M6) ----------------
+def cut_music_caption_cut() -> History:
+    return named_history(
+        ("Remove 0:10-0:20", [cut(10_000, 20_000)]),
+        ("add background music", [music_op(1)]),
+        ("Add a caption 'Hi' at 0:40", [caption(1, 27, 30, "Hi")]),
+        ("Remove 0:30-0:40", [cut(30_000, 40_000)]),
+    )
+
+
+def test_the_second_to_last_cut_counts_cut_groups_only() -> None:
+    assert edit(
+        "the second-to-last cut", cut_music_caption_cut(), ordinal=-2, group_type="cut"
+    ) == ("g_0001")
+
+
+def test_an_ordinal_without_a_group_type_counts_every_edit() -> None:
+    assert edit("the second-to-last edit", cut_music_caption_cut(), ordinal=-2) == "g_0003"
+    assert edit("the second edit", cut_music_caption_cut(), ordinal=2) == "g_0002"
+
+
+def test_the_first_cut_and_the_last_cut() -> None:
+    history = cut_music_caption_cut()
+    assert edit("the first cut", history, ordinal=1, group_type="cut") == "g_0001"
+    assert edit("the last cut", history, ordinal=-1, group_type="cut") == "g_0004"
+
+
+def test_switched_off_cuts_are_not_counted() -> None:
+    history = toggle_off(cut_music_caption_cut(), "g_0004")
+    with pytest.raises(LanguageError) as error:
+        edit("the second-to-last cut", history, ordinal=-2, group_type="cut")
+    assert (error.value.code, error.value.message) == ("NOTHING_TO_TARGET", "There is only 1 cut")
+
+
+@pytest.mark.parametrize("ordinal", [3, -3, 0])
+def test_an_ordinal_past_the_cuts_is_nothing_to_target(ordinal: int) -> None:
+    with pytest.raises(LanguageError) as error:
+        edit("that cut", cut_music_caption_cut(), ordinal=ordinal, group_type="cut")
+    assert (error.value.code, error.value.message) == ("NOTHING_TO_TARGET", "There are only 2 cuts")
+
+
+def test_a_group_type_nobody_made_is_nothing_to_target() -> None:
+    with pytest.raises(LanguageError) as error:
+        edit("the speed change", cut_music_caption_cut(), group_type="speed")
+    assert error.value.code == "NOTHING_TO_TARGET"
+
+
+def test_a_cut_group_also_counts_keep_only_fillers_and_pauses() -> None:
+    history = named_history(
+        ("Keep only 0:00-0:50", [cut(50_000, 60_000)]),  # keep_only is stored as cuts
+        ("Speed up 0:10-0:20 by 2x", [speed(10_000, 20_000, 2)]),
+    )
+    assert edit("the cut", history, group_type="cut") == "g_0001"
+
+
+def test_position_words_in_the_hint_are_never_read() -> None:
+    """The old bug: 'second' won over 'to last' and gave the 2nd of ALL groups. With no ordinal
+    field the hint is only content words, and no edit says 'second' or 'last'."""
+    with pytest.raises(LanguageError) as error:
+        edit("the second to last cut", cut_music_caption_cut())
+    assert error.value.code == "NOTHING_TO_TARGET"
+
+
+# ---------------- 7.5: "make it faster" with no number asks how much (A3d) ----------------
+def faster(target: TimeTarget | WholeVideo | EditRef | None = None) -> Intent:
+    return Intent(op="speed", target=target, factor=None, factor_mode="relative")
+
+
+def two_speeds() -> History:
+    return history_of([speed(10_000, 20_000, 2)], [speed(30_000, 40_000, 3, 2)])
+
+
+@pytest.mark.parametrize("target", [None, WholeVideo(), EditRef(hint="it")])
+def test_faster_with_no_number_asks_how_much(
+    target: TimeTarget | WholeVideo | EditRef | None,
+) -> None:
+    question = clar(run(faster(target), "make it faster", history=two_speeds()))
+    assert [(o.option_id, o.label) for o in question.options] == [
+        ("o_faster_5_4", "1.25x faster"),
+        ("o_faster_3_2", "1.5x faster"),
+        ("o_faster_2", "2x faster"),
+    ]
+    assert question.question == "How much faster? The sped-up parts play at 2x and 1.5x now."
+
+
+def test_faster_multiplies_only_the_sped_up_parts() -> None:
+    result = run(faster(), "make it faster", history=two_speeds(), choice="o_faster_3_2")
+    assert speeds(result) == [((10_000, 20_000), 3, 1), ((30_000, 40_000), 9, 4)]  # 1x parts: no op
+
+
+def test_faster_leaves_out_a_choice_that_passes_4x() -> None:
+    history = history_of([speed(10_000, 20_000, 3)])
+    question = clar(run(faster(), "make it faster", history=history))
+    assert [o.option_id for o in question.options] == ["o_faster_5_4"]  # 3x * 1.5 = 4.5x
+
+
+def test_faster_at_4x_already_is_out_of_limits() -> None:
+    history = history_of([speed(10_000, 20_000, 4)])
+    assert code_of(faster(), "make it faster", history=history) == "SPEED_OUT_OF_LIMITS"
+
+
+def test_faster_with_nothing_sped_up_means_the_whole_video() -> None:
+    question = clar(run(faster(), "make it faster"))
+    assert question.question == "How much faster? It all plays at 1x now."
+    assert speeds(run(faster(), "make it faster", choice="o_faster_2")) == [((0, 60_000), 2, 1)]
+
+
+def test_faster_on_a_named_time_uses_that_time() -> None:
+    target = TimeTarget(time_text="from 0:10 to 0:15")  # current time: original 10-20 s at 2x
+    result = run(faster(target), "make 0:10-0:15 faster", history=two_speeds(), choice="o_faster_2")
+    assert speeds(result) == [((10_000, 20_000), 4, 1)]
+
+
+def test_absolute_speed_with_no_number_is_still_unsupported() -> None:
+    assert code_of(Intent(op="speed", target=WholeVideo(), factor_mode="absolute")) == "UNSUPPORTED"
+
+
+def test_a_group_type_narrows_and_the_hint_still_chooses_among_that_type() -> None:
+    """Live 7.5 (Groq): 'put the intro back' came as hint 'the intro' + group_type cut. The type
+    narrows the candidates; the content words (and the intro fallback) still pick among them."""
+    assert edit("the intro", brief_edits(), group_type="cut") == "g_0002"
+    history = named_history(
+        ("Cut the part about cost", [cut(30_000, 37_000)]),
+        ("Remove 0:10-0:20", [cut(10_000, 20_000)]),
+    )
+    assert edit("the cost cut", history, group_type="cut") == "g_0001"

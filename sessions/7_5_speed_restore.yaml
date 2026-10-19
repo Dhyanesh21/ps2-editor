@@ -1,0 +1,44 @@
+# A3d, M6 on Clip A (samples/me_1speaker.mp4): overlapping speeds (the later one wins), "make it
+# faster" with no number (asks how much, multiplies the speed already there), and "undo the
+# second-to-last cut but keep the music" with a non-cut group (the music) between the two cuts.
+# 222.8 s, 30 fps, 6684 frames. Times in instructions are CURRENT time.
+#
+#   1  2x on 1:00-1:30 (original 60-90 s)                                   6234 = 3:27.8
+#   2  1.5x on 1:10-1:40 current = original 80-115 s. The overlap 80-90 s was 2x: the later
+#      speed wins there, 60-80 s stays 2x                                   6034 = 3:21.133
+#   3  "make it faster": no number, so it asks; the sped-up parts play at 2x and 1.5x
+#   4  "1.5x faster": 60-80 s 2x -> 3x, 80-115 s 1.5x -> 2.25x, 1x parts untouched
+#                                                                           5701 = 3:10.033
+#   5  cut 0:10-0:20                                                        5401 = 3:00.033
+#   6  generated music (a non-cut group between the cuts)                   5401 = 3:00.033
+#   7  cut 2:00-2:10                                                        5101 = 2:50.033
+#   8  "undo the second-to-last cut but keep the music": the parser gives ordinal -2 and
+#      group_type cut, so only cut groups are counted (steps 5 and 7) -> step 5 comes back,
+#      step 7 and the music stay                                            5401 = 3:00.033
+#      (worked out with the engine on Clip A's stored words, 2026-10-19)
+name: 7_5_speed_restore
+video: ../samples/me_1speaker.mp4
+steps:
+  - instruction: "Speed up from 1:00 to 1:30 by 2x"
+    expect: {status: applied, length: "3:27.8"}
+  - instruction: "Speed up from 1:10 to 1:40 by 1.5x"
+    expect: {status: applied, length: "3:21.133"}
+  - instruction: "Make it faster"
+    expect:
+      status: needs_clarification
+      length: "3:21.133"
+      options: 3
+      options_contain: ["1.25x faster", "1.5x faster", "2x faster"]
+  - instruction: "1.5x faster"
+    expect: {status: applied, length: "3:10.033", summary_contains: "to 2.25x"}
+  - instruction: "Remove 0:10-0:20"
+    expect: {status: applied, length: "3:00.033"}
+  - instruction: "Add background music"
+    expect: {status: applied, length: "3:00.033", summary_contains: "background music"}
+  - instruction: "Remove 2:00-2:10"
+    expect: {status: applied, length: "2:50.033"}
+  - instruction: "Undo the second-to-last cut but keep the music"
+    expect:
+      status: applied
+      length: "3:00.033"
+      summary_contains: "Undid: Remove 0:10-0:20. The music stays."

@@ -13,7 +13,9 @@
         "reason": null,
         "target": {
           "hint": "what I removed",
-          "kind": "edit_ref"
+          "kind": "edit_ref",
+          "ordinal": null,
+          "group_type": "cut"
         },
         "factor_mode": null,
         "music_source": null,

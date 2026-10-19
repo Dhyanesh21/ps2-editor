@@ -823,7 +823,7 @@ KEEP = "undo the second edit but keep the music"
 
 
 def keep_script(op: str = "restore") -> dict[str, ParseResult | LanguageError]:
-    target = EditRef(hint="the second edit") if op == "restore" else None
+    target = EditRef(hint="the second edit", ordinal=2) if op == "restore" else None
     return {KEEP: one(op=op, target=target, keep=MusicRef(hint="the music"))}
 
 
@@ -847,7 +847,9 @@ def test_restore_that_would_drop_kept_music_is_rejected() -> None:
     history = add_group(history, "Remove 0:20-0:25", [cut(20_000, 25_000)])
     script = {
         KEEP: one(
-            op="restore", target=EditRef(hint="the first edit"), keep=MusicRef(hint="the music")
+            op="restore",
+            target=EditRef(hint="the first edit", ordinal=1),
+            keep=MusicRef(hint="the music"),
         )
     }
     answer, state = run(KEEP, make_state(history), script)
@@ -903,7 +905,7 @@ def test_cut_that_caption_then_restore_brings_the_caption_back() -> None:
     state = make_state(history_of([caption(1, 16, 20, "Pricing")]))
     script = {
         "Cut that caption": one(op="cut", target=CaptionRef(hint="that caption")),
-        "Put the cut back": one(op="restore", target=EditRef(hint="the cut")),
+        "Put the cut back": one(op="restore", target=EditRef(hint="the cut", group_type="cut")),
     }
     answer, state = run("Cut that caption", state, script)
     assert answer.status == "applied" and cuts_of(answer) == [(22_500, 29_500)]
@@ -917,7 +919,8 @@ def test_put_back_what_i_removed_asks_which_cut_then_restores_it() -> None:
     history = add_group(History(), "Remove 0:10-0:20", [cut(10_000, 20_000)])
     history = add_group(history, "Add a caption 'Hi' at 0:40", [caption(1, 27, 30, "Hi")])
     history = add_group(history, "Cut the part about cost", [cut(30_000, 37_000)])
-    script = {"Put back what I removed": one(op="restore", target=EditRef(hint="what I removed"))}
+    removed = EditRef(hint="what I removed", group_type="cut")
+    script = {"Put back what I removed": one(op="restore", target=removed)}
     answer, state = run("Put back what I removed", make_state(history), script)
     assert answer.status == "needs_clarification" and answer.question is not None
     assert [o.label for o in answer.question.options] == [
@@ -946,3 +949,72 @@ def test_remove_everything_after_i_say_thanks_cuts_to_the_end() -> None:
     assert answer.status == "applied"
     assert cuts_of(answer) == [(53_500, 60_000)]
     assert answer.summary == "Cut 0:53-1:00 (current time). New length 0:53."
+
+
+# ---------------- 7.5: speed overlap and targeted restore (A3d, M6) ----------------
+UNDO_CUT = "Undo the second-to-last cut but keep the music"
+
+
+def undo_cut_script() -> dict[str, ParseResult | LanguageError]:
+    target = EditRef(hint="the second-to-last cut", ordinal=-2, group_type="cut")
+    return {UNDO_CUT: one(op="undo", target=target, keep=MusicRef(hint="the music"))}
+
+
+def test_undo_the_second_to_last_cut_but_keep_the_music() -> None:
+    """[A3d M6] cut A, music, cut B: A goes back, B and the music stay, ONE history action."""
+    history = add_group(History(), "Remove 0:00-0:05", [cut(0, 5_000)])
+    history = add_group(history, "add music", [music_op()])
+    history = add_group(history, "Remove 0:20-0:25", [cut(20_000, 25_000)])
+    answer, state = run(UNDO_CUT, make_state(history), undo_cut_script())
+    assert (answer.status, answer.action) == ("applied", "restore")
+    assert answer.summary == "Undid: Remove 0:00-0:05. The music stays."
+    assert [g.enabled for g in state.history.groups] == [False, True, True]
+    assert len(state.history.done) == len(history.done) + 1
+    assert len(timeline_of(state.history).music) == 1
+    _, undone = run("undo", state)  # a bare undo takes the targeted undo back
+    assert timeline_hash(timeline_of(undone.history)) == timeline_hash(timeline_of(history))
+
+
+def test_undo_a_cut_that_also_added_the_kept_music_is_rejected() -> None:
+    history = add_group(History(), "add music and cut the intro", [music_op(), cut(0, 5_000)])
+    history = add_group(history, "Remove 0:20-0:25", [cut(20_000, 25_000)])
+    answer, state = run(UNDO_CUT, make_state(history), undo_cut_script())
+    assert (answer.status, answer.code) == ("rejected", "CONFLICTS_WITH_EDIT")
+    assert state.history == history
+
+
+def test_a_bare_undo_still_takes_back_the_last_action() -> None:
+    history = add_group(History(), "Remove 0:00-0:05", [cut(0, 5_000)])
+    history = add_group(history, "Remove 0:20-0:25", [cut(20_000, 25_000)])
+    answer, state = run("undo", make_state(history))
+    assert (answer.action, answer.summary) == ("undo", "Undid: Remove 0:20-0:25.")
+    assert [g.enabled for g in state.history.groups] == [True, False]
+
+
+def test_3x_faster_on_a_2x_part_is_out_of_limits() -> None:
+    text = "Make 0:10-0:15 3x faster"
+    script = {
+        text: one(op="speed", target=at("from 0:10 to 0:15"), factor=3, factor_mode="relative")
+    }
+    state = make_state(history_of([speed(10_000, 20_000, 2)]))
+    answer, after = run(text, state, script)
+    assert (answer.status, answer.code) == ("rejected", "SPEED_OUT_OF_LIMITS")
+    assert after.history == state.history
+
+
+def test_make_it_faster_asks_how_much_then_speeds_up_the_sped_up_parts() -> None:
+    script = {"Make it faster": one(op="speed", factor_mode="relative")}
+    state = make_state(history_of([speed(10_000, 20_000, 2)]))
+    answer, state = run("Make it faster", state, script)
+    assert answer.status == "needs_clarification" and answer.question is not None
+    assert [o.label for o in answer.question.options] == [
+        "1.25x faster",
+        "1.5x faster",
+        "2x faster",
+    ]
+    answer, state = run("1.5x faster", state, script)
+    assert answer.status == "applied"
+    assert [(o.src_ms, o.num, o.den) for o in answer.ops if isinstance(o, OpSpeed)] == [
+        ((10_000, 20_000), 3, 1)
+    ]
+    assert answer.summary.startswith("Sped up 0:10-0:15 to 3x (current time).")

@@ -1,0 +1,29 @@
+{
+  "instruction": "Undo the second-to-last cut but keep the music",
+  "result": {
+    "intents": [
+      {
+        "op": "undo",
+        "target": {
+          "kind": "edit_ref",
+          "hint": "the second-to-last cut",
+          "ordinal": -2,
+          "group_type": "cut"
+        },
+        "after": null,
+        "keep": {
+          "kind": "music_ref",
+          "hint": "the music"
+        },
+        "factor": null,
+        "factor_mode": null,
+        "text": null,
+        "style": null,
+        "min_silence_s": null,
+        "preset": null,
+        "music_source": null,
+        "reason": null
+      }
+    ]
+  }
+}
