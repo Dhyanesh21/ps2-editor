@@ -77,14 +77,31 @@ def video_id_for(sha256_hex: str) -> str:
     return f"v_{sha256_hex[:16]}"
 
 
+def has_edit_facts(video: Video, document: dict[str, Any] | None) -> bool:
+    """Everything a session needs from intake. An intake from before the probe facts were kept
+    left a 'ready' video without them (README, VIDEO_NOT_READY)."""
+    return (
+        document is not None
+        and document.get("probe") is not None
+        and video.fps_num is not None
+        and video.fps_den is not None
+        and bool(video.duration_ms)
+    )
+
+
 def claim_video(session: Session, sha256_hex: str) -> Video:
-    """The video for these bytes: found, or created pending. A failed one is reset to pending."""
+    """The video for these bytes: found, or created pending. A failed one, or a ready one an
+    older intake left without its probe facts, is reset to pending so it is processed again."""
     video = session.scalar(select(Video).where(Video.sha256 == sha256_hex))
     if video is None:
         video = Video(id=video_id_for(sha256_hex), sha256=sha256_hex, status="pending")
         session.add(video)
     elif video.status == "failed":
         video.status = "pending"  # the same bytes were sent again: try again
+    elif video.status == "ready":
+        record = session.get(TranscriptRecord, video.id)
+        if not has_edit_facts(video, None if record is None else record.json):
+            video.status = "pending"  # "upload it again" fills the facts in
     return video
 
 

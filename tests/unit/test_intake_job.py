@@ -228,6 +228,33 @@ def test_the_same_bytes_reuse_the_ready_video_and_do_no_new_work(
     assert store.put_count == 1
 
 
+def test_a_ready_video_from_an_older_intake_without_probe_facts_is_processed_again(
+    db: Session,
+    sessions: sessionmaker[Session],
+    store: InMemoryObjectStore,
+    queue: FakeQueue,
+    upload: bytes,
+    tmp_path: Path,
+) -> None:
+    """README, VIDEO_NOT_READY: 'upload it again' must fill the facts in, not reuse the old row."""
+    video_id, first_job = submit_upload(db, store, upload, queue)
+    run(first_job, sessions, store, tmp_path)
+    with sessions() as old:  # what an intake from before the probe facts were kept left behind
+        record = old.get(TranscriptRecord, video_id)
+        assert record is not None
+        record.json = {k: v for k, v in record.json.items() if k != "probe"}
+        old.commit()
+
+    again_video, again_job = submit_upload(db, store, upload, queue)
+    assert again_video == video_id and len(queue.calls) == 2, "the old video needs a new intake"
+    assert load(sessions, Job, again_job).status == "queued"
+    run(again_job, sessions, store, tmp_path)
+
+    assert load(sessions, Video, video_id).status == "ready"
+    assert "probe" in load(sessions, TranscriptRecord, video_id).json
+    assert store.put_count == 1  # the original is still stored once
+
+
 def test_different_bytes_are_a_different_video(
     db: Session, store: InMemoryObjectStore, queue: FakeQueue, upload: bytes
 ) -> None:

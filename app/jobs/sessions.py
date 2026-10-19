@@ -27,6 +27,7 @@ from app.engine.models import (
 )
 from app.engine.replay import replay
 from app.jobs.errors import ServiceError
+from app.jobs.intake import has_edit_facts
 from app.jobs.render import RenderRequest, RenderRights
 from app.media.config import MediaSettings
 from app.media.sentences import segment_sentences, sentence_text
@@ -62,10 +63,10 @@ def _not_ready(video_id: str, why: str) -> ServiceError:
 
 def _initial_state(video: Video, record: TranscriptRecord) -> SessionState:
     document = record.json
-    probe = document.get("probe")
-    if probe is None or video.fps_num is None or video.fps_den is None or not video.duration_ms:
+    if not has_edit_facts(video, document):
         # intake ran before the probe facts were kept: the same upload again fills them in
         raise _not_ready(video.id, "This video was processed by an older version: upload it again")
+    probe = document["probe"]
     words = tuple(
         Word(
             id=w["id"],
