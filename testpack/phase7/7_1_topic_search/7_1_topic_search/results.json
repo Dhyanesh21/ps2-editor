@@ -1,0 +1,323 @@
+{
+  "error": null,
+  "file": "sessions/7_1_topic_search.yaml",
+  "final_timeline_hash": "314a19690f98bcbd2aee5335c8c01b0b49367b15e39dc7babf23a218b786c5e9",
+  "passed": true,
+  "run_id": "20261019T130720Z-4369c4",
+  "seconds": 16.881,
+  "session": "7_1_topic_search",
+  "session_id": "7fad8b78-20fd-46d6-aed4-840670a7cca6",
+  "steps": [
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "192.800 s, expected 3:12.8 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:12.8",
+        "status": "applied"
+      },
+      "instruction": "Cut the first 30 seconds",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 5784,
+        "actual_s": 192.8,
+        "expected": "3:12.8",
+        "fps": "30/1"
+      },
+      "n": 1,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "op": "cut",
+                "src_ms": [
+                  0,
+                  30000
+                ],
+                "why": {
+                  "decided_by": null,
+                  "instruction": "Cut the first 30 seconds",
+                  "matched": "the first 30 seconds",
+                  "snapped_ms": null,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Cut 0:00-0:30 (current time). New length 3:12.",
+            "time_policy": "current_output",
+            "timeline_hash": "53b8bc938370c9112e99f21aac4787af953f73a5a733ff20361569637019a2fe",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "Cut the first 30 seconds",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "53b8bc938370c9112e99f21aac4787af953f73a5a733ff20361569637019a2fe"
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected needs_clarification, got needs_clarification",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "9",
+          "name": "options",
+          "passed": true
+        },
+        {
+          "detail": "People always ask me about pricing",
+          "name": "options_contain",
+          "passed": true
+        },
+        {
+          "detail": "cost model changed",
+          "name": "options_contain",
+          "passed": true
+        },
+        {
+          "detail": "costs you per month",
+          "name": "options_contain",
+          "passed": true
+        },
+        {
+          "detail": "Don't spend more",
+          "name": "options_contain",
+          "passed": true
+        },
+        {
+          "detail": "192.800 s, expected 3:12.8 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:12.8",
+        "options": 9,
+        "options_contain": [
+          "People always ask me about pricing",
+          "cost model changed",
+          "costs you per month",
+          "Don't spend more"
+        ],
+        "status": "needs_clarification"
+      },
+      "instruction": "Remove the part about pricing",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 5784,
+        "actual_s": 192.8,
+        "expected": "3:12.8",
+        "fps": "30/1"
+      },
+      "n": 2,
+      "options": [
+        "1:23 'People always ask me about pricing.'",
+        "1:27 'I'll get to pricing in a bit.'",
+        "1:33 'Okay, pricing.'",
+        "1:34 'So the cost model changed last year.'",
+        "1:36 'Pricing used to be per video.'",
+        "1:39 'Honestly, the pricing is confusing for most of the creators\u2026'",
+        "2:18 'One last thing on pricing.'",
+        "2:19 'Always check how much it costs you per month before you sub\u2026'",
+        "2:23 'Don't spend more.'"
+      ],
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "asking"
+              }
+            ],
+            "question": {
+              "options": [
+                {
+                  "label": "1:23 'People always ask me about pricing.'",
+                  "option_id": "o_w_0258_w_0263"
+                },
+                {
+                  "label": "1:27 'I'll get to pricing in a bit.'",
+                  "option_id": "o_w_0273_w_0279"
+                },
+                {
+                  "label": "1:33 'Okay, pricing.'",
+                  "option_id": "o_w_0296_w_0297"
+                },
+                {
+                  "label": "1:34 'So the cost model changed last year.'",
+                  "option_id": "o_w_0298_w_0304"
+                },
+                {
+                  "label": "1:36 'Pricing used to be per video.'",
+                  "option_id": "o_w_0305_w_0310"
+                },
+                {
+                  "label": "1:39 'Honestly, the pricing is confusing for most of the creators\u2026'",
+                  "option_id": "o_w_0315_w_0337"
+                },
+                {
+                  "label": "2:18 'One last thing on pricing.'",
+                  "option_id": "o_w_0420_w_0424"
+                },
+                {
+                  "label": "2:19 'Always check how much it costs you per month before you sub\u2026'",
+                  "option_id": "o_w_0425_w_0436"
+                },
+                {
+                  "label": "2:23 'Don't spend more.'",
+                  "option_id": "o_w_0437_w_0439"
+                }
+              ],
+              "part_index": 0,
+              "question": "I found 9 parts about 'pricing'. Which one do you mean?"
+            },
+            "render_job_id": null,
+            "status": "needs_clarification",
+            "summary": "I found 9 parts about 'pricing'. Which one do you mean?",
+            "time_policy": "current_output",
+            "timeline_hash": "53b8bc938370c9112e99f21aac4787af953f73a5a733ff20361569637019a2fe",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "Remove the part about pricing",
+          "status": "needs_clarification"
+        }
+      ],
+      "status": "needs_clarification",
+      "timeline_hash": "53b8bc938370c9112e99f21aac4787af953f73a5a733ff20361569637019a2fe"
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "Cut 1:27-1:29 (current time). New length 3:11.",
+          "name": "summary",
+          "passed": true
+        },
+        {
+          "detail": "191.333 s, expected 3:11.333 (0.01 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:11.333",
+        "status": "applied",
+        "summary_contains": "Cut 1:27-1:29"
+      },
+      "instruction": "the second one",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 5740,
+        "actual_s": 191.333,
+        "expected": "3:11.333",
+        "fps": "30/1"
+      },
+      "n": 3,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "op": "cut",
+                "src_ms": [
+                  117600,
+                  119067
+                ],
+                "why": {
+                  "decided_by": "answer=o_w_0273_w_0279",
+                  "instruction": "Remove the part about pricing",
+                  "matched": "I'll get to pricing in a bit.",
+                  "snapped_ms": 17,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Cut 1:27-1:29 (current time). New length 3:11.",
+            "time_policy": "current_output",
+            "timeline_hash": "314a19690f98bcbd2aee5335c8c01b0b49367b15e39dc7babf23a218b786c5e9",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "the second one",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "314a19690f98bcbd2aee5335c8c01b0b49367b15e39dc7babf23a218b786c5e9"
+    }
+  ],
+  "video": "sessions/../samples/me_1speaker.mp4",
+  "video_id": "v_9d14d4a045afe32b"
+}

@@ -30,8 +30,10 @@ from app.db import Job, JobCallback, TranscriptRecord, Video, get_session_factor
 from app.jobs.callback_config import CallbackSettings
 from app.logs import bind, configure_logging, current_correlation_id
 from app.media.config import MediaSettings
+from app.media.embed import Embedder, embed_sentences, get_embedder
 from app.media.errors import MediaError
 from app.media.normalise import normalise
+from app.media.sentences import segment_sentences, sentence_text
 from app.media.stt import SttProvider, get_stt
 from app.storage import get_store
 from app.storage.base import ObjectStore, StorageError
@@ -219,8 +221,10 @@ def run_intake(
     work_dir: Path,
     correlation_id: str | None = None,
     spool: Path | None = None,
+    embedder: Embedder | None = None,
 ) -> None:
     spool = spool or spool_dir()
+    embedder = embedder or get_embedder(MediaSettings())
     with bind(correlation_id=correlation_id, job_id=job_id), session_factory() as session:
         job = session.get(Job, job_id)
         if job is None or job.video_id is None:
@@ -228,7 +232,7 @@ def run_intake(
         video = session.get(Video, job.video_id)
         assert video is not None
         try:
-            _run_stages(session, job, video, store, stt, work_dir, spool)
+            _run_stages(session, job, video, store, stt, embedder, work_dir, spool)
         except Exception as error:
             code, retryable = _classify(error)
             if isinstance(error, MediaError | StorageError | JobTimeoutException):
@@ -264,6 +268,7 @@ def _run_stages(
     video: Video,
     store: ObjectStore,
     stt: SttProvider,
+    embedder: Embedder,
     work_dir: Path,
     spool: Path,
 ) -> None:
@@ -278,6 +283,13 @@ def _run_stages(
 
         transcript = stt.transcribe(media.wav_path)
         _advance(session, job, 70)
+
+        # A2c: each sentence embedded once here, so a topic search embeds only its query.
+        # Same segmentation rules as a session's view, so the ids line up.
+        index = segment_sentences(transcript.words, MediaSettings().sentence_rules())
+        sentences = [(s.id, sentence_text(transcript, s)) for s in index.sentences]
+        embeddings = embed_sentences(embedder, sentences)
+        _advance(session, job, 80)
 
         # One commit: the video is "ready" exactly when its transcript row exists.
         session.merge(
@@ -295,6 +307,7 @@ def _run_stages(
                     },
                     # which model made the words, as the provider said (I9: the manifest's version)
                     "stt": None if transcript.source is None else asdict(transcript.source),
+                    "embeddings": embeddings,
                 },
             )
         )

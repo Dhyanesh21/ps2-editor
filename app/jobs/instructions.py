@@ -10,6 +10,7 @@ the job, because after a 202 there is no request left to do it.
 The engine is untouched: this calls `run_instruction`, which calls `apply_instruction`.
 """
 
+import functools
 import logging
 import uuid
 from typing import Any
@@ -29,6 +30,8 @@ from app.jobs.intake import Queue, add_callback, enqueue_callback, queue_kwargs
 from app.jobs.render import RenderRequest, RenderRights, submit_render
 from app.jobs.sessions import render_request_for, require_session, run_instruction
 from app.logs import bind, configure_logging
+from app.media.config import MediaSettings
+from app.media.embed import Embedder, get_embedder
 from app.media.errors import MediaError
 from app.parser import timeexpr
 from app.parser.cache import DbParseCache
@@ -62,6 +65,12 @@ def editing_deps(meter: UsageMeter | None = None) -> Deps:
         decider=get_decider(settings, meter=meter),
         parse_time=timeexpr.parse,
     )
+
+
+@functools.cache
+def topic_embedder() -> Embedder:
+    """Loaded on the first instruction a worker runs, then kept: the ONNX model takes ~0.3 s."""
+    return get_embedder(MediaSettings())
 
 
 def submit_instruction(
@@ -123,6 +132,7 @@ def run_instruction_job(
     queue: Queue,
     correlation_id: str | None = None,
     usage: UsageMeter | None = None,
+    embedder: Embedder | None = None,
 ) -> None:
     """The job body, with every dependency passed in so tests call it directly. `usage` is the
     meter inside `deps`' model clients; what it counted is added to the session."""
@@ -133,7 +143,9 @@ def run_instruction_job(
         job.status = "running"
         session.commit()
         try:
-            answer = run_instruction(sessions, session_id, instruction, deps, usage=usage)
+            answer = run_instruction(
+                sessions, session_id, instruction, deps, usage=usage, embedder=embedder
+            )
             render_job_id = None
             if answer.status == "applied" and answer.action == "render":
                 render_job_id = _start_render(session, queue, session_id)
@@ -169,6 +181,7 @@ def instruction_job(
         sessions=get_session_factory(),
         deps=editing_deps(meter),
         usage=meter,
+        embedder=topic_embedder(),
         queue=RqQueue(connection=Redis.from_url(ApiSettings().redis_url)),
         correlation_id=correlation_id,
     )

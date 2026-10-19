@@ -1,0 +1,30 @@
+# A2c on Clip A (samples/me_1speaker.mp4): a topic search shows word AND meaning matches before
+# anything is cut. Needs the real embedder (EMBEDDER=onnx or empty, the image's default). A clip
+# ingested before ADR-0011 gets its vectors on its first instruction, with no new speech to text.
+#
+# In tests/fixtures/deepgram_long.json, "pricing" is said in 6 sentences and "cost" in 2:
+#   s_0031 1:53.6 People always ask me about pricing.     s_0036 2:04.3 So the cost model changed...
+#   s_0033 1:57.6 I'll get to pricing in a bit.           s_0049 2:49.9 ...how much it costs you...
+#   s_0035 2:03.7 Okay, pricing.   s_0037 Pricing used to be per video.
+#   s_0039 Honestly, the pricing is confusing...   s_0048 One last thing on pricing.
+# All 8 are after 0:30, so they survive step 1. By meaning, MiniLM also finds s_0050 "Don't spend
+# more." (0.336, above "costs you per month" at 0.327), so the question lists 9. The next sentence
+# down, "...why it matters so much..." at 0.261, is under the 0.27 floor (live run 2026-10-19).
+#
+#   1  cut original 0-30 s = 900 frames                          6684 - 900 = 5784 = 3:12.8
+#   2  the topic question lists those 9; nothing is cut yet                         3:12.8
+#   3  "the second one" is s_0033 (1.460 s + 17 ms snap = 44 frames, as in worked_example.yaml)
+#      as long as the list keeps the two earliest 'pricing' sentences first      5740 = 3:11.333
+name: 7_1_topic_search
+video: ../samples/me_1speaker.mp4
+steps:
+  - instruction: "Cut the first 30 seconds"
+    expect: {status: applied, length: "3:12.8"}
+  - instruction: "Remove the part about pricing"
+    expect:
+      status: needs_clarification
+      length: "3:12.8"
+      options: 9
+      options_contain: ["People always ask me about pricing", "cost model changed", "costs you per month", "Don't spend more"]
+  - instruction: "the second one"
+    expect: {status: applied, length: "3:11.333", summary_contains: "Cut 1:27-1:29"}

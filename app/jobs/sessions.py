@@ -7,6 +7,8 @@ and add no logic of their own.
 """
 
 import uuid
+from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 
 from sqlalchemy.orm import Session, sessionmaker
@@ -30,6 +32,7 @@ from app.jobs.errors import ServiceError
 from app.jobs.intake import has_edit_facts
 from app.jobs.render import RenderRequest, RenderRights
 from app.media.config import MediaSettings
+from app.media.embed import Embedder, embed_sentences, shortlist
 from app.media.sentences import segment_sentences, sentence_text
 from app.media.transcript import Transcript, Word
 from app.parser.llm import UsageMeter, add_usage
@@ -169,6 +172,7 @@ def run_instruction(
     deps: Deps,
     *,
     usage: UsageMeter | None = None,
+    embedder: Embedder | None = None,
 ) -> Answer:
     """One instruction in, one Answer out. The row is locked while the engine runs, so two
     instructions for one session queue up instead of overwriting each other's history.
@@ -177,6 +181,9 @@ def run_instruction(
     tokens were kept has no total and gets none: a partial count would understate its cost."""
     with sessions() as db:
         record, state = _load(db, session_id, lock=True)
+        if embedder is not None:
+            stored = _embeddings(db, record.video_id, embedder, state)
+            deps = replace(deps, topic_scores=topic_scorer(stored, embedder, state))
         answer, next_state = apply_instruction(state, instruction, deps)
         saved = state_to_json(next_state)
         if "llm_usage" in record.state:
@@ -185,6 +192,32 @@ def run_instruction(
         record.state = saved
         db.commit()
         return answer
+
+
+def _embeddings(db: Session, video_id: str, embedder: Embedder, state: SessionState) -> Any:
+    """The vectors intake stored. A video ingested before them (or by another model) gets them
+    now, from the words it already has: no second speech-to-text call."""
+    transcript = db.get(TranscriptRecord, video_id)
+    if transcript is None:
+        return None
+    stored = transcript.json.get("embeddings")
+    if isinstance(stored, dict) and stored.get("model") == embedder.model:
+        return stored
+    current = [(s.sentence_id, s.text) for s in state.view.sentences]
+    stored = embed_sentences(embedder, current)
+    transcript.json = {**transcript.json, "embeddings": stored}  # a new dict, so it is saved
+    return stored
+
+
+def topic_scorer(
+    stored: Any, embedder: Embedder, state: SessionState
+) -> Callable[[str], dict[str, float]] | None:
+    """Query -> top sentences by meaning (A2c), from the vectors intake stored. None when there
+    are none or another model made them: the engine then asks the decider, as before."""
+    if not isinstance(stored, dict) or stored.get("model") != embedder.model:
+        return None
+    current = [(s.sentence_id, s.text) for s in state.view.sentences]
+    return lambda query: shortlist(embedder, stored, query, current)
 
 
 def _timeline(state: SessionState) -> Timeline:

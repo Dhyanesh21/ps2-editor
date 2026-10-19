@@ -18,6 +18,10 @@ dependencies = [
     "pydantic-settings",
     "python-multipart",
     "pyyaml",
+    # topic search embeddings without torch (ADR-0011)
+    "onnxruntime",
+    "tokenizers",
+    "numpy",
 ]
 
 [project.optional-dependencies]

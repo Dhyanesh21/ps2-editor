@@ -18,11 +18,11 @@ Pure: no I/O, clock or randomness. The parser, decider and time-phrase reader ar
 for a bad instruction: every LanguageError and HistoryError becomes a `rejected` Answer.
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from decimal import Decimal
 from fractions import Fraction
-from typing import Protocol
+from typing import Literal, Protocol
 
 from app.engine.clarify import (
     NO,
@@ -143,6 +143,8 @@ class Deps:
     parser: IntentParser
     decider: Decider
     parse_time: Callable[[str], list[Span]]
+    # query -> sentence_id -> similarity, from vectors made at intake (A2c); None: ask the decider
+    topic_scores: Callable[[str], Mapping[str, float]] | None = None
 
 
 Outcome = tuple[Answer, SessionState]
@@ -389,7 +391,9 @@ def _resolve(
     choices: dict[int, str],
     offsets: tuple[int, int],
 ) -> list[Operation] | Clarification:
-    def resolve(scores: dict[str, float] | None) -> list[Operation] | Clarification:
+    def resolve(
+        scores: Mapping[str, float] | None, scored_by: Literal["decider", "embed"] = "decider"
+    ) -> list[Operation] | Clarification:
         return resolve_intent(
             intent,
             instruction=instruction,
@@ -400,10 +404,14 @@ def _resolve(
             parse_time=deps.parse_time,
             choice=choices.get(index),
             scores=scores,
+            scored_by=scored_by,
             caption_offset=offsets[0],
             music_offset=offsets[1],
         )
 
+    if isinstance(intent.target, TopicTarget) and deps.topic_scores is not None:
+        # sentences were embedded at intake: word hits and meaning hits are shown together
+        return resolve(deps.topic_scores(intent.target.query), "embed")
     try:
         return resolve(None)
     except LanguageError as error:

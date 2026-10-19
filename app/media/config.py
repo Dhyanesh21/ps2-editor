@@ -34,6 +34,11 @@ class MediaSettings(BaseSettings):
     # deepgram.com/pricing. That page no longer lists nova-2 batch. See SOURCES.md.
     stt_usd_per_minute: float = 0.0043
 
+    # Topic search (A2c, ADR-0011). An empty EMBEDDER means: onnx if the model file is there,
+    # otherwise the mock. The image bakes all-MiniLM-L6-v2 into /models at build time.
+    embedder: str = ""
+    embed_model_dir: str = "/models/all-MiniLM-L6-v2"
+
     # Sentence segmentation bounds (rule version 1); the values used are recorded in each index.
     sentence_max_words: int = 40
     sentence_max_ms: int = 15000

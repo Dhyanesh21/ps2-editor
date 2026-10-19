@@ -75,6 +75,10 @@ from app.engine.timemap import (
 from app.engine.validator import LanguageError
 
 SCORE_THRESHOLD = 0.7  # decider.score at or above this counts as "about the topic"
+# embed.score (MiniLM cosine) at or above this counts: on the fake transcript 'cost' scores 0.32
+# for "price" and 0.41 for "pricing", the best unrelated sentence 0.12 and 0.21 (ADR-0011)
+EMBED_THRESHOLD = 0.27
+TOPIC_OPTIONS_MAX = 10  # a topic question never lists more sentences than this
 _LABEL_CHARS = 60
 _SIZES = ("s", "m", "l", "xl")
 _HANDLED = {
@@ -110,6 +114,7 @@ class _Ctx:
     parse_time: Callable[[str], list[Span]]
     choice: str | None
     scores: Mapping[str, float]
+    scored_by: Literal["decider", "embed"]
     fps: Fraction
     position: dict[str, int]  # word id -> index in view.words
     sentence_of: list[int]  # word index -> sentence index, -1 when in none
@@ -152,6 +157,7 @@ def _make_ctx(
     parse_time: Callable[[str], list[Span]],
     choice: str | None,
     scores: Mapping[str, float] | None,
+    scored_by: Literal["decider", "embed"] = "decider",
 ) -> _Ctx:
     position = {w.word_id: i for i, w in enumerate(view.words)}
     sentence_of = [-1] * len(view.words)
@@ -169,6 +175,7 @@ def _make_ctx(
         parse_time=parse_time,
         choice=choice,
         scores=scores or {},
+        scored_by=scored_by,
         fps=Fraction(timeline.source.fps.num, timeline.source.fps.den),
         position=position,
         sentence_of=sentence_of,
@@ -375,6 +382,26 @@ def _sentence_candidate(
     return option_id, f"{format_time(played)} '{clip(sentence.text)}'", region
 
 
+def _topic_order(
+    lexical: Sequence[int], scored: Mapping[int, float], scored_by: Literal["decider", "embed"]
+) -> list[int]:
+    """Which sentences a topic question lists, in the order the user sees them (A2c).
+
+    `lexical`: indexes of sentences that say the topic word, in transcript order, all alive.
+    `scored`: other alive sentences -> their score. A decider score is an LLM's 0..1 guess
+    (SCORE_THRESHOLD applies); an embed score is a MiniLM cosine (needs its own floor).
+    Return at most TOPIC_OPTIONS_MAX indexes; "the second one" means the second in this list.
+    """
+    floor = SCORE_THRESHOLD if scored_by == "decider" else EMBED_THRESHOLD
+    meaning = [i for i in scored if scored[i] >= floor]
+    # over the cap, word hits are kept first (earliest first), then the best meaning hits
+    meaning.sort(key=lambda i: (-scored[i], i))
+    kept = [*lexical, *meaning][:TOPIC_OPTIONS_MAX]
+    # shown in transcript order: options are labelled by time, so "the second one" is the
+    # second in the video, whichever way it was found
+    return sorted(kept)
+
+
 def _topic_region(ctx: _Ctx, target: TopicTarget) -> _Region | Clarification:
     if target.speaker in ("host", "guest"):
         raise _fail(
@@ -392,29 +419,31 @@ def _topic_region(ctx: _Ctx, target: TopicTarget) -> _Region | Clarification:
 
     lexical = sorted({ctx.sentence_of[first] for first, _ in _find_hits(ctx.view, tokens)} - {-1})
     lexical = [i for i in lexical if speaker_ok(i)]
+    scored: dict[int, float] = {}
+    for index, sentence in enumerate(ctx.view.sentences):
+        score = ctx.scores.get(sentence.sentence_id)
+        if score is not None and index not in lexical and speaker_ok(index):
+            scored[index] = score
+
+    def alive(index: int) -> int | None:
+        sentence = ctx.view.sentences[index]
+        return _alive_at(ctx, ctx.position[sentence.first_word], ctx.position[sentence.last_word])
+
+    # only sentences still in the edit compete for the slots in the question
+    lexical_alive = [i for i in lexical if alive(i) is not None]
+    scored_alive = {i: v for i, v in scored.items() if alive(i) is not None}
     candidates: list[tuple[str, str, _Region]] = []
-    if lexical:
-        for index in lexical:
-            sentence = ctx.view.sentences[index]
-            first, last = ctx.position[sentence.first_word], ctx.position[sentence.last_word]
-            played = _alive_at(ctx, first, last)
-            if played is not None:
-                candidates.append(_sentence_candidate(ctx, index, played))
-        if not candidates:
+    for index in _topic_order(lexical_alive, scored_alive, ctx.scored_by):
+        played = alive(index)
+        assert played is not None
+        decided_by = None
+        if index in scored_alive:
+            decided_by = f"{ctx.scored_by}.score={scored_alive[index]:g}"
+        candidates.append(_sentence_candidate(ctx, index, played, decided_by))
+    if not candidates:
+        if lexical:
             raise _fail("WORDS_NOT_IN_EDIT", f"'{target.query}' was only said in parts already cut")
-    else:  # no sentence uses the word: trust the decider's scores
-        for index, sentence in enumerate(ctx.view.sentences):
-            score = ctx.scores.get(sentence.sentence_id, 0.0)
-            if score < SCORE_THRESHOLD or not speaker_ok(index):
-                continue
-            first, last = ctx.position[sentence.first_word], ctx.position[sentence.last_word]
-            played = _alive_at(ctx, first, last)
-            if played is not None:
-                candidates.append(
-                    _sentence_candidate(ctx, index, played, f"decider.score={score:g}")
-                )
-        if not candidates:
-            raise _fail("NOTHING_TO_TARGET", f"I could not find a part about '{target.query}'")
+        raise _fail("NOTHING_TO_TARGET", f"I could not find a part about '{target.query}'")
     question = f"I found {len(candidates)} parts about '{target.query}'. Which one do you mean?"
     picked = _pick(ctx, candidates, question)
     return picked if isinstance(picked, Clarification) else _answered(ctx, picked)
@@ -728,20 +757,24 @@ def resolve_intent(
     parse_time: Callable[[str], list[Span]],
     choice: str | None = None,
     scores: Mapping[str, float] | None = None,
+    scored_by: Literal["decider", "embed"] = "decider",
     caption_offset: int = 0,
     music_offset: int = 0,
 ) -> list[Operation] | Clarification:
     """Intent -> Operations (each with a why), or a Clarification, or a LanguageError.
 
-    `choice` is the option_id the user picked for THIS part; `scores` maps sentence ids to the
-    decider's 0..1 score for the topic (only read when no sentence uses the topic word);
+    `choice` is the option_id the user picked for THIS part; `scores` maps sentence ids to a
+    score for the topic: the decider's 0..1 guess or, with `scored_by="embed"`, the cosine
+    similarity of vectors made at intake; scored sentences are listed next to word hits;
     `caption_offset` / `music_offset` count captions / music that earlier parts of the same
     instruction already add.
     Every time in the instruction means the timeline BEFORE this instruction: `timeline` is that.
     """
     if intent.op not in _HANDLED:
         raise _fail("UNSUPPORTED", f"'{intent.op}' is not supported yet")
-    ctx = _make_ctx((instruction, part_index), timeline, view, history, parse_time, choice, scores)
+    ctx = _make_ctx(
+        (instruction, part_index), timeline, view, history, parse_time, choice, scores, scored_by
+    )
     if intent.op == "style_caption":
         return _style_caption_ops(ctx, intent)
     if intent.op == "music":

@@ -47,6 +47,8 @@ class Expect(BaseModel):
     length: str | None = None  # the timeline's length after the step, checked to 1 frame
     summary_contains: str | None = None
     sync: bool | None = None  # render: the manifest's sync check passed and matches the timeline
+    options: int | None = None  # a question: how many options it lists
+    options_contain: list[str] | None = None  # a question: each text is in some option's label
 
     @model_validator(mode="after")
     def _length_reads(self) -> "Expect":
@@ -248,6 +250,16 @@ class _Run:
         if expect.summary_contains is not None:
             summary = (outcome.body or {}).get("summary") or ""
             checks.append(_check("summary", expect.summary_contains in summary, summary))
+        if expect.options is not None or expect.options_contain is not None:
+            question = (outcome.body or {}).get("question") or {}
+            labels = [o.get("label", "") for o in question.get("options") or []]
+            record["options"] = labels
+            if expect.options is not None:
+                checks.append(_check("options", len(labels) == expect.options, f"{len(labels)}"))
+            for text in expect.options_contain or []:
+                checks.append(
+                    _check("options_contain", any(text in label for label in labels), text)
+                )
         if expect.length is not None:
             record["length"], check = self.length_check(expect.length)
             checks.append(check)
