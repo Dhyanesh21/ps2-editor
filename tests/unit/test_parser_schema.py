@@ -53,7 +53,9 @@ def test_optional_fields_are_nullable_not_missing() -> None:
 def test_the_target_union_is_one_flat_anyof_of_refs_and_null() -> None:
     schema = strict_schema(Intent)
     branches = schema["properties"]["target"]["anyOf"]
-    assert len([b for b in branches if "$ref" in b]) == 7
+    assert (
+        len([b for b in branches if "$ref" in b]) == 8
+    )  # time, words, topic, caption_ref, edit_ref, music_ref, whole_video, vague
     assert {"type": "null"} in branches
     assert not any("anyOf" in b for b in branches)  # no union inside the union
 
@@ -89,6 +91,7 @@ def test_a_valid_reply_still_validates_after_the_changes() -> None:
                 "op": "cut",
                 "target": {"kind": "time", "time_text": "the first 30 seconds"},
                 "after": None,
+                "keep": None,
                 "factor": None,
                 "factor_mode": None,
                 "text": None,

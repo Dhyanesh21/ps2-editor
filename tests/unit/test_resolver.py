@@ -15,12 +15,16 @@ from app.engine.models import (
     Clarification,
     EditRef,
     Intent,
+    MusicRef,
     OpCaption,
     OpCut,
     Operation,
+    OpMusic,
     OpMute,
+    OpReorder,
     OpSpeed,
     OpStyle,
+    Provenance,
     Style,
     TimeTarget,
     TopicTarget,
@@ -28,7 +32,12 @@ from app.engine.models import (
     WholeVideo,
     WordsTarget,
 )
-from app.engine.resolver import format_time, resolve_edit_ref, resolve_intent
+from app.engine.resolver import (
+    format_time,
+    resolve_edit_ref,
+    resolve_intent,
+    resolve_music_ref,
+)
 from app.engine.validator import LanguageError
 from app.parser.timeexpr import parse
 from tests.fixtures.fake_transcript import (
@@ -194,7 +203,7 @@ def test_a_target_that_makes_no_sense_for_the_op_is_unsupported() -> None:
 
 
 def test_ops_the_resolver_does_not_handle_are_unsupported() -> None:
-    assert code_of(Intent(op="music")) == "UNSUPPORTED"
+    assert code_of(Intent(op="auto_caption")) == "UNSUPPORTED"
 
 
 # ---------------- words ----------------
@@ -680,3 +689,149 @@ def test_two_cuts_at_the_beginning_ask_which() -> None:
     question = edit("the intro", history)
     assert isinstance(question, Clarification)
     assert [o.option_id for o in question.options] == ["o_g_0001", "o_g_0002"]
+
+
+# ---------------- bleep [M2] ----------------
+def test_bleep_targets_the_quoted_word() -> None:
+    result = ops(run(Intent(op="bleep", target=WordsTarget(quote="rivals")), "bleep rivals"))
+    assert len(result) == 1
+    op = result[0]
+    assert isinstance(op, OpMute) and op.op == "bleep"
+    assert (op.anchor.first_word, op.anchor.last_word) == (wid(25), wid(25))
+    assert op.why.matched == "rivals"
+    assert op.why.time_policy == "current_output"
+
+
+def test_bleep_a_time_range_anchors_the_words_inside() -> None:
+    [op] = ops(run(Intent(op="bleep", target=TimeTarget(time_text="from 0:10 to 0:12"))))
+    assert isinstance(op, OpMute)
+    assert (op.op, op.anchor.first_word, op.anchor.last_word) == ("bleep", wid(8), wid(8))
+
+
+# ---------------- reorder [M2] ----------------
+def reorder(target: str, after: str | None = None, *, words: bool = False) -> Intent:
+    where: WordsTarget | TimeTarget | None = None
+    if after is not None:
+        where = WordsTarget(quote=after) if words else TimeTarget(time_text=after)
+    return Intent(op="reorder", target=WordsTarget(quote=target), after=where)
+
+
+def only_reorder(result: list[Operation] | Clarification) -> OpReorder:
+    [op] = ops(result)
+    assert isinstance(op, OpReorder)
+    return op
+
+
+@pytest.mark.parametrize("start", [None, "the start", "the beginning"])
+def test_reorder_moves_a_quoted_sentence_to_the_start(start: str | None) -> None:
+    op = only_reorder(run(reorder("cost is lower than rivals", start)))
+    assert (op.block.first_word, op.block.last_word) == (wid(21), wid(25))
+    assert op.after_word is None
+    assert op.why.matched is not None and "cost is lower than rivals" in op.why.matched
+
+
+def test_reorder_after_a_quoted_word() -> None:
+    intent = reorder("thanks for watching see you", "welcome to everyone", words=True)
+    op = only_reorder(run(intent))
+    assert (op.block.first_word, op.block.last_word, op.after_word) == (wid(36), wid(40), wid(5))
+
+
+def test_reorder_to_the_end_goes_after_the_last_playing_word_outside_the_block() -> None:
+    history = history_of([cut(52_500, 60_000)])  # the last sentence is gone
+    op = only_reorder(run(reorder("hello and welcome", "the end"), history=history))
+    assert op.after_word == wid(35)
+
+
+def test_reorder_after_a_time_point_goes_after_the_last_word_before_it() -> None:
+    op = only_reorder(run(reorder("thanks for watching", "at 0:15")))
+    assert op.after_word == wid(10)  # 'simple' ends at 14.5 s; 'we' starts at 15.0 s
+
+
+def test_reorder_after_a_word_inside_the_block_is_reorder_into_self() -> None:
+    intent = reorder("our pricing is very simple", "is very", words=True)
+    assert code_of(intent) == "REORDER_INTO_SELF"
+
+
+def test_reorder_of_silence_is_nothing_to_target() -> None:
+    intent = Intent(op="reorder", target=TimeTarget(time_text="from 0:14.6 to 0:14.9"))
+    assert code_of(intent) == "NOTHING_TO_TARGET"
+
+
+def test_an_ambiguous_place_to_move_to_is_nothing_to_target() -> None:
+    assert code_of(reorder("cost is lower", "pricing", words=True)) == "NOTHING_TO_TARGET"
+
+
+# ---------------- music [M6] ----------------
+def music_op(seed: int) -> OpMusic:
+    return OpMusic(
+        asset_sha256="ef" * 32,
+        generated_seed=seed,
+        placement="whole_video",
+        gain_db=-18.0,
+        duck_db=-12.0,
+        why=Provenance(instruction="add music"),
+    )
+
+
+def only_music(result: list[Operation] | Clarification) -> OpMusic:
+    [op] = ops(result)
+    assert isinstance(op, OpMusic)
+    return op
+
+
+def test_music_goes_under_the_whole_video_with_a_seed_and_a_stable_asset_hash() -> None:
+    first = only_music(run(Intent(op="music"), "add background music"))
+    again = only_music(run(Intent(op="music", target=WholeVideo()), "add background music"))
+    assert first.placement == "whole_video"
+    assert (first.generated_seed, first.asset_sha256) == (again.generated_seed, again.asset_sha256)
+    assert first.generated_seed == 1
+    assert first.gain_db < 0 and first.duck_db < 0
+
+
+def test_music_seed_counts_every_music_op_ever_added() -> None:
+    history = toggle_off(history_of([music_op(1)]), "g_0001")  # switched off still counts
+    op = only_music(run(Intent(op="music"), history=history))
+    assert op.generated_seed == 2
+    assert op.asset_sha256 != only_music(run(Intent(op="music"))).asset_sha256
+
+
+def test_music_on_words_is_unsupported() -> None:
+    assert code_of(Intent(op="music", target=WordsTarget(quote="pricing"))) == "UNSUPPORTED"
+
+
+def test_uploaded_music_is_unsupported() -> None:
+    assert code_of(Intent(op="music", music_source="uploaded")) == "UNSUPPORTED"
+
+
+def music(history: History, choice: str | None = None) -> str | Clarification:
+    return resolve_music_ref(
+        MusicRef(hint="the music"),
+        instruction="remove the music",
+        part_index=0,
+        history=history,
+        choice=choice,
+    )
+
+
+def test_music_ref_finds_the_music_group_by_its_op_not_its_words() -> None:
+    history = named_history(
+        ("cut the intro", [cut(0, 5_000)]),
+        ("add a soundtrack", [music_op(1)]),  # the word 'music' is never said
+        ("cut 0:40-0:50", [cut(40_000, 50_000)]),
+    )
+    assert music(history) == "g_0002"
+
+
+def test_music_ref_with_no_music_is_nothing_to_target() -> None:
+    history = toggle_off(named_history(("add music", [music_op(1)])), "g_0001")
+    with pytest.raises(LanguageError) as error:
+        music(history)
+    assert error.value.code == "NOTHING_TO_TARGET"
+
+
+def test_two_music_groups_ask_which() -> None:
+    history = named_history(("add music", [music_op(1)]), ("add other music", [music_op(2)]))
+    question = music(history)
+    assert isinstance(question, Clarification)
+    assert [o.option_id for o in question.options] == ["o_g_0001", "o_g_0002"]
+    assert music(history, choice="o_g_0002") == "g_0002"

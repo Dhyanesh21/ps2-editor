@@ -18,11 +18,14 @@ from app.engine.models import (
     CaptionRef,
     EditRef,
     Intent,
+    MusicRef,
     OpCaption,
     OpCut,
+    OpMusic,
     OpSpeed,
     ParseContext,
     ParseResult,
+    Provenance,
     Style,
     TimeTarget,
     TopicTarget,
@@ -251,7 +254,7 @@ def test_a_rejection_leaves_history_equal() -> None:
     [
         ({}, "PARSE_FAILED"),
         ({"x": LanguageError("PROVIDER_UNAVAILABLE", "down")}, "PROVIDER_UNAVAILABLE"),
-        ({"x": one(op="music")}, "UNSUPPORTED"),
+        ({"x": one(op="auto_caption")}, "UNSUPPORTED"),
         (
             {"x": one(op="speed", target=WholeVideo(), factor=10, factor_mode="absolute")},
             "SPEED_OUT_OF_LIMITS",
@@ -713,3 +716,131 @@ def test_fractions_never_leak_into_answers() -> None:
     answer, _ = run("s", script=script)
     assert [(o.num, o.den) for o in answer.ops if isinstance(o, OpSpeed)] == [(1, 2)]
     assert Fraction(1, 2) == Fraction(answer.ops[0].num, answer.ops[0].den)  # type: ignore[union-attr]
+
+
+# ---------------- bleep, reorder, music typed as instructions (Task 7.0) ----------------
+def test_an_instruction_bleeps_a_specific_word() -> None:
+    """[M2] the bleep is anchored to the word, so the Timeline effect sits on its frames."""
+    text = "bleep the word rivals"
+    script = {text: one(op="bleep", target=WordsTarget(quote="rivals"))}
+    answer, state = run(text, script=script)
+    assert answer.status == "applied"
+    assert answer.summary == "Bleeped 0:36-0:37 (current time)."
+    [effect] = timeline_of(state.history).audio_effects
+    assert (effect.kind, effect.anchor.first_word, effect.anchor.last_word) == (
+        "bleep",
+        "w_0025",
+        "w_0025",
+    )
+    assert [(s.out_in_frame, s.out_out_frame) for s in effect.out_spans] == [(1080, 1110)]
+
+
+def test_an_instruction_reorders_two_segments() -> None:
+    """[M2] 'cost is lower than rivals' (30-37 s) plays first; a caption on it moves too."""
+    history = add_group(History(), "Add a caption 'Low' on lower", [caption(1, 23, 23, "Low")])
+    text = "Move 'cost is lower than rivals' to the start"
+    script = {
+        text: one(
+            op="reorder",
+            target=WordsTarget(quote="cost is lower than rivals"),
+            after=at("the start"),
+        )
+    }
+    answer, state = run(text, make_state(history), script)
+    assert answer.status == "applied"
+    assert answer.summary == "Moved 'cost is lower than rivals' to the start."
+    timeline = timeline_of(state.history)
+    assert [(s.src_in_ms, s.src_out_ms) for s in timeline.segments] == [
+        (30_000, 37_000),
+        (0, 30_000),
+        (37_000, 60_000),
+    ]
+    assert timeline.duration.ms == 60_000
+    [cap] = timeline.captions
+    assert cap.out_in_frame == 90  # 'lower' starts 3 s into the moved block
+
+
+def test_add_background_music_is_typeable() -> None:
+    text = "add some background music"
+    answer, state = run(text, script={text: one(op="music", music_source="generated")})
+    assert answer.status == "applied"
+    assert answer.summary == "Added generated background music (seed 1)."
+    [track] = timeline_of(state.history).music
+    assert track.placement.model_dump() == {"whole_video": True}
+    assert track.asset.ai_generated
+
+
+def music_op(seed: int = 1) -> OpMusic:
+    return OpMusic(
+        asset_sha256="ef" * 32,
+        generated_seed=seed,
+        placement="whole_video",
+        gain_db=-18.0,
+        duck_db=-12.0,
+        why=Provenance(instruction="add music"),
+    )
+
+
+KEEP = "undo the second edit but keep the music"
+
+
+def keep_script(op: str = "restore") -> dict[str, ParseResult | LanguageError]:
+    target = EditRef(hint="the second edit") if op == "restore" else None
+    return {KEEP: one(op=op, target=target, keep=MusicRef(hint="the music"))}
+
+
+def test_restore_keeps_the_music() -> None:
+    """[M6] music (g1), cut (g2), cut (g3): putting back g2 leaves the music on."""
+    history = add_group(History(), "add music", [music_op()])
+    history = add_group(history, "Remove 0:00-0:05", [cut(0, 5_000)])
+    history = add_group(history, "Remove 0:20-0:25", [cut(20_000, 25_000)])
+    before = make_state(history)
+    answer, state = run(KEEP, before, keep_script())
+    assert (answer.status, answer.action) == ("applied", "restore")
+    assert answer.summary == "Restored: Remove 0:00-0:05. The music stays."
+    assert [g.enabled for g in state.history.groups] == [True, False, True]
+    assert len(timeline_of(state.history).music) == 1
+    _, undone = run("undo", state)
+    assert timeline_hash(timeline_of(undone.history)) == timeline_hash(timeline_of(history))
+
+
+def test_restore_that_would_drop_kept_music_is_rejected() -> None:
+    history = add_group(History(), "add music and cut the intro", [music_op(), cut(0, 5_000)])
+    history = add_group(history, "Remove 0:20-0:25", [cut(20_000, 25_000)])
+    script = {
+        KEEP: one(
+            op="restore", target=EditRef(hint="the first edit"), keep=MusicRef(hint="the music")
+        )
+    }
+    answer, state = run(KEEP, make_state(history), script)
+    assert (answer.status, answer.code) == ("rejected", "CONFLICTS_WITH_EDIT")
+    assert "music" in answer.summary
+    assert state.history == history
+
+
+def test_undo_with_keep_music_when_the_last_edit_added_it_is_rejected() -> None:
+    history = add_group(History(), "Remove 0:00-0:05", [cut(0, 5_000)])
+    history = add_group(history, "add music", [music_op()])
+    answer, state = run(KEEP, make_state(history), keep_script("undo"))
+    assert (answer.status, answer.code) == ("rejected", "CONFLICTS_WITH_EDIT")
+    assert state.history == history
+
+
+def test_keep_the_music_with_no_music_is_nothing_to_target() -> None:
+    history = add_group(History(), "Remove 0:00-0:05", [cut(0, 5_000)])
+    history = add_group(history, "Remove 0:20-0:25", [cut(20_000, 25_000)])
+    answer, state = run(KEEP, make_state(history), keep_script())
+    assert (answer.status, answer.code) == ("rejected", "NOTHING_TO_TARGET")
+    assert state.history == history
+
+
+def test_remove_the_music_switches_its_group_off() -> None:
+    history = add_group(History(), "add a soundtrack", [music_op()])
+    history = add_group(history, "Remove 0:20-0:25", [cut(20_000, 25_000)])
+    text = "remove the music"
+    script = {text: one(op="restore", target=MusicRef(hint="the music"))}
+    answer, state = run(text, make_state(history), script)
+    assert (answer.status, answer.action) == ("applied", "restore")
+    assert answer.summary == "Restored: add a soundtrack."
+    assert timeline_of(state.history).music == []
+    assert [g.enabled for g in state.history.groups] == [False, True]

@@ -6,7 +6,7 @@ Fixture: tests/fixtures/fake_transcript.py (60 s, 30 fps). Times are ORIGINAL ms
 
 import pytest
 
-from app.engine.models import Anchor, Intent, OpMute
+from app.engine.models import Anchor, Intent, OpMute, OpReorder
 from app.engine.validator import LanguageError, validate_intent, validate_ops
 from tests.fixtures.fake_transcript import VIEW, cut, history_of, speed, timeline_of, why, wid
 
@@ -41,16 +41,13 @@ def test_not_an_edit_without_a_reason_still_has_a_message() -> None:
 @pytest.mark.parametrize(
     "op",
     [
-        "reorder",
-        "bleep",
         "auto_caption",
         "remove_fillers",
         "remove_silences",
-        "music",
         "protect_pause",
     ],
 )
-def test_ops_phase_3_does_not_do_are_unsupported(op: str) -> None:
+def test_ops_not_done_yet_are_unsupported(op: str) -> None:
     assert code_of_intent(Intent(op=op)) == "UNSUPPORTED"  # type: ignore[arg-type]
 
 
@@ -61,6 +58,9 @@ def test_ops_phase_3_does_not_do_are_unsupported(op: str) -> None:
         "keep_only",
         "speed",
         "mute",
+        "bleep",
+        "reorder",
+        "music",
         "caption",
         "style_caption",
         "undo",
@@ -212,3 +212,10 @@ def test_speed_and_mute_on_the_same_words_agree() -> None:
 
 def test_only_siblings_are_compared_not_the_ops_of_one_part() -> None:
     validate_ops([cut(10_000, 20_000), speed(15_000, 25_000, 2)], timeline=TIMELINE, view=VIEW)
+
+
+def test_reorder_and_cut_over_the_same_words_conflict() -> None:
+    move = OpReorder(
+        block=Anchor(first_word=wid(21), last_word=wid(25)), after_word=None, why=why()
+    )
+    assert code_of_ops([move], siblings=[cut(31_000, 32_000)]) == "CONFLICTS_WITH_EDIT"
