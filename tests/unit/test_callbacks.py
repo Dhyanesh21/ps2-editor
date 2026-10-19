@@ -672,7 +672,9 @@ def test_asking_for_a_callback_when_the_server_has_no_key_is_refused(api: Api) -
     from app.api import deps
     from app.api.main import app
 
-    app.dependency_overrides[deps.get_callback_settings] = lambda: CallbackSettings()
+    app.dependency_overrides[deps.get_callback_settings] = lambda: CallbackSettings(
+        callback_hmac_key=SecretStr("")  # said outright: .env.example sets a key, so the env cannot
+    )
 
     response = api.client.post(
         f"{V1}/videos", json={"url": "https://example.com/a.mp4", "callback_url": URL}

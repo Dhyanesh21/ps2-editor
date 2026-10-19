@@ -2,10 +2,12 @@ import hashlib
 import time
 import urllib.request
 import uuid
+from urllib.parse import urlsplit, urlunsplit
 
 import pytest
 
 from app.storage.base import StorageError
+from app.storage.config import StorageSettings
 from app.storage.s3 import S3ObjectStore
 from app.storage.sources import put_source
 
@@ -53,10 +55,26 @@ def test_put_source_dedupes_and_leaves_the_object_untouched(s3_store: S3ObjectSt
     assert s3_store.get_bytes(key) == data
 
 
+def _fetch_presigned(url: str) -> bytes:
+    """Fetch a presigned link from inside the Docker network.
+
+    The link names the public address (S3_PUBLIC_ENDPOINT_URL, localhost:8333 in .env.example), which
+    is for clients outside Docker: from inside a container it is the container itself. The signature
+    covers the Host header, so connect to the internal endpoint and send the public Host, which still
+    checks the signature the way an outside client would.
+    """
+    link = urlsplit(url)
+    internal = urlsplit(StorageSettings().s3_endpoint_url)
+    target = urlunsplit((internal.scheme, internal.netloc, link.path, link.query, ""))
+    request = urllib.request.Request(target, headers={"Host": link.netloc})
+    with urllib.request.urlopen(request, timeout=10) as response:
+        body: bytes = response.read()
+    return body
+
+
 def test_presigned_url_serves_the_bytes(s3_store: S3ObjectStore) -> None:
     key = put_source(s3_store, _unique_bytes())
 
-    with urllib.request.urlopen(s3_store.url(key, expires_s=60), timeout=10) as response:
-        body = response.read()
+    body = _fetch_presigned(s3_store.url(key, expires_s=60))
 
     assert body == s3_store.get_bytes(key)
