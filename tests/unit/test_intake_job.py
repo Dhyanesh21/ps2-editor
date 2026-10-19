@@ -284,6 +284,22 @@ def test_an_upload_of_a_video_that_is_already_ready_leaves_no_spool_file(
     assert list(upload_spool.iterdir()) == []
 
 
+def test_the_transcript_records_which_speech_model_made_it(
+    db: Session,
+    sessions: sessionmaker[Session],
+    store: InMemoryObjectStore,
+    queue: FakeQueue,
+    upload: bytes,
+    tmp_path: Path,
+) -> None:
+    """I9: the manifest names the model intake really used, not the render worker's settings."""
+    video_id, job_id = submit_upload(db, upload, queue)
+    run(job_id, sessions, store, tmp_path)
+
+    stt = load(sessions, TranscriptRecord, video_id).json["stt"]
+    assert stt == {"provider": "mock", "model": FIXTURE.name, "version": "fixture"}
+
+
 # --- dedupe ---------------------------------------------------------------------------------
 
 

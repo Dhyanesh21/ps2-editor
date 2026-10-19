@@ -6,10 +6,14 @@ from typing import Any
 Response = tuple[int, bytes] | Exception
 
 
-def chat_reply(content: Any) -> tuple[int, bytes]:
-    """A 200 chat-completions answer whose message content is `content` (JSON-encoded if not str)."""
+def chat_reply(content: Any, usage: dict[str, int] | None = None) -> tuple[int, bytes]:
+    """A 200 chat-completions answer whose message content is `content` (JSON-encoded if not str),
+    with Groq's `usage` block when given."""
     text = content if isinstance(content, str) else json.dumps(content)
-    return 200, json.dumps({"choices": [{"message": {"content": text}}]}).encode()
+    body: dict[str, Any] = {"choices": [{"message": {"content": text}}]}
+    if usage is not None:
+        body["usage"] = usage
+    return 200, json.dumps(body).encode()
 
 
 def intent_dict(op: str = "cut", **fields: Any) -> dict[str, Any]:

@@ -64,8 +64,9 @@ MANIFEST_SCHEMA = "render-manifest/1"
 COST_NOTE = (
     "Estimate only. The speech-to-text rate is a setting (STT_USD_PER_MINUTE): the default is the "
     "per-minute charge our own nova-2 request was billed on 2026-10-18, which equals the "
-    "pre-recorded Nova-3 monolingual rate on deepgram.com/pricing. Language-model tokens are not "
-    "tracked by the render job."
+    "pre-recorded Nova-3 monolingual rate on deepgram.com/pricing. Language-model tokens are the "
+    "ones Groq reported for this session's instructions (cached and rule-answered ones cost "
+    "nothing), priced with LLM_USD_PER_MTOK from Groq's model pages (2026-10-19)."
 )
 FFMPEG_LICENCE = "LGPL-2.1+; GPL-2+ when built with GPL components (Debian's build)"
 GROQ_LICENCE = (
@@ -98,6 +99,9 @@ class RenderRequest(Strict):
     music_spans: dict[str, tuple[int, int]] = Field(default_factory=dict)
     rights: RenderRights = Field(default_factory=RenderRights)
     preview_720p: bool = False
+    # What was really used (I9). None = not recorded: an intake or a session from before this.
+    stt_used: dict[str, str] | None = None  # provider, model, version, as intake recorded them
+    llm_usage: dict[str, dict[str, int]] | None = None  # model -> calls and tokens, per session
 
 
 def output_key(job_id: str, name: str) -> str:
@@ -211,18 +215,26 @@ def _provider(configured: str, key: str, real: str) -> str:
     return configured.strip().lower() or (real if key else "mock")
 
 
-def _models(media: MediaSettings, llm: LlmSettings, ffmpeg_version: str) -> dict[str, Any]:
+def _models(
+    request: RenderRequest, media: MediaSettings, llm: LlmSettings, ffmpeg_version: str
+) -> dict[str, Any]:
     stt_key = media.deepgram_api_key.get_secret_value()
     llm_key = llm.groq_api_key.get_secret_value().strip()
-    stt = _provider(media.stt_provider, stt_key, "deepgram")
     chat = _provider(llm.llm_provider, llm_key, "groq")
+    stt = request.stt_used or {  # what intake used; else this worker's settings, marked as such
+        "provider": _provider(media.stt_provider, stt_key, "deepgram"),
+        "model": media.stt_model,
+        "version": f"{media.stt_model} (not recorded at intake: the worker's setting)",
+    }
     return {
-        "stt": {"provider": stt, "model": media.stt_model, "version": media.stt_model},
+        "stt": dict(stt),
         "llm": {
             "provider": chat,
             "model": llm.llm_model,
             "fallback_model": llm.llm_fallback_model,
+            # Groq names a model by its id only; the id is the version it serves
             "version": llm.llm_model,
+            "used": request.llm_usage,  # model -> calls and tokens this session's edits used
         },
         "embeddings": {"provider": None, "model": None, "reason": "not used before Task 7.1"},
         "ffmpeg": {"version": ffmpeg_version},
@@ -254,7 +266,48 @@ def _model_licences(models: dict[str, Any]) -> list[dict[str, str]]:
     ]
 
 
-def _cost(timeline: Timeline, media: MediaSettings, stt_provider: str) -> dict[str, Any]:
+def _llm_cost(
+    usage: dict[str, dict[str, int]] | None, prices: dict[str, tuple[float, float]]
+) -> dict[str, Any]:
+    """The session's language-model tokens times each model's rate (USD per million tokens)."""
+    if usage is None:
+        return {
+            "name": "llm",
+            "usd": None,
+            "note": "not tracked: the session predates token counts",
+        }
+    calls = sum(u.get("calls", 0) for u in usage.values())
+    given = sum(u.get("prompt_tokens", 0) for u in usage.values())
+    taken = sum(u.get("completion_tokens", 0) for u in usage.values())
+    item: dict[str, Any] = {
+        "name": "llm",
+        "units": "tokens",
+        "calls": calls,
+        "prompt_tokens": given,
+        "completion_tokens": taken,
+        "rates_usd_per_mtok": {m: list(prices[m]) for m in usage if m in prices},
+    }
+    unpriced = sorted(m for m in usage if m not in prices)
+    if unpriced:
+        item["usd"] = None
+        item["note"] = f"no price set for {', '.join(unpriced)} (LLM_USD_PER_MTOK)"
+        return item
+    usd = sum(
+        (u.get("prompt_tokens", 0) * prices[m][0] + u.get("completion_tokens", 0) * prices[m][1])
+        / 1_000_000
+        for m, u in usage.items()
+    )
+    item["usd"] = round(usd, 6)
+    return item
+
+
+def _cost(
+    timeline: Timeline,
+    media: MediaSettings,
+    stt_provider: str,
+    usage: dict[str, dict[str, int]] | None,
+    prices: dict[str, tuple[float, float]],
+) -> dict[str, Any]:
     minutes = float(Fraction(timeline.source.duration_ms, 60_000))
     paid = stt_provider == "deepgram"
     stt_usd = minutes * media.stt_usd_per_minute if paid else 0.0
@@ -267,7 +320,7 @@ def _cost(timeline: Timeline, media: MediaSettings, stt_provider: str) -> dict[s
             "usd": round(stt_usd, 6),
         },
         {"name": "render", "usd": 0.0, "note": "runs on our own machine"},
-        {"name": "llm", "usd": None, "note": "tokens per instruction are not tracked here"},
+        _llm_cost(usage, prices),
     ]
     total = sum(i["usd"] for i in items if i["usd"] is not None)
     return {
@@ -294,7 +347,7 @@ def build_manifest(
     ffmpeg_version: str,
 ) -> dict[str, Any]:
     timeline = request.timeline
-    models = _models(media, llm, ffmpeg_version)
+    models = _models(request, media, llm, ffmpeg_version)
     rights = request.rights
     declared = rights.source_licence is not None and rights.source_consent is not None
     all_warnings = [w.model_dump(mode="json") for w in timeline.warnings] + warnings
@@ -327,7 +380,9 @@ def build_manifest(
             "preview_720p": request.preview_720p,
         },
         "timings_ms": timings,
-        "cost_estimate": _cost(timeline, media, models["stt"]["provider"]),
+        "cost_estimate": _cost(
+            timeline, media, models["stt"]["provider"], request.llm_usage, llm.prices()
+        ),
         "warnings": all_warnings,
         "rights": {
             "source_video": {

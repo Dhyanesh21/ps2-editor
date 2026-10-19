@@ -691,3 +691,93 @@ def test_every_code_the_render_code_raises_is_in_the_readme_table() -> None:
         "the scan found too little: fix the pattern"
     )
     assert raised <= table, raised - table
+
+
+# --- models as used, and the language model's cost (I9) ----------------------------------
+DEEPGRAM_USED = {
+    "provider": "deepgram",
+    "model": "nova-2",
+    "version": "2-general-nova 2024-01-06.5664",
+}
+
+
+def manifest_for(
+    db: Session,
+    sessions: sessionmaker[Session],
+    store: InMemoryObjectStore,
+    queue: FakeQueue,
+    beep_clip: Path,
+    tmp_path: Path,
+    **request: Any,
+) -> dict[str, Any]:
+    video = ready_video(db, store, beep_clip)
+    job_id = submit_and_run(db, sessions, store, queue, request_for(video, **request), tmp_path)
+    return manifest_of(store, job_id)
+
+
+def llm_item(m: dict[str, Any]) -> dict[str, Any]:
+    return next(i for i in m["cost_estimate"]["items"] if i["name"] == "llm")
+
+
+def test_manifest_names_the_speech_model_intake_really_used(
+    db: Session, sessions: sessionmaker[Session], store: InMemoryObjectStore,
+    queue: FakeQueue, beep_clip: Path, tmp_path: Path,
+) -> None:  # fmt: skip
+    m = manifest_for(db, sessions, store, queue, beep_clip, tmp_path, stt_used=DEEPGRAM_USED)
+    assert m["models"]["stt"] == DEEPGRAM_USED  # not the render worker's settings (mock here)
+    stt_rights = next(x for x in m["rights"]["models"] if x["kind"] == "speech-to-text")
+    assert stt_rights["provider"] == "deepgram" and "deepgram" in stt_rights["licence"].lower()
+
+
+def test_an_older_intake_s_speech_model_is_marked_not_recorded(
+    db: Session, sessions: sessionmaker[Session], store: InMemoryObjectStore,
+    queue: FakeQueue, beep_clip: Path, tmp_path: Path,
+) -> None:  # fmt: skip
+    m = manifest_for(db, sessions, store, queue, beep_clip, tmp_path)
+    assert "not recorded" in m["models"]["stt"]["version"]
+
+
+def test_llm_cost_is_each_model_s_tokens_times_its_rate(
+    db: Session, sessions: sessionmaker[Session], store: InMemoryObjectStore,
+    queue: FakeQueue, beep_clip: Path, tmp_path: Path,
+) -> None:  # fmt: skip
+    usage = {
+        "openai/gpt-oss-120b": {
+            "calls": 3,
+            "prompt_tokens": 1_000_000,
+            "completion_tokens": 100_000,
+        },
+        "openai/gpt-oss-20b": {"calls": 1, "prompt_tokens": 200_000, "completion_tokens": 10_000},
+    }
+    m = manifest_for(db, sessions, store, queue, beep_clip, tmp_path, llm_usage=usage)
+    item = llm_item(m)
+    # 0.15 + 0.1 * 0.60 = 0.21 for the 120b; 0.2 * 0.075 + 0.01 * 0.30 = 0.018 for the 20b
+    assert item["usd"] == pytest.approx(0.228)
+    assert item["calls"] == 4 and item["prompt_tokens"] == 1_200_000
+    assert m["cost_estimate"]["total_usd"] == pytest.approx(0.228)  # the mock STT costs nothing
+    assert m["models"]["llm"]["used"] == usage
+
+
+def test_a_session_from_before_tokens_were_kept_has_a_null_llm_cost(
+    db: Session, sessions: sessionmaker[Session], store: InMemoryObjectStore,
+    queue: FakeQueue, beep_clip: Path, tmp_path: Path,
+) -> None:  # fmt: skip
+    item = llm_item(manifest_for(db, sessions, store, queue, beep_clip, tmp_path))
+    assert item["usd"] is None and "not tracked" in item["note"]
+
+
+def test_a_model_without_a_price_has_a_null_cost_and_says_so(
+    db: Session, sessions: sessionmaker[Session], store: InMemoryObjectStore,
+    queue: FakeQueue, beep_clip: Path, tmp_path: Path,
+) -> None:  # fmt: skip
+    usage = {"some/other-model": {"calls": 1, "prompt_tokens": 10, "completion_tokens": 1}}
+    item = llm_item(manifest_for(db, sessions, store, queue, beep_clip, tmp_path, llm_usage=usage))
+    assert item["usd"] is None and "some/other-model" in item["note"]
+
+
+def test_a_session_whose_instructions_needed_no_model_costs_nothing(
+    db: Session, sessions: sessionmaker[Session], store: InMemoryObjectStore,
+    queue: FakeQueue, beep_clip: Path, tmp_path: Path,
+) -> None:  # fmt: skip
+    item = llm_item(manifest_for(db, sessions, store, queue, beep_clip, tmp_path, llm_usage={}))
+    assert item["usd"] == 0.0 and item["calls"] == 0

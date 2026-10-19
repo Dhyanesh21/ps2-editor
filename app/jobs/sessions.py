@@ -32,6 +32,7 @@ from app.jobs.render import RenderRequest, RenderRights
 from app.media.config import MediaSettings
 from app.media.sentences import segment_sentences, sentence_text
 from app.media.transcript import Transcript, Word
+from app.parser.llm import UsageMeter, add_usage
 
 
 # ---------------- the state as JSON ----------------
@@ -129,7 +130,10 @@ def create_session(db: Session, video_id: str) -> str:
     session_id = str(uuid.uuid4())
     db.add(
         SessionRecord(
-            id=session_id, video_id=video_id, state=state_to_json(_initial_state(video, record))
+            id=session_id,
+            video_id=video_id,
+            # llm_usage sits beside the engine's state: the tokens its instructions used (I9)
+            state={**state_to_json(_initial_state(video, record)), "llm_usage": {}},
         )
     )
     db.commit()
@@ -159,14 +163,26 @@ def _load(
 
 
 def run_instruction(
-    sessions: "sessionmaker[Session]", session_id: str, instruction: str, deps: Deps
+    sessions: "sessionmaker[Session]",
+    session_id: str,
+    instruction: str,
+    deps: Deps,
+    *,
+    usage: UsageMeter | None = None,
 ) -> Answer:
     """One instruction in, one Answer out. The row is locked while the engine runs, so two
-    instructions for one session queue up instead of overwriting each other's history."""
+    instructions for one session queue up instead of overwriting each other's history.
+
+    The tokens `usage` counted are added to the session's running total. A session from before
+    tokens were kept has no total and gets none: a partial count would understate its cost."""
     with sessions() as db:
         record, state = _load(db, session_id, lock=True)
         answer, next_state = apply_instruction(state, instruction, deps)
-        record.state = state_to_json(next_state)
+        saved = state_to_json(next_state)
+        if "llm_usage" in record.state:
+            spent = usage.by_model if usage is not None else {}
+            saved["llm_usage"] = add_usage(record.state["llm_usage"], spent)
+        record.state = saved
         db.commit()
         return answer
 
@@ -214,5 +230,14 @@ def render_request_for(
             "music_seeds": seeds,
             "preview_720p": preview_720p,
             "rights": rights,
+            # what was really used (I9): None means not recorded (an older intake or session)
+            "stt_used": _stt_used(db, record.video_id),
+            "llm_usage": record.state.get("llm_usage"),
         }
     )
+
+
+def _stt_used(db: Session, video_id: str) -> dict[str, str] | None:
+    transcript = db.get(TranscriptRecord, video_id)
+    found = None if transcript is None else transcript.json.get("stt")
+    return found if isinstance(found, dict) else None

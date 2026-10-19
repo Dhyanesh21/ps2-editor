@@ -16,7 +16,7 @@ from app.media.config import MediaSettings
 from app.media.errors import MediaError
 from app.media.sentences import SentenceRules, segment_sentences, sentence_text
 from app.media.stt import DeepgramSTT, MockSTT, get_stt, map_deepgram
-from app.media.transcript import Transcript
+from app.media.transcript import SttSource, Transcript
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 SECRET = "KEY-abc123-secret"
@@ -728,3 +728,27 @@ def test_impossible_sentence_settings_are_refused(monkeypatch: pytest.MonkeyPatc
 
     with pytest.raises(ValueError):
         MediaSettings().sentence_rules()
+
+
+# --- which model made the transcript (I9) -------------------------------------------------
+
+
+def test_deepgram_says_which_model_and_version_made_the_transcript() -> None:
+    raw = json.loads((FIXTURES / "deepgram_long.json").read_text(), parse_float=Decimal)
+    assert map_deepgram(raw).source == SttSource(
+        provider="deepgram", model="nova-2", version="2-general-nova 2024-01-06.5664"
+    )
+
+
+def test_the_mock_says_it_is_the_mock_whatever_its_fixture_says(tmp_path: Path) -> None:
+    transcript = MockSTT(FIXTURES / "deepgram_sample.json").transcribe(tmp_path / "a.wav")
+    assert transcript.source == SttSource(
+        provider="mock", model="deepgram_sample.json", version="fixture"
+    )
+
+
+def test_which_model_made_it_is_not_part_of_the_transcript_s_identity(tmp_path: Path) -> None:
+    raw = json.loads((FIXTURES / "deepgram_sample.json").read_text(), parse_float=Decimal)
+    real = map_deepgram(raw)
+    mock = MockSTT(FIXTURES / "deepgram_sample.json").transcribe(tmp_path / "a.wav")
+    assert real == mock and real.sha256() == mock.sha256()

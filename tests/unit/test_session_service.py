@@ -288,3 +288,83 @@ def test_generated_music_seeds_come_from_the_history_by_music_id(
 
     assert [m.music_id for m in request.timeline.music] == list(request.music_seeds)
     assert list(request.music_seeds.values()) == [7]
+
+
+# --- language-model tokens per session (I9) ----------------------------------------------
+
+
+def test_a_new_session_has_used_no_language_model_tokens(
+    sessions: sessionmaker[Session], video_id: str
+) -> None:
+    session_id = new_session(sessions, video_id)
+    with sessions() as db:
+        record = db.get(SessionRecord, session_id)
+        assert record is not None and record.state["llm_usage"] == {}
+
+
+def test_a_session_adds_up_the_tokens_its_instructions_used(
+    sessions: sessionmaker[Session], video_id: str
+) -> None:
+    from app.engine.apply import Deps
+    from app.parser.llm import GroqClient, GroqParser, UsageMeter
+    from tests.fixtures.llm import FakePost, FakeSleep, chat_reply, intent_dict, time_target
+
+    session_id = new_session(sessions, video_id)
+    good = {"intents": [intent_dict("cut", target=time_target("0:01 to 0:03"))]}
+    usage = {"prompt_tokens": 900, "completion_tokens": 40}
+    base = mock_deps()
+    # the first is answered by the rule router (no model call, no tokens); the others need the model
+    for text in ["cut 0:01 to 0:03", "trim around 0:01 to 0:03", "trim that again please"]:
+        meter = UsageMeter()
+        client = GroqClient(
+            "gsk-x", post=FakePost(chat_reply(good, usage=usage)), sleep=FakeSleep(), meter=meter
+        )
+        parser = GroqParser(
+            client, model="openai/gpt-oss-120b", fallback_model="openai/gpt-oss-20b"
+        )
+        deps = Deps(
+            route=base.route, parser=parser, decider=base.decider, parse_time=base.parse_time
+        )
+        run_instruction(sessions, session_id, text, deps, usage=meter)
+
+    with sessions() as db:
+        record = db.get(SessionRecord, session_id)
+        assert record is not None
+        assert record.state["llm_usage"] == {
+            "openai/gpt-oss-120b": {"calls": 2, "prompt_tokens": 1800, "completion_tokens": 80}
+        }
+    assert load_state(sessions, session_id).history.groups  # the state itself still loads
+
+
+def test_a_session_from_before_tokens_were_kept_stays_untracked(
+    sessions: sessionmaker[Session], video_id: str
+) -> None:
+    """Its earlier calls were never counted, so a partial count would understate the cost."""
+    from app.parser.llm import UsageMeter
+
+    session_id = new_session(sessions, video_id)
+    with sessions() as db:
+        record = db.get(SessionRecord, session_id)
+        assert record is not None
+        record.state = {k: v for k, v in record.state.items() if k != "llm_usage"}
+        db.commit()
+    meter = UsageMeter()
+    meter.by_model["m"] = {"calls": 1, "prompt_tokens": 5, "completion_tokens": 1}
+    run_instruction(sessions, session_id, "undo", mock_deps(), usage=meter)
+
+    with sessions() as db:
+        record = db.get(SessionRecord, session_id)
+        assert record is not None and "llm_usage" not in record.state
+        assert (
+            render_request_for(db, session_id, "podcast", False, RenderRights()).llm_usage is None
+        )
+
+
+def test_the_render_request_carries_the_session_s_tokens_and_the_speech_model(
+    sessions: sessionmaker[Session], video_id: str
+) -> None:
+    session_id = new_session(sessions, video_id)
+    with sessions() as db:
+        request = render_request_for(db, session_id, "podcast", False, RenderRights())
+    assert request.llm_usage == {}
+    assert request.stt_used is None  # seed_ready_video stores no stt entry: an older intake

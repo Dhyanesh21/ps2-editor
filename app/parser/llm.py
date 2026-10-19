@@ -64,6 +64,43 @@ def _transport(url: str, headers: dict[str, str], data: bytes, timeout_s: int) -
         return error.code, error.read()
 
 
+Usage = dict[str, dict[str, int]]  # model -> {"calls", "prompt_tokens", "completion_tokens"}
+
+
+class UsageMeter:
+    """What each model was billed for in one job, from the `usage` block of Groq's answers (I9).
+
+    Every answer that reached the model counts, a refused or invalid one too (it is billed); a
+    rate-limited 429 does not. A cached parse makes no call, so it adds nothing.
+    """
+
+    def __init__(self) -> None:
+        self.by_model: Usage = {}
+
+    def add(self, model: str, payload: bytes) -> None:
+        try:
+            usage = json.loads(payload).get("usage") or {}
+        except (ValueError, AttributeError):
+            usage = {}
+        entry = self.by_model.setdefault(
+            model, {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0}
+        )
+        entry["calls"] += 1
+        for field in ("prompt_tokens", "completion_tokens"):
+            value = usage.get(field) if isinstance(usage, dict) else None
+            entry[field] += value if isinstance(value, int) else 0
+
+
+def add_usage(total: Usage, more: Usage) -> Usage:
+    """Two usage records added up, model by model."""
+    out = {model: dict(counts) for model, counts in total.items()}
+    for model, counts in more.items():
+        entry = out.setdefault(model, {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0})
+        for field, value in counts.items():
+            entry[field] = entry.get(field, 0) + value
+    return out
+
+
 class GroqClient:
     """One strict-JSON chat call. Shared by the parser and the LLM decider."""
 
@@ -76,6 +113,7 @@ class GroqClient:
         timeout_s: int = 30,
         backoff_s: float = 1.0,
         base_url: str = GROQ_URL,
+        meter: UsageMeter | None = None,
     ) -> None:
         if not api_key.strip():
             raise LanguageError("PROVIDER_UNAVAILABLE", "No Groq API key is configured")
@@ -87,6 +125,7 @@ class GroqClient:
         self._timeout_s = timeout_s
         self._backoff_s = backoff_s
         self._url = base_url
+        self._meter = meter
 
     def __repr__(self) -> str:  # never show the key
         return "GroqClient()"
@@ -113,6 +152,8 @@ class GroqClient:
         if status == 429:  # rate limited: one short wait, one more try, then give up
             self._sleep(self._backoff_s)
             status, payload = self._send(body)
+        if self._meter is not None and status in (200, 400):  # it reached the model: billed
+            self._meter.add(model, payload)
         return self._content(status, payload)
 
     def _send(self, body: bytes) -> tuple[int, bytes]:
@@ -287,6 +328,7 @@ def get_parser(
     cache: ParseCache | None = None,
     post: PostFn | None = None,
     sleep: SleepFn | None = None,
+    meter: UsageMeter | None = None,
 ) -> Parser:
     provider = settings.llm_provider.strip().lower()
     key = settings.groq_api_key.get_secret_value().strip()
@@ -302,6 +344,7 @@ def get_parser(
             sleep=sleep,
             timeout_s=settings.llm_timeout_s,
             backoff_s=settings.llm_backoff_s,
+            meter=meter,
         )
         parser = GroqParser(
             client, model=settings.llm_model, fallback_model=settings.llm_fallback_model

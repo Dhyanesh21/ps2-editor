@@ -1,0 +1,153 @@
+{
+  "applied_groups": [],
+  "cost_estimate": {
+    "currency": "USD",
+    "estimated": true,
+    "items": [
+      {
+        "name": "stt",
+        "quantity": 0.25,
+        "rate_usd": 0.0043,
+        "units": "audio minutes",
+        "usd": 0.001075
+      },
+      {
+        "name": "render",
+        "note": "runs on our own machine",
+        "usd": 0.0
+      },
+      {
+        "calls": 1,
+        "completion_tokens": 293,
+        "name": "llm",
+        "prompt_tokens": 1581,
+        "rates_usd_per_mtok": {
+          "openai/gpt-oss-120b": [
+            0.15,
+            0.6
+          ]
+        },
+        "units": "tokens",
+        "usd": 0.000413
+      }
+    ],
+    "note": "Estimate only. The speech-to-text rate is a setting (STT_USD_PER_MINUTE): the default is the per-minute charge our own nova-2 request was billed on 2026-10-18, which equals the pre-recorded Nova-3 monolingual rate on deepgram.com/pricing. Language-model tokens are the ones Groq reported for this session's instructions (cached and rule-answered ones cost nothing), priced with LLM_USD_PER_MTOK from Groq's model pages (2026-10-19).",
+    "total_usd": 0.001488
+  },
+  "files": {
+    "captions_ass": "renders/b0cef8de-2d7f-4fe5-96e0-c813ff9f90e2/captions.ass",
+    "captions_srt": "renders/b0cef8de-2d7f-4fe5-96e0-c813ff9f90e2/captions.srt",
+    "captions_vtt": "renders/b0cef8de-2d7f-4fe5-96e0-c813ff9f90e2/captions.vtt"
+  },
+  "job_id": "b0cef8de-2d7f-4fe5-96e0-c813ff9f90e2",
+  "models": {
+    "embeddings": {
+      "model": null,
+      "provider": null,
+      "reason": "not used before Task 7.1"
+    },
+    "ffmpeg": {
+      "version": "ffmpeg version 7.1.5-0+deb13u1"
+    },
+    "llm": {
+      "fallback_model": "openai/gpt-oss-20b",
+      "model": "openai/gpt-oss-120b",
+      "provider": "groq",
+      "used": {
+        "openai/gpt-oss-120b": {
+          "calls": 1,
+          "completion_tokens": 293,
+          "prompt_tokens": 1581
+        }
+      },
+      "version": "openai/gpt-oss-120b"
+    },
+    "stt": {
+      "model": "nova-2",
+      "provider": "deepgram",
+      "version": "2-general-nova 2024-01-06.5664"
+    }
+  },
+  "output": {
+    "bytes": 7607417,
+    "frames": 450,
+    "key": "renders/b0cef8de-2d7f-4fe5-96e0-c813ff9f90e2/output.mp4",
+    "sha256": "1dc548d496066b9c0dcba15f378bf4a05b97ec6ab7d2dbf8bdd22e5f21469624"
+  },
+  "rights": {
+    "models": [
+      {
+        "kind": "speech-to-text",
+        "licence": "Commercial service, not open source (https://deepgram.com/terms): we keep ownership of our content and its output; training on submitted content is opted out per request",
+        "name": "nova-2",
+        "provider": "deepgram"
+      },
+      {
+        "kind": "language model (instruction parser)",
+        "licence": "Model weights: Apache-2.0 (openai/gpt-oss family). API use: Groq Services Agreement (https://console.groq.com/docs/legal/services-agreement)",
+        "name": "openai/gpt-oss-120b",
+        "provider": "groq"
+      },
+      {
+        "kind": "language model (fallback)",
+        "licence": "Model weights: Apache-2.0 (openai/gpt-oss family). API use: Groq Services Agreement (https://console.groq.com/docs/legal/services-agreement)",
+        "name": "openai/gpt-oss-20b",
+        "provider": "groq"
+      },
+      {
+        "kind": "media tool",
+        "licence": "LGPL-2.1+; GPL-2+ when built with GPL components (Debian's build)",
+        "name": "ffmpeg",
+        "provider": "local"
+      }
+    ],
+    "music": [],
+    "source_video": {
+      "consent": "n/a (me)",
+      "declared": true,
+      "licence": "own recording"
+    }
+  },
+  "schema": "render-manifest/1",
+  "settings": {
+    "audio": {
+      "codec": "aac",
+      "effects_sample_rate": 48000
+    },
+    "music_seeds": {},
+    "preset": "podcast",
+    "preview_720p": false,
+    "video": {
+      "codec": "libx264",
+      "crf": 18,
+      "pix_fmt": "yuv420p",
+      "preset": "veryfast"
+    }
+  },
+  "sync": {
+    "audio_length_diff_frames": 0.0,
+    "av_offset_frames": 0.0,
+    "expected_frames": 450,
+    "length_diff_frames": 0.0,
+    "limit_frames": 1,
+    "ok": true,
+    "video_frames": 450,
+    "video_length_diff_frames": 0
+  },
+  "timeline_hash": "5907a9ce33178b432ff3edb2160ca1adf7d26a140f8a55648431d10053e7a726",
+  "timings_ms": {
+    "fetch": 120,
+    "prepare": 5856,
+    "render": 5453,
+    "sync_check": 2874,
+    "total": 14566,
+    "upload": 230
+  },
+  "video_id": "v_83a872abccf61cce",
+  "warnings": [
+    {
+      "code": "VFR_NORMALISED",
+      "message": "a constant-rate copy was rendered"
+    }
+  ]
+}

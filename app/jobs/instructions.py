@@ -33,7 +33,7 @@ from app.media.errors import MediaError
 from app.parser import timeexpr
 from app.parser.cache import DbParseCache
 from app.parser.config import LlmSettings
-from app.parser.llm import get_parser
+from app.parser.llm import UsageMeter, get_parser
 from app.parser.router import route
 
 log = logging.getLogger(__name__)
@@ -52,13 +52,14 @@ class InstructionSettings(BaseSettings):
     instruction_job_timeout_s: int = 300  # RQ stops an instruction job after this many seconds
 
 
-def editing_deps() -> Deps:
-    """The real router, language-model parser (cached in the database) and decider, from env."""
+def editing_deps(meter: UsageMeter | None = None) -> Deps:
+    """The real router, language-model parser (cached in the database) and decider, from env.
+    `meter` counts the tokens their model calls use (I9)."""
     settings = LlmSettings()
     return Deps(
         route=route,
-        parser=get_parser(settings, cache=DbParseCache(get_session_factory())),
-        decider=get_decider(settings),
+        parser=get_parser(settings, cache=DbParseCache(get_session_factory()), meter=meter),
+        decider=get_decider(settings, meter=meter),
         parse_time=timeexpr.parse,
     )
 
@@ -121,8 +122,10 @@ def run_instruction_job(
     deps: Deps,
     queue: Queue,
     correlation_id: str | None = None,
+    usage: UsageMeter | None = None,
 ) -> None:
-    """The job body, with every dependency passed in so tests call it directly."""
+    """The job body, with every dependency passed in so tests call it directly. `usage` is the
+    meter inside `deps`' model clients; what it counted is added to the session."""
     with bind(correlation_id=correlation_id, job_id=job_id), sessions() as session:
         job = session.get(Job, job_id)
         if job is None:
@@ -130,7 +133,7 @@ def run_instruction_job(
         job.status = "running"
         session.commit()
         try:
-            answer = run_instruction(sessions, session_id, instruction, deps)
+            answer = run_instruction(sessions, session_id, instruction, deps, usage=usage)
             render_job_id = None
             if answer.status == "applied" and answer.action == "render":
                 render_job_id = _start_render(session, queue, session_id)
@@ -158,12 +161,14 @@ def instruction_job(
 ) -> None:
     """RQ entry point."""
     configure_logging()
+    meter = UsageMeter()
     run_instruction_job(
         job_id,
         session_id=session_id,
         instruction=instruction,
         sessions=get_session_factory(),
-        deps=editing_deps(),
+        deps=editing_deps(meter),
+        usage=meter,
         queue=RqQueue(connection=Redis.from_url(ApiSettings().redis_url)),
         correlation_id=correlation_id,
     )

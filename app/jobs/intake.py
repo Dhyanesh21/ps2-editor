@@ -17,7 +17,7 @@ import os
 import tempfile
 import uuid
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, BinaryIO, Protocol
 
@@ -293,6 +293,8 @@ def _run_stages(
                         "height": media.probe.height,
                         "has_audio": media.probe.has_audio,
                     },
+                    # which model made the words, as the provider said (I9: the manifest's version)
+                    "stt": None if transcript.source is None else asdict(transcript.source),
                 },
             )
         )

@@ -29,10 +29,21 @@ class Word:
 
 
 @dataclass(frozen=True)
+class SttSource:
+    """Which speech-to-text model made a transcript, as the provider reported it (I9)."""
+
+    provider: str
+    model: str
+    version: str
+
+
+@dataclass(frozen=True)
 class Transcript:
     words: tuple[Word, ...]
     # Notes from the adapter (for example that timings were trimmed). Not part of identity.
     warnings: tuple[str, ...] = field(default=(), compare=False)
+    # Which model made it. Not part of identity either: the same words are the same transcript.
+    source: SttSource | None = field(default=None, compare=False)
 
     def __post_init__(self) -> None:
         previous: Word | None = None

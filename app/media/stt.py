@@ -14,6 +14,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
+from dataclasses import replace
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, Protocol
@@ -21,7 +22,7 @@ from typing import Any, Protocol
 from app.media.config import MediaSettings
 from app.media.errors import MediaError
 from app.media.probe import seconds_to_ms
-from app.media.transcript import Transcript, Word, word_id
+from app.media.transcript import SttSource, Transcript, Word, word_id
 
 CLAMP_WARNING = "WORD_TIMING_CLAMPED"
 DEEPGRAM_URL = "https://api.deepgram.com/v1/listen"
@@ -112,7 +113,23 @@ def map_deepgram(response: Any) -> Transcript:
             if end > next_start:
                 end, clamped = next_start, True
         words.append(Word(word_id(index + 1), text, start, end, confidence, speaker))
-    return Transcript(tuple(words), warnings=(CLAMP_WARNING,) if clamped else ())
+    warnings = (CLAMP_WARNING,) if clamped else ()
+    return Transcript(tuple(words), warnings=warnings, source=_deepgram_source(response))
+
+
+def _deepgram_source(response: Any) -> SttSource | None:
+    """The model Deepgram says it used: metadata.model_info, e.g. nova-2 '2-general-nova
+    2024-01-06.5664'. None when the answer does not say."""
+    metadata = response.get("metadata") if isinstance(response, dict) else None
+    info = metadata.get("model_info") if isinstance(metadata, dict) else None
+    if not isinstance(info, dict) or not info:
+        return None
+    first = next(iter(info.values()))
+    if not isinstance(first, dict):
+        return None
+    name, version = str(first.get("name", "")), str(first.get("version", ""))
+    model = str(first.get("arch") or name or "unknown")
+    return SttSource("deepgram", model, " ".join(p for p in (name, version) if p) or "unknown")
 
 
 def _parse_json(raw: bytes) -> Any:
@@ -133,7 +150,8 @@ class MockSTT:
             raw = self._fixture.read_bytes()
         except OSError:
             raise _bad("The mock transcript file could not be read") from None
-        return map_deepgram(_parse_json(raw))
+        transcript = map_deepgram(_parse_json(raw))  # the fixture's own metadata is not ours
+        return replace(transcript, source=SttSource("mock", self._fixture.name, "fixture"))
 
 
 def _urllib_post(

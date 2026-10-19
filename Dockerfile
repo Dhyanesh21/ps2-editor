@@ -18,6 +18,7 @@ COPY README.md CLAUDE.md .env.example docker-compose.yml Makefile openapi.yaml .
 COPY scripts ./scripts
 COPY runner ./runner
 COPY docs ./docs
+COPY testpack ./testpack
 COPY tests ./tests
 
 # No CMD: docker-compose sets the command for api and worker.

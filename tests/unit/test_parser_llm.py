@@ -12,7 +12,14 @@ from app.engine.models import ContextCaption, ContextGroup, ParseContext, ParseR
 from app.engine.validator import LanguageError
 from app.parser.cache import DbParseCache, MemoryParseCache, cache_key, context_version
 from app.parser.config import LlmSettings
-from app.parser.llm import CachedParser, GroqClient, GroqParser, MockParser, get_parser
+from app.parser.llm import (
+    CachedParser,
+    GroqClient,
+    GroqParser,
+    MockParser,
+    UsageMeter,
+    get_parser,
+)
 from tests.fixtures.llm import FakePost, FakeSleep, chat_reply, intent_dict, time_target
 
 SECRET = "gsk-test-secret-123"
@@ -292,3 +299,77 @@ def test_blank_model_names_from_env_example_mean_the_defaults(
     settings = LlmSettings()
     assert settings.llm_model == "openai/gpt-oss-120b"
     assert settings.llm_fallback_model == "openai/gpt-oss-20b"
+
+
+# --- token use (I9): what each model was billed for --------------------------------------
+USAGE = {"prompt_tokens": 1200, "completion_tokens": 80, "total_tokens": 1280}
+
+
+def metered(post: FakePost, meter: UsageMeter) -> GroqParser:
+    client = GroqClient(SECRET, post=post, sleep=FakeSleep(), meter=meter)
+    return GroqParser(client, model="openai/gpt-oss-120b", fallback_model="openai/gpt-oss-20b")
+
+
+def test_the_client_counts_each_model_s_calls_and_tokens() -> None:
+    meter = UsageMeter()
+    post = FakePost(chat_reply("not json", usage=USAGE), chat_reply(GOOD, usage=USAGE))
+    metered(post, meter).parse("cut the first 30 seconds", ctx())
+
+    assert meter.by_model == {  # the bad answer was billed too, and is counted under its model
+        "openai/gpt-oss-120b": {"calls": 1, "prompt_tokens": 1200, "completion_tokens": 80},
+        "openai/gpt-oss-20b": {"calls": 1, "prompt_tokens": 1200, "completion_tokens": 80},
+    }
+
+
+def test_a_rate_limited_reply_is_not_counted() -> None:
+    meter = UsageMeter()
+    post = FakePost((429, b"slow down"), chat_reply(GOOD, usage=USAGE))
+    metered(post, meter).parse("cut the first 30 seconds", ctx())
+
+    assert meter.by_model["openai/gpt-oss-120b"]["calls"] == 1
+
+
+def test_a_reply_without_usage_counts_the_call_and_no_tokens() -> None:
+    meter = UsageMeter()
+    metered(FakePost(chat_reply(GOOD)), meter).parse("cut the first 30 seconds", ctx())
+
+    assert meter.by_model == {
+        "openai/gpt-oss-120b": {"calls": 1, "prompt_tokens": 0, "completion_tokens": 0}
+    }
+
+
+def test_usage_adds_up_across_instructions() -> None:
+    from app.parser.llm import add_usage
+
+    first = {"m": {"calls": 1, "prompt_tokens": 10, "completion_tokens": 2}}
+    second = {
+        "m": {"calls": 2, "prompt_tokens": 5, "completion_tokens": 1},
+        "n": {"calls": 1, "prompt_tokens": 1, "completion_tokens": 1},
+    }
+    assert add_usage(first, second) == {
+        "m": {"calls": 3, "prompt_tokens": 15, "completion_tokens": 3},
+        "n": {"calls": 1, "prompt_tokens": 1, "completion_tokens": 1},
+    }
+
+
+def test_prices_are_read_from_one_setting() -> None:
+    settings = LlmSettings(_env_file=None, llm_usd_per_mtok="a=0.15/0.60, b/c=0.075/0.30")
+    assert settings.prices() == {"a": (0.15, 0.60), "b/c": (0.075, 0.30)}
+    assert LlmSettings(_env_file=None).prices() == {
+        "openai/gpt-oss-120b": (0.15, 0.60),
+        "openai/gpt-oss-20b": (0.075, 0.30),
+    }
+
+
+def test_groq_s_own_schema_rejection_is_billed_and_counted() -> None:
+    meter = UsageMeter()
+    rejected = (
+        400,
+        json.dumps({"error": {"code": "json_validate_failed"}, "usage": USAGE}).encode(),
+    )
+    metered(FakePost(rejected, chat_reply(GOOD, usage=USAGE)), meter).parse("cut", ctx())
+
+    assert meter.by_model["openai/gpt-oss-120b"] == {
+        "calls": 1, "prompt_tokens": 1200, "completion_tokens": 80,
+    }  # fmt: skip
+    assert meter.by_model["openai/gpt-oss-20b"]["calls"] == 1
