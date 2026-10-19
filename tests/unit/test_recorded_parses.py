@@ -31,7 +31,7 @@ RECORDED = [
     ("Speed up from 1:00 to 1:30 by 2x", "rejected", "OUT_OF_RANGE"),  # 1:00 is this video's end
     ("Bleep the word 'damn' at 2:14", "rejected", "OUT_OF_RANGE"),  # the model sent the time
     ("Remove the filler words", "rejected", "NOTHING_TO_TARGET"),  # this transcript has none
-    ("Remove silences longer than 2 seconds", "rejected", "UNSUPPORTED"),
+    ("Remove silences longer than 2 seconds", "rejected", "NOTHING_TO_TARGET"),  # gaps are 0.5 s
     ("Move the part about my old job to the start", "rejected", "NOTHING_TO_TARGET"),  # never said
     ("Undo", "rejected", "NOTHING_TO_UNDO"),
     ("Redo", "rejected", "NOTHING_TO_REDO"),
