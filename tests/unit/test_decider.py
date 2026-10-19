@@ -93,6 +93,22 @@ def test_mock_score_nothing_in_common_is_zero() -> None:
     assert MockDecider().score("pricing", [("x", "good morning")]) == {"x": 0.0}
 
 
+FILLER_ITEMS = [
+    ("w_0010", "it was, [like,] fast."),
+    ("w_0005", "I [like] tea."),
+    ("w_0013", "Er, [you know.]"),
+]
+
+
+def test_mock_yes_no_many_says_yes_when_punctuation_follows_the_phrase() -> None:
+    said = MockDecider().yes_no_many("Is it a filler?", FILLER_ITEMS)
+    assert said == {"w_0010": True, "w_0005": False, "w_0013": True}
+
+
+def test_mock_yes_no_many_without_a_marked_phrase_is_unclear() -> None:
+    assert MockDecider().yes_no_many("q", [("a", "no brackets here")]) == {"a": None}
+
+
 # ---------------- LLM adapter (fake transport) ----------------
 def llm(post: FakePost) -> LlmDecider:
     client = GroqClient("gsk-key", post=post, sleep=FakeSleep())
@@ -144,6 +160,37 @@ def test_llm_garbage_answer_is_unclear_not_an_error() -> None:
     assert d.pick_one("x", OPTIONS) is None
     assert d.yes_no("q", "x") is None
     assert d.score("price", CANDIDATES) == {"s_1": 0.0, "s_2": 0.0, "s_3": 0.0}
+
+
+def test_llm_yes_no_many_is_one_call_for_every_item() -> None:
+    reply = {
+        "answers": [
+            {"id": "w_0010", "answer": "yes"},
+            {"id": "w_0005", "answer": "no"},
+            {"id": "ghost", "answer": "yes"},
+        ]
+    }
+    post = FakePost(chat_reply(reply))
+    said = llm(post).yes_no_many("Is it a filler?", FILLER_ITEMS)
+    assert said == {"w_0010": True, "w_0005": False, "w_0013": None}  # missing -> unclear
+    assert len(post.bodies) == 1
+    content = post.bodies[0]["messages"][1]["content"]
+    assert "Is it a filler?" in content
+    assert all(item_id in content and text in content for item_id, text in FILLER_ITEMS)
+    schema = post.bodies[0]["response_format"]["json_schema"]
+    assert schema["strict"] is True
+
+
+def test_llm_yes_no_many_garbage_is_all_unclear() -> None:
+    post = FakePost(chat_reply("not json"))
+    said = llm(post).yes_no_many("q", FILLER_ITEMS)
+    assert said == {"w_0010": None, "w_0005": None, "w_0013": None}
+
+
+def test_yes_no_many_with_no_items_makes_no_call() -> None:
+    post = FakePost()
+    assert llm(post).yes_no_many("q", []) == {}
+    assert post.bodies == []
 
 
 def test_llm_outage_is_provider_unavailable() -> None:

@@ -38,17 +38,8 @@ def test_not_an_edit_without_a_reason_still_has_a_message() -> None:
     assert error.value.message
 
 
-@pytest.mark.parametrize(
-    "op",
-    [
-        "auto_caption",
-        "remove_fillers",
-        "remove_silences",
-        "protect_pause",
-    ],
-)
-def test_ops_not_done_yet_are_unsupported(op: str) -> None:
-    assert code_of_intent(Intent(op=op)) == "UNSUPPORTED"  # type: ignore[arg-type]
+def test_ops_not_done_yet_are_unsupported() -> None:
+    assert code_of_intent(Intent(op="auto_caption")) == "UNSUPPORTED"
 
 
 @pytest.mark.parametrize(
@@ -63,6 +54,9 @@ def test_ops_not_done_yet_are_unsupported(op: str) -> None:
         "music",
         "caption",
         "style_caption",
+        "remove_fillers",
+        "remove_silences",
+        "protect_pause",
         "undo",
         "redo",
         "render",
