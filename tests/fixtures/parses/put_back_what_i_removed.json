@@ -1,0 +1,24 @@
+{
+  "instruction": "Put back what I removed",
+  "result": {
+    "intents": [
+      {
+        "op": "restore",
+        "keep": null,
+        "text": null,
+        "after": null,
+        "style": null,
+        "factor": null,
+        "preset": null,
+        "reason": null,
+        "target": {
+          "hint": "what I removed",
+          "kind": "edit_ref"
+        },
+        "factor_mode": null,
+        "music_source": null,
+        "min_silence_s": null
+      }
+    ]
+  }
+}

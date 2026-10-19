@@ -38,6 +38,12 @@ RECORDED = [
     ("Make that caption red", "rejected", "NOTHING_TO_TARGET"),  # no caption yet
     ("Remove the boring part", "rejected", "NOTHING_TO_TARGET"),
     ("Write me a poem", "rejected", "NOT_AN_EDIT"),
+    # 7.4, Groq's own parses from the live run of sessions/7_4_ambiguity.yaml (2026-10-19)
+    ("Make it shorter", "rejected", "NOTHING_TO_TARGET"),  # no pause over 1 s, no um/uh here
+    ("Put back what I removed", "rejected", "NOTHING_TO_TARGET"),  # nothing removed yet
+    ("Remove everything after I say thanks", "applied", None),  # 'thanks' is said once
+    # written by hand in the shape the prompt asks for: not yet sent to the live model
+    ("Cut that caption", "rejected", "NOTHING_TO_TARGET"),  # no caption yet
 ]
 
 
@@ -109,7 +115,7 @@ def test_real_parse_of_make_that_caption_red_styles_the_only_caption() -> None:
 def test_every_saved_parse_loads() -> None:
     # MockParser raises ValueError if any file is invalid or an instruction is saved twice
     MockParser(FIXTURES)
-    assert len(list(FIXTURES.glob("*.json"))) >= 24
+    assert len(list(FIXTURES.glob("*.json"))) >= 29
 
 
 def test_make_it_3x_faster_does_not_crash_and_is_never_silent() -> None:

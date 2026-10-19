@@ -203,7 +203,7 @@ def test_no_target_and_vague_targets_are_nothing_to_target() -> None:
 
 
 def test_a_target_that_makes_no_sense_for_the_op_is_unsupported() -> None:
-    assert code_of(Intent(op="cut", target=CaptionRef(hint="it"))) == "UNSUPPORTED"
+    assert code_of(Intent(op="cut", target=EditRef(hint="it"))) == "UNSUPPORTED"
 
 
 def test_ops_the_resolver_does_not_handle_are_unsupported() -> None:
@@ -877,3 +877,158 @@ def test_two_music_groups_ask_which() -> None:
     assert isinstance(question, Clarification)
     assert [o.option_id for o in question.options] == ["o_g_0001", "o_g_0002"]
     assert music(history, choice="o_g_0002") == "g_0002"
+
+
+# ---------------- 7.4: "that caption" as a place (A2a) ----------------
+def cut_caption() -> Intent:
+    return Intent(op="cut", target=CaptionRef(hint="that caption"))
+
+
+def test_cut_that_caption_cuts_the_words_it_sits_on() -> None:
+    history = history_of([caption(1, 16, 20, "Pricing")])
+    result = run(cut_caption(), "cut that caption", history=history)
+    assert cuts(result) == [(22_500, 29_500)]
+    assert ops(result)[0].why.matched == "caption cap_0001 'Pricing'"
+
+
+def test_that_caption_with_two_captions_asks_and_the_second_one_picks_the_second() -> None:
+    history = history_of([caption(1, 1, 5, "Welcome!")], [caption(2, 16, 20, "Pricing")])
+    question = clar(run(cut_caption(), history=history))
+    assert question.question == "Which caption do you mean?"
+    assert [o.option_id for o in question.options] == ["o_cap_0001", "o_cap_0002"]
+    assert cuts(run(cut_caption(), history=history, choice="o_cap_0002")) == [(22_500, 29_500)]
+
+
+def test_a_hidden_caption_is_not_offered() -> None:
+    # caption 1 sits on words 1-5; cutting 0-7 s hides it, so 'that caption' can only be cap_0002
+    history = history_of(
+        [caption(1, 1, 5, "Welcome!")], [caption(2, 16, 20, "Pricing")], [cut(0, 7_000)]
+    )
+    assert cuts(run(cut_caption(), history=history)) == [(22_500, 29_500)]
+
+
+def test_that_caption_with_no_caption_is_nothing_to_target() -> None:
+    assert code_of(cut_caption()) == "NOTHING_TO_TARGET"
+
+
+def test_bleep_that_caption_anchors_its_words() -> None:
+    history = history_of([caption(1, 16, 20, "Pricing")])
+    (op,) = ops(run(Intent(op="bleep", target=CaptionRef(hint="it")), history=history))
+    assert isinstance(op, OpMute)
+    assert (op.anchor.first_word, op.anchor.last_word) == (wid(16), wid(20))
+
+
+# ---------------- 7.4: "remove everything after I say thanks" (A2a) ----------------
+# The fake transcript with every 'pricing' said as 'thanks': with w36 that is 'thanks' x4, like
+# Clip A (34 s, 116 s, 178 s, 202 s).
+THANKS_VIEW = VIEW.model_copy(
+    update={
+        "words": tuple(
+            w.model_copy(update={"text": "thanks"}) if w.text == "pricing" else w
+            for w in VIEW.words
+        )
+    }
+)
+AFTER_THANKS = Intent(op="cut", target=WordsTarget(quote="thanks", extent="after"))
+BEFORE_THANKS = Intent(op="cut", target=WordsTarget(quote="thanks", extent="before"))
+
+
+def run_thanks(
+    intent: Intent, *, history: History | None = None, choice: str | None = None
+) -> list[Operation] | Clarification:
+    history = history if history is not None else History()
+    return resolve_intent(
+        intent,
+        instruction="Remove everything after I say thanks",
+        part_index=0,
+        timeline=timeline_of(history),
+        view=THANKS_VIEW,
+        history=history,
+        parse_time=parse,
+        choice=choice,
+    )
+
+
+def test_everything_after_thanks_said_four_times_asks_which() -> None:
+    question = clar(run_thanks(AFTER_THANKS))
+    assert question.question == "'thanks' is said 4 times. Which one do you mean?"
+    assert [o.option_id for o in question.options] == [
+        "o_w_0007_w_0007",
+        "o_w_0017_w_0017",
+        "o_w_0033_w_0033",
+        "o_w_0036_w_0036",
+    ]
+    assert [o.label.split()[0] for o in question.options] == ["0:09", "0:24", "0:48", "0:52"]
+
+
+def test_the_third_thanks_cuts_from_the_end_of_that_word_to_the_end() -> None:
+    result = run_thanks(AFTER_THANKS, choice="o_w_0033_w_0033")
+    assert cuts(result) == [(49_000, 60_000)]  # 'thanks' (w33) ends at 49 s
+    assert ops(result)[0].why.matched == "everything after 'thanks' at 0:48"
+
+
+def test_everything_after_is_current_time_after_an_earlier_cut() -> None:
+    # 10-20 s were cut first; the hits left keep their ORIGINAL ms, and only what still
+    # plays after the word is cut (the earlier hole is not cut again)
+    history = history_of([cut(10_000, 20_000)])
+    question = clar(run_thanks(AFTER_THANKS, history=history))
+    assert [o.label.split()[0] for o in question.options] == ["0:09", "0:14", "0:38", "0:42"]
+    # 'thanks' (w7) ends at 10 s, right where the hole starts: what plays next is 20 s on
+    result = run_thanks(AFTER_THANKS, history=history, choice="o_w_0007_w_0007")
+    assert cuts(result) == [(20_000, 60_000)]
+
+
+def test_everything_before_thanks_cuts_from_the_start_to_that_word() -> None:
+    result = run_thanks(BEFORE_THANKS, choice="o_w_0017_w_0017")
+    assert cuts(result) == [(0, 24_000)]  # 'thanks' (w17) starts at 24 s
+    assert ops(result)[0].why.matched == "everything before 'thanks' at 0:24"
+
+
+def test_after_the_last_words_cuts_only_the_silence_left() -> None:
+    result = run(Intent(op="cut", target=WordsTarget(quote="see you", extent="after")))
+    assert cuts(result) == [(59_500, 60_000)]
+
+
+# ---------------- 7.4: "put back what I removed" (A2b) ----------------
+def two_cuts_and_a_caption() -> History:
+    return named_history(
+        ("Remove 0:10-0:20", [cut(10_000, 20_000)]),
+        ("Add a caption 'Hi' at 0:40", [caption(1, 27, 30, "Hi")]),
+        ("Cut the part about cost", [cut(30_000, 37_000)]),
+    )
+
+
+@pytest.mark.parametrize("hint", ["what I removed", "the part I cut", "what I deleted"])
+def test_put_back_what_i_removed_asks_among_the_cuts_only(hint: str) -> None:
+    question = edit(hint, two_cuts_and_a_caption())
+    assert isinstance(question, Clarification)
+    assert [o.option_id for o in question.options] == ["o_g_0001", "o_g_0003"]  # never guessed
+    assert edit(hint, two_cuts_and_a_caption(), choice="o_g_0001") == "g_0001"
+
+
+def test_put_back_what_i_removed_with_one_cut_needs_no_question() -> None:
+    history = named_history(
+        ("Add a caption 'Hi' at 0:40", [caption(1, 27, 30, "Hi")]),
+        ("Remove 0:10-0:20", [cut(10_000, 20_000)]),
+    )
+    assert edit("what I removed", history) == "g_0002"
+
+
+def test_put_back_what_i_removed_with_no_cut_is_nothing_to_target() -> None:
+    history = named_history(("Add a caption 'Hi' at 0:40", [caption(1, 27, 30, "Hi")]))
+    with pytest.raises(LanguageError) as error:
+        edit("what I removed", history)
+    assert error.value.code == "NOTHING_TO_TARGET"
+
+
+def test_two_edits_with_the_same_words_get_labels_that_tell_them_apart() -> None:
+    history = named_history(
+        ("Remove 0:30-0:40", [cut(30_000, 40_000)]),
+        ("Remove 0:30-0:40", [cut(40_000, 50_000)]),
+    )
+    question = edit("what I removed", history)
+    assert isinstance(question, Clarification)
+    assert [o.label for o in question.options] == [
+        "Remove 0:30-0:40 (edit 1)",
+        "Remove 0:30-0:40 (edit 2)",
+    ]

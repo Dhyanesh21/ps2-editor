@@ -1,0 +1,25 @@
+{
+  "instruction": "Remove everything after I say thanks",
+  "result": {
+    "intents": [
+      {
+        "op": "cut",
+        "keep": null,
+        "text": null,
+        "after": null,
+        "style": null,
+        "factor": null,
+        "preset": null,
+        "reason": null,
+        "target": {
+          "kind": "words",
+          "quote": "thanks",
+          "extent": "after"
+        },
+        "factor_mode": null,
+        "music_source": null,
+        "min_silence_s": null
+      }
+    ]
+  }
+}

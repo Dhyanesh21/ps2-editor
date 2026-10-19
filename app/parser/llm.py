@@ -45,6 +45,11 @@ Rules:
   music_ref ("the music"), whole_video, or vague (you cannot tell what part is meant).
 - speed: factor is the number the user said (2 for 2x, 0.5 for half speed). factor_mode is
   "absolute" for "at 3x" and "relative" for "3x faster" or "twice as fast again".
+- words: extent "after" for "everything after I say thanks", "before" for "everything before
+  ...", otherwise null (only those words).
+- vague: "the boring part", "make it shorter", "cut the bad bits": cut with target vague and
+  the user's phrase as hint. Never invent a time or a topic for it.
+- caption_ref also names a place: "cut that caption" is cut with target caption_ref.
 - caption: text is exactly what the user typed. style_caption: size "bigger"/"smaller" for relative.
 - bleep / mute: target is usually the words to hide (words) or a time phrase.
 - reorder: target is the part to move; after is where it goes: words ("after I say thanks"), a
@@ -57,8 +62,8 @@ Rules:
 - protect_pause: "keep the pause after I say thanks": target is the words the pause comes after
   (words "thanks"), or a time phrase for "keep the pause at 1:20".
 - restore: "put the intro back", "bring back the part I cut": the target is a past edit, so it is
-  edit_ref with the user's own words as hint ("the intro"), never a time, even if an edit in the
-  context names one.
+  edit_ref with the user's own words as hint ("the intro", "what I removed"), never a time, even
+  if an edit in the context names one.
 - keep: for undo/redo/restore only, when the user says "but keep the music": keep is music_ref.
 - Use null for every field that does not apply. The context lists the current captions and edits so
   you can tell what "that caption" or "the intro edit" refers to.

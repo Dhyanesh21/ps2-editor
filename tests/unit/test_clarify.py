@@ -30,7 +30,7 @@ from app.engine.models import (
 from app.engine.resolver import resolve_intent
 from app.engine.validator import LanguageError
 from app.parser.timeexpr import parse
-from tests.fixtures.fake_transcript import VIEW, cut, history_of, timeline_of
+from tests.fixtures.fake_transcript import VIEW, cut, history_of, speed, timeline_of
 
 FIRST, SECOND, THIRD = "o_w_0007_w_0007", "o_w_0017_w_0017", "o_w_0033_w_0033"
 PARSE = ParseResult(intents=[Intent(op="cut", target=WordsTarget(quote="pricing"))])
@@ -323,3 +323,20 @@ def test_provenance_does_not_make_two_equal_edits_look_different() -> None:
     )
     with pytest.raises(LanguageError):
         check_repeat("cut 0:30-0:40 in the original", history, [other_why])
+
+
+def test_a_repeated_cut_asks_to_cut_the_next_10s_too() -> None:
+    history = repeated_cut()
+    question = check_repeat(INSTRUCTION, history, second_ops(INSTRUCTION, history))
+    assert isinstance(question, Clarification)
+    assert question.question == (
+        "You just cut 'Remove 0:30-0:40' (current time). Sending it again would cut the next "
+        "10 s too (original 0:40-0:50). Cut it too?"
+    )
+
+
+def test_a_repeated_speed_keeps_the_general_wording() -> None:
+    history = add_group(History(), "speed up 0:10-0:20 by 2x", [speed(10_000, 20_000, 2)])
+    question = check_repeat("speed up 0:10-0:20 by 2x", history, [speed(10_000, 25_000, 2)])
+    assert isinstance(question, Clarification)
+    assert question.question.startswith("You already asked 'speed up 0:10-0:20 by 2x'")

@@ -1,0 +1,24 @@
+{
+  "instruction": "Make it shorter",
+  "result": {
+    "intents": [
+      {
+        "op": "cut",
+        "keep": null,
+        "text": null,
+        "after": null,
+        "style": null,
+        "factor": null,
+        "preset": null,
+        "reason": null,
+        "target": {
+          "hint": "Make it shorter",
+          "kind": "vague"
+        },
+        "factor_mode": null,
+        "music_source": null,
+        "min_silence_s": null
+      }
+    ]
+  }
+}

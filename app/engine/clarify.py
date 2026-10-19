@@ -28,7 +28,7 @@ from app.engine.models import (
     PendingQuestion,
     Span,
 )
-from app.engine.resolver import format_time
+from app.engine.resolver import format_time, seconds
 from app.engine.validator import LanguageError
 
 YES, NO = "yes", "no"
@@ -169,6 +169,14 @@ def check_repeat(
             "doing it again would change nothing",
         )
     where = _original_range(ops)
+    if where and all(isinstance(op, OpCut) for op in ops):  # A3a: say what a second cut takes
+        taken = sum(op.src_ms[1] - op.src_ms[0] for op in ops if isinstance(op, OpCut))
+        return Clarification(
+            question=f"You just cut '{last.instruction}' (current time). Sending it again would "
+            f"cut the next {seconds(taken)} s too (original {where}). Cut it too?",
+            options=[Option(option_id=YES, label="Yes"), Option(option_id=NO, label="No")],
+            part_index=0,
+        )
     effect = (
         f" (current time). Doing it again would act on what is there now (original {where})"
         if where

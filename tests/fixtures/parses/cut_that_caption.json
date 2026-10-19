@@ -1,0 +1,24 @@
+{
+  "instruction": "Cut that caption",
+  "result": {
+    "intents": [
+      {
+        "op": "cut",
+        "target": {
+          "kind": "caption_ref",
+          "hint": "that caption"
+        },
+        "after": null,
+        "keep": null,
+        "factor": null,
+        "factor_mode": null,
+        "text": null,
+        "style": null,
+        "min_silence_s": null,
+        "preset": null,
+        "music_source": null,
+        "reason": null
+      }
+    ]
+  }
+}

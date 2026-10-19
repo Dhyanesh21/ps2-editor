@@ -32,6 +32,9 @@ class WordsTarget(Strict):
     quote: str = Field(
         description="Spoken words the user refers to, e.g. 'welcome to the channel'."
     )
+    extent: Literal["after", "before"] | None = Field(
+        None, description="'everything after I say thanks' = after; null = only those words"
+    )
 
 
 class TopicTarget(Strict):

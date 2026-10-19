@@ -882,3 +882,67 @@ def test_remove_the_music_switches_its_group_off() -> None:
     assert answer.summary == "Restored: add a soundtrack."
     assert timeline_of(state.history).music == []
     assert [g.enabled for g in state.history.groups] == [False, True]
+
+
+# ---------------- 7.4: references and vague asks, end to end (A2a, A2b, A3a) ----------------
+def test_make_that_caption_red_with_two_captions_and_the_second_one() -> None:
+    state = make_state(history_of([caption(1, 1, 5, "Welcome!")], [caption(2, 16, 20, "Pricing")]))
+    script = {
+        "Make that caption red": one(
+            op="style_caption", target=CaptionRef(hint="that caption"), style=Style(color="red")
+        )
+    }
+    answer, state = run("Make that caption red", state, script)
+    assert answer.status == "needs_clarification"
+    answer, state = run("the second one", state, script)
+    assert answer.status == "applied"
+    assert answer.summary == "Changed the style of caption 'Pricing'."
+
+
+def test_cut_that_caption_then_restore_brings_the_caption_back() -> None:
+    state = make_state(history_of([caption(1, 16, 20, "Pricing")]))
+    script = {
+        "Cut that caption": one(op="cut", target=CaptionRef(hint="that caption")),
+        "Put the cut back": one(op="restore", target=EditRef(hint="the cut")),
+    }
+    answer, state = run("Cut that caption", state, script)
+    assert answer.status == "applied" and cuts_of(answer) == [(22_500, 29_500)]
+    assert "Caption 'Pricing' removed: its words were cut." in answer.summary
+    answer, state = run("Put the cut back", state, script)  # the caption group is not a cut
+    assert (answer.status, answer.action) == ("applied", "restore")
+    assert timeline_of(state.history).captions[0].status == "shown"
+
+
+def test_put_back_what_i_removed_asks_which_cut_then_restores_it() -> None:
+    history = add_group(History(), "Remove 0:10-0:20", [cut(10_000, 20_000)])
+    history = add_group(history, "Add a caption 'Hi' at 0:40", [caption(1, 27, 30, "Hi")])
+    history = add_group(history, "Cut the part about cost", [cut(30_000, 37_000)])
+    script = {"Put back what I removed": one(op="restore", target=EditRef(hint="what I removed"))}
+    answer, state = run("Put back what I removed", make_state(history), script)
+    assert answer.status == "needs_clarification" and answer.question is not None
+    assert [o.label for o in answer.question.options] == [
+        "Remove 0:10-0:20",
+        "Cut the part about cost",
+    ]
+    answer, state = run("the first one", state, script)
+    assert answer.summary == "Restored: Remove 0:10-0:20."
+    assert [g.enabled for g in state.history.groups] == [False, True, True]
+
+
+def test_remove_0_30_0_40_twice_asks_to_cut_the_next_10_s() -> None:
+    _, state = run("Remove 0:30-0:40")
+    answer, state = run("Remove 0:30-0:40", state)
+    assert answer.question is not None
+    assert answer.question.question == (
+        "You just cut 'Remove 0:30-0:40' (current time). Sending it again would cut the next "
+        "10 s too (original 0:40-0:50). Cut it too?"
+    )
+
+
+def test_remove_everything_after_i_say_thanks_cuts_to_the_end() -> None:
+    text = "Remove everything after I say thanks"
+    script = {text: one(op="cut", target=WordsTarget(quote="thanks", extent="after"))}
+    answer, _ = run(text, script=script)  # 'thanks' is said once in this transcript
+    assert answer.status == "applied"
+    assert cuts_of(answer) == [(53_500, 60_000)]
+    assert answer.summary == "Cut 0:53-1:00 (current time). New length 0:53."

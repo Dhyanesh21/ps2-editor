@@ -1,0 +1,74 @@
+# A2a, A2b, A3a on Clip A (samples/me_1speaker.mp4): references, vague requests and a repeated
+# instruction all ASK, or offer options, before anything changes. 222.8 s, 30 fps, 6684 frames.
+# Lengths are from the words stored at intake (a few ms off tests/fixtures/deepgram_long.json:
+# working them out on the fixture left every length 2 frames short).
+#
+#   1-2  captions 'Tip' (on "welcome to the channel", 0:41) and 'Pricing' (1:53)     6684 = 3:42.8
+#   3    "that caption" has two candidates -> question; "the second one" = 'Pricing'      3:42.8
+#   4    "the boring part": no rule knows "boring", so the options are what our rules would cut:
+#        13 pauses over 1 s (saves 27.73 s) / 9 um/uh (saves 2.8 s) / neither
+#   5    "the first one": every pause over 1 s keeps 250 ms                 5852 = 3:15.067
+#   6    "make it shorter": the pauses are gone, so the um/uh option is now first
+#        -> "the first one" cuts the 9 um/uh                                 5768 = 3:12.267
+#   7    "pricing": 6 word hits and, by meaning (MiniLM, 7.1), the cost sentences are LISTED
+#        before anything is cut (9 options; nothing changes)                         3:12.333
+#   8    "the second one" = "I'll get to pricing in a bit." (44 frames)      5724 = 3:10.8
+#   9    "Remove 0:30-0:40" (current time) = 300 frames                      5424 = 3:00.8
+#   10   the same words again ask "cut the next 10 s too?" (original 0:44-0:54) -> yes
+#                                                                             5124 = 2:50.8
+#   11   "put back what I removed": only edits that cut are offered, never the latest guessed:
+#        5 options, the two 0:30-0:40 cuts told apart by their edit number
+#   12   "the fourth one" = the first 0:30-0:40 cut (edit 7): +300            5424 = 3:00.8
+#   13   "thanks" is said 4 times (0:30, 1:27, 2:22, 2:39 now) -> which one?
+#   14   "the last one": everything after "Thanks for watching." to the end   4806 = 2:40.2
+#        (worked out with the engine on Clip A's stored words, 2026-10-19; the meaning scores for
+#        step 7 were the 7.1 live values, the live run checks the real ones)
+name: 7_4_ambiguity
+video: ../samples/me_1speaker.mp4
+steps:
+  - instruction: "Add a caption 'Tip' when I say welcome to the channel"
+    expect: {status: applied, length: "3:42.8"}
+  - instruction: "Add a caption 'Pricing' when I say people always ask me about pricing"
+    expect: {status: applied, length: "3:42.8"}
+  - instruction: "Make that caption red"
+    answer: "the second one"
+    expect: {status: applied, length: "3:42.8", summary_contains: "'Pricing'"}
+  - instruction: "Remove the boring part"
+    expect:
+      status: needs_clarification
+      length: "3:42.8"
+      options: 3
+      options_contain: ["pauses over 1 s", "um/uh/er", "Neither"]
+  - instruction: "the first one"
+    expect: {status: applied, length: "3:15.067", summary_contains: "pauses to 250 ms"}
+  - instruction: "Make it shorter"
+    answer: "the first one"
+    expect: {status: applied, length: "3:12.267", summary_contains: "filler words"}
+  - instruction: "Remove the part about pricing"
+    expect:
+      status: needs_clarification
+      length: "3:12.267"
+      options_contain: ["People always ask me about pricing", "cost model changed"]
+  - instruction: "the second one"
+    expect: {status: applied, length: "3:10.8"}
+  - instruction: "Remove 0:30-0:40"
+    expect: {status: applied, length: "3:00.8"}
+  - instruction: "Remove 0:30-0:40"
+    answer: "yes"
+    expect: {status: applied, length: "2:50.8"}
+  - instruction: "Put back what I removed"
+    expect:
+      status: needs_clarification
+      length: "2:50.8"
+      options: 5
+      options_contain: ["Remove 0:30-0:40 (edit 7)", "Remove 0:30-0:40 (edit 8)"]
+  - instruction: "the fourth one"
+    expect: {status: applied, length: "3:00.8", summary_contains: "Restored: Remove 0:30-0:40"}
+  - instruction: "Remove everything after I say thanks"
+    expect:
+      status: needs_clarification
+      length: "3:00.8"
+      options: 4
+      options_contain: ["Thanks for watching"]
+  - instruction: "the last one"
+    expect: {status: applied, length: "2:40.2"}

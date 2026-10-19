@@ -368,7 +368,40 @@ def _words_region(ctx: _Ctx, target: WordsTarget) -> _Region | Clarification:
         candidates.append((option_id, f"{format_time(played or 0)} '{clip(shown)}'", region))
     question = f"'{target.quote}' is said {len(candidates)} times. Which one do you mean?"
     picked = _pick(ctx, candidates, question)
-    return picked if isinstance(picked, Clarification) else _answered(ctx, picked)
+    if isinstance(picked, Clarification):
+        return picked
+    if target.extent is not None:
+        picked = _extent_region(ctx, picked, target.extent)
+    return _answered(ctx, picked)
+
+
+def _extent_region(ctx: _Ctx, said: _Region, extent: Literal["after", "before"]) -> _Region:
+    """'everything after I say thanks': from the end of those words to the end of the CURRENT
+    video ('before': from the start to where they begin). The words themselves stay."""
+    assert said.anchor is not None
+    first = ctx.view.words[ctx.position[said.anchor[0]]]
+    last = ctx.view.words[ctx.position[said.anchor[1]]]
+    length = ctx.timeline.duration.ms
+    if extent == "after":
+        # where the last word stops playing: the segment holding its end, edge included
+        out = next(
+            segment_out_ms(seg, last.end_ms, ctx.fps)
+            for seg in ctx.timeline.segments
+            if seg.src_in_ms < last.end_ms <= seg.src_out_ms
+        )
+        span, rest = (out, length), (0, out)
+        at = source_to_output(first.start_ms, ctx.timeline)[0]
+    else:
+        out = source_to_output(first.start_ms, ctx.timeline)[0]
+        span, rest, at = (0, out), (out, length), out
+    pieces = _current_to_source(ctx, *span) if span[0] < span[1] else ()
+    if not pieces:
+        raise _fail("NOTHING_TO_TARGET", f"Nothing plays {extent} '{said.matched}'")
+    return _Region(
+        pieces=pieces,
+        matched=f"everything {extent} '{said.matched}' at {format_time(at)}",
+        rest=_current_to_source(ctx, *rest) if rest[0] < rest[1] else (),
+    )
 
 
 def _sentence_candidate(
@@ -452,6 +485,39 @@ def _topic_region(ctx: _Ctx, target: TopicTarget) -> _Region | Clarification:
     return picked if isinstance(picked, Clarification) else _answered(ctx, picked)
 
 
+def _caption_candidates(ctx: _Ctx) -> list[tuple[str, str, TimelineCaption]]:
+    """Every caption a user can still see, as options labelled '<text>' at <current time>."""
+    candidates: list[tuple[str, str, TimelineCaption]] = []
+    for cap in sorted(ctx.timeline.captions, key=lambda c: c.caption_id):
+        where = ""
+        if cap.out_in_frame is not None:
+            where = f" at {format_time(frame_to_ms(cap.out_in_frame, ctx.fps))}"
+        candidates.append((f"o_{cap.caption_id}", f"'{clip(cap.text)}'{where}", cap))
+    return candidates
+
+
+def _caption_region(ctx: _Ctx) -> _Region | Clarification:
+    """'cut that caption': the words the caption sits on. A hidden caption cannot be meant."""
+    shown = [c for c in _caption_candidates(ctx) if c[2].status != "hidden"]
+    if not shown:
+        raise _fail("NOTHING_TO_TARGET", "There is no caption on screen to point at")
+    picked = _pick(ctx, shown, "Which caption do you mean?")
+    if isinstance(picked, Clarification):
+        return picked
+    first, last = picked.anchor.first_word, picked.anchor.last_word
+    region = _Region(
+        pieces=(
+            (
+                ctx.view.words[ctx.position[first]].start_ms,
+                ctx.view.words[ctx.position[last]].end_ms,
+            ),
+        ),
+        matched=f"caption {picked.caption_id} '{picked.text}'",
+        anchor=(first, last),
+    )
+    return _answered(ctx, region)
+
+
 def _whole_region(ctx: _Ctx) -> _Region:
     words = ctx.view.words
     return _Region(
@@ -473,6 +539,8 @@ def _region(
         return _topic_region(ctx, target)
     if isinstance(target, WholeVideo):
         return _whole_region(ctx)
+    if isinstance(target, CaptionRef):
+        return _caption_region(ctx)
     if target is None or target.kind == "vague":
         hint = getattr(target, "hint", None)
         said = f" ('{hint}')" if hint else ""
@@ -722,15 +790,9 @@ def _style_caption_ops(ctx: _Ctx, intent: Intent) -> list[Operation] | Clarifica
         raise _fail("UNSUPPORTED", "Say what to change about the caption: size, colour or position")
     if intent.target is not None and not isinstance(intent.target, CaptionRef):
         raise _fail("UNSUPPORTED", "Captions can only be changed by saying 'that caption'")
-    captions = sorted(ctx.timeline.captions, key=lambda c: c.caption_id)
-    if not captions:
+    candidates = _caption_candidates(ctx)
+    if not candidates:
         raise _fail("NOTHING_TO_TARGET", "There is no caption to change")
-    candidates: list[tuple[str, str, TimelineCaption]] = []
-    for cap in captions:
-        where = ""
-        if cap.out_in_frame is not None:
-            where = f" at {format_time(frame_to_ms(cap.out_in_frame, ctx.fps))}"
-        candidates.append((f"o_{cap.caption_id}", f"'{clip(cap.text)}'{where}", cap))
     picked = _pick(ctx, candidates, "Which caption do you mean?")
     if isinstance(picked, Clarification):
         return picked
@@ -1083,6 +1145,75 @@ def _protect_ops(ctx: _Ctx, region: _Region) -> list[Operation]:
     return ops
 
 
+# ---------------- vague cuts (A2b) ----------------
+VAGUE_PAUSES = "o_vague_pauses"
+VAGUE_FILLERS = "o_vague_fillers"
+VAGUE_NONE = "o_vague_none"
+
+
+def _played_ms(ctx: _Ctx, ops: Sequence[Operation]) -> int:
+    """How much of the CURRENT video these cuts take, in output ms (a sped-up part counts as
+    the time it plays now, not its original length)."""
+    total = 0
+    for op in ops:
+        assert isinstance(op, OpCut)
+        first, last = op.src_ms
+        for seg in ctx.timeline.segments:
+            low, high = max(first, seg.src_in_ms), min(last, seg.src_out_ms)
+            if low < high:
+                total += segment_out_ms(seg, high, ctx.fps) - segment_out_ms(seg, low, ctx.fps)
+    return total
+
+
+def _sure_filler_ops(ctx: _Ctx, intent: Intent) -> list[Operation]:
+    found = _filler_ops(ctx, intent, ())
+    assert isinstance(found, list)  # nothing is flagged, so there is nothing to ask
+    return found
+
+
+def _vague_cut_ops(ctx: _Ctx, intent: Intent) -> list[Operation] | Clarification:
+    """'the boring part', 'make it shorter': no rule can find "boring", so we ask, offering what
+    the pause rule (A3b) and the filler rule (M6, um/uh/er only) would cut, with what each saves.
+    The chosen option runs through that rule's own code. Nothing left to offer: we say so."""
+    plain = replace(ctx, choice=None)
+    pauses = Intent.model_validate({"op": "remove_silences"})  # the rules' own defaults
+    fillers = Intent.model_validate({"op": "remove_fillers"})
+    if ctx.choice == VAGUE_PAUSES:
+        return _silence_ops(plain, pauses)
+    if ctx.choice == VAGUE_FILLERS:
+        return _sure_filler_ops(plain, fillers)
+    if ctx.choice == VAGUE_NONE:
+        raise _fail("CANCELLED", "OK, nothing was changed: give a time or a quote to cut")
+    if ctx.choice is not None:
+        raise _fail("NOTHING_TO_TARGET", "That choice is not one of the options any more")
+
+    options: list[Option] = []
+    todo, _, least = _long_pauses(ctx, pauses)
+    if todo:
+        saved = _played_ms(ctx, _silence_ops(plain, pauses))
+        noun = "pause" if len(todo) == 1 else "pauses"
+        label = f"Shorten {len(todo)} {noun} over {seconds(least)} s (saves {seconds(saved)} s)"
+        options.append(Option(option_id=VAGUE_PAUSES, label=label))
+    sure = filler_scan(ctx.timeline, ctx.view).sure
+    if sure:
+        saved = _played_ms(ctx, _sure_filler_ops(plain, fillers))
+        label = f"Remove {len(sure)} um/uh/er (saves {seconds(saved)} s)"
+        options.append(Option(option_id=VAGUE_FILLERS, label=label))
+    hint = getattr(intent.target, "hint", None)
+    if not options:
+        said = f" ('{hint}')" if hint else ""
+        raise _fail(
+            "NOTHING_TO_TARGET", f"I cannot tell which part you mean{said}: give a time or a quote"
+        )
+    options.append(Option(option_id=VAGUE_NONE, label="Neither: I'll give a time or a quote"))
+    meant = f"'{hint}'" if hint else "that"
+    return Clarification(
+        question=f"I cannot tell which part {meant} means. Do one of these instead?",
+        options=options,
+        part_index=ctx.part_index,
+    )
+
+
 # ---------------- public entry points ----------------
 def resolve_intent(
     intent: Intent,
@@ -1123,6 +1254,8 @@ def resolve_intent(
         return _filler_ops(ctx, intent, flagged)
     if intent.op == "remove_silences":
         return _silence_ops(ctx, intent)
+    if intent.op == "cut" and (intent.target is None or intent.target.kind == "vague"):
+        return _vague_cut_ops(ctx, intent)
     factor = _speed_factor(intent) if intent.op == "speed" else None
     if intent.op == "caption" and not (intent.text or "").strip():
         raise _fail("UNSUPPORTED", "Say what the caption should say")
@@ -1148,9 +1281,10 @@ def resolve_intent(
 _ORDINALS = {"first": 0, "second": 1, "third": 2, "fourth": 3, "fifth": 4}
 _LATEST = {"last", "latest", "previous", "recent"}
 _BEGINNING = {"intro", "beginning", "start", "opening"}  # "put the intro back"
+_REMOVAL = {"removed", "remove", "cut", "cuts", "deleted", "took", "out", "what"}  # cut groups only
 _NOT_CONTENT = {
     "the", "a", "an", "that", "this", "it", "my", "one", "ones", "edit", "edits", "change",
-    "changes", "again", "please", "of", "to", "i", "me",
+    "changes", "again", "please", "of", "to", "i", "me", "part", "bit",
 }  # fmt: skip
 
 
@@ -1167,8 +1301,9 @@ def resolve_edit_ref(
     Only switched-on groups can be meant (restore switches one off). Position words (last,
     first, second) win; otherwise the content words of the hint are looked up in each group's
     instruction and in what its operations matched. When no group's words match, 'the intro' /
-    'the beginning' means a group that cut the start of the video. Several matches become a
-    Clarification.
+    'the beginning' means a group that cut the start of the video. Removal words ('what I
+    removed', 'the part I cut') narrow the choice to groups that cut something. Several matches
+    become a Clarification: the most recent is never assumed.
     """
     groups = sorted((g for g in history.groups if g.enabled), key=lambda g: g.seq)
     if not groups:
@@ -1185,7 +1320,11 @@ def resolve_edit_ref(
             if _ORDINALS[word] >= len(groups):
                 raise _fail("NOTHING_TO_TARGET", f"There are only {len(groups)} edits")
             return groups[_ORDINALS[word]].group_id
-    content = {w for w in words if w not in _NOT_CONTENT}
+    if _REMOVAL & set(words):  # "put back what I removed": only edits that cut can be meant
+        options = [(oid, label, g) for oid, label, g in options if _removes(g)]
+        if not options:
+            raise _fail("NOTHING_TO_TARGET", "No edit has removed anything yet")
+    content = {w for w in words if w not in _NOT_CONTENT | _REMOVAL}
     if content:
         matched = [
             (option_id, label, g)
@@ -1229,7 +1368,13 @@ _GroupOption = tuple[str, str, EditGroup]
 
 
 def _group_options(groups: Sequence[EditGroup]) -> list[_GroupOption]:
-    return [(f"o_{g.group_id}", clip(g.instruction), g) for g in groups]
+    """Options labelled with each edit's own words; the same words twice ("Remove 0:30-0:40"
+    sent again) get their edit number, so the user can tell which is which."""
+    said = [clip(g.instruction) for g in groups]
+    return [
+        (f"o_{g.group_id}", f"{label} (edit {g.seq})" if said.count(label) > 1 else label, g)
+        for g, label in zip(groups, said, strict=True)
+    ]
 
 
 def _choose_group(
@@ -1251,6 +1396,11 @@ def _choose_group(
         options=[Option(option_id=oid, label=label) for oid, label, _ in options],
         part_index=part_index,
     )
+
+
+def _removes(group: EditGroup) -> bool:
+    """Did this group take anything out? Cuts only: keep_only, fillers and pauses are cuts too."""
+    return any(isinstance(op, OpCut) for op in group.ops)
 
 
 def _cuts_the_beginning(group: EditGroup) -> bool:
