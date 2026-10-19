@@ -15,8 +15,8 @@ test:
 	docker compose exec -e REQUIRE_INTEGRATION=1 -e DEEPGRAM_API_KEY= -e GROQ_API_KEY= api pytest -rs
 
 lint:
-	ruff check app tests scripts
-	ruff format --check app tests scripts
+	ruff check app tests scripts runner
+	ruff format --check app tests scripts runner
 	mypy
 
 openapi:

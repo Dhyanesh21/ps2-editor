@@ -1,0 +1,35 @@
+# The brief's worked example (C2) on Clip A: samples/me_1speaker.mp4, my own recording.
+# 222.8 s after intake (VFR phone video normalised to 30 fps: 6684 frames). Word times are from
+# its nova-2 transcript, tests/fixtures/deepgram_long.json. Lengths are worked out by hand below
+# and checked to within 1 frame of the timeline after each step.
+#
+#   1  caption on "welcome to the channel." (words at 41.07-42.39 s)    6684 frames = 3:42.8
+#   2  cut original 0-30 s = 900 frames                                6684 - 900  = 5784 = 3:12.8
+#   3  "pricing" is in 6 sentences -> question; "the second one" is
+#      "I'll get to pricing in a bit." 117.590-119.050 s = 1.460 s,
+#      plus the 17 ms the cut snapped to silence = 1.477 s = 44 frames  5784 - 44   = 5740 = 3:11.333
+#   4  current 1:00-1:30 (900 frames of kept video) at 2x saves 450    5740 - 450  = 5290 = 2:56.333
+#   5  "put the intro back" switches step 2's group off: +900          5290 + 900  = 6190 = 3:26.333
+#   6  undo reverses step 5 only                                       6190 - 900  = 5290 = 2:56.333
+#   7  restyle the caption: no length change                                          5290 = 2:56.333
+#   8  render: the manifest's sync check passes against the 5290-frame timeline
+name: worked_example
+video: ../samples/me_1speaker.mp4
+steps:
+  - instruction: "Add a caption 'Welcome!' when I say welcome to the channel"
+    expect: {status: applied, length: "3:42.8", summary_contains: "'Welcome!'"}
+  - instruction: "Cut the first 30 seconds"
+    expect: {status: applied, length: "3:12.8"}
+  - instruction: "Remove the part about pricing"
+    answer: "the second one"
+    expect: {status: applied, length: "3:11.333"}
+  - instruction: "Speed up from 1:00 to 1:30 by 2x"
+    expect: {status: applied, length: "2:56.333"}
+  - instruction: "Actually, put the intro back"
+    expect: {status: applied, length: "3:26.333", summary_contains: "Cut the first 30 seconds"}
+  - instruction: "undo"
+    expect: {status: applied, length: "2:56.333"}
+  - instruction: "Make that caption red"
+    expect: {status: applied, length: "2:56.333", summary_contains: "'Welcome!'"}
+  - render: {preset: podcast, source_licence: "own recording", source_consent: "n/a (me)"}
+    expect: {status: succeeded, sync: true}

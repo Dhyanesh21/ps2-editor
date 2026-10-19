@@ -16,6 +16,7 @@ COPY app ./app
 COPY schemas ./schemas
 COPY README.md CLAUDE.md .env.example docker-compose.yml Makefile openapi.yaml ./
 COPY scripts ./scripts
+COPY runner ./runner
 COPY docs ./docs
 COPY tests ./tests
 

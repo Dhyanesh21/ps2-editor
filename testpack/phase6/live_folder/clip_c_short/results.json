@@ -1,0 +1,712 @@
+{
+  "error": null,
+  "file": "sessions/clip_c_short.yaml",
+  "final_timeline_hash": "0b317ba8b464ab5dc8343ef9ffb982550e8d3af75e583023ecf577e5598fcebb",
+  "passed": true,
+  "run_id": "20261019T085822Z-b5baae",
+  "seconds": 50.65,
+  "session": "clip_c_short",
+  "session_id": "5a3cd977-a47b-41f1-b1b9-a610fde32098",
+  "steps": [
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "23.533 s, expected 0:23.533 (0.01 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "0:23.533",
+        "status": "applied"
+      },
+      "instruction": "Add a caption 'Welcome!' when I say welcome to the channel",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 706,
+        "actual_s": 23.533,
+        "expected": "0:23.533",
+        "fps": "30/1"
+      },
+      "n": 1,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "anchor": {
+                  "first_word": "w_0008",
+                  "last_word": "w_0011",
+                  "source_ref": "main"
+                },
+                "caption_id": "cap_0001",
+                "kind": "caption",
+                "op": "caption",
+                "style": {
+                  "color": null,
+                  "position": null,
+                  "size": null
+                },
+                "text": "Welcome!",
+                "why": {
+                  "decided_by": null,
+                  "instruction": "Add a caption 'Welcome!' when I say welcome to the channel",
+                  "matched": "Welcome to the channel.",
+                  "snapped_ms": null,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Added caption 'Welcome!' at 0:08 (current time).",
+            "time_policy": "current_output",
+            "timeline_hash": "0a1a0e140e201778a31cf6b4be9794439a4b635a4f22dd12a2b934a28eccbb52",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "Add a caption 'Welcome!' when I say welcome to the channel",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "0a1a0e140e201778a31cf6b4be9794439a4b635a4f22dd12a2b934a28eccbb52"
+    },
+    {
+      "answer": "the first one",
+      "answer_sent": true,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "20.633 s, expected 0:20.633 (0.01 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "0:20.633",
+        "status": "applied"
+      },
+      "instruction": "Cut the part about pricing",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 619,
+        "actual_s": 20.633,
+        "expected": "0:20.633",
+        "fps": "30/1"
+      },
+      "n": 2,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "asking"
+              }
+            ],
+            "question": {
+              "options": [
+                {
+                  "label": "0:11 'Today, we'll talk about pricing, uh, very briefly.'",
+                  "option_id": "o_w_0012_w_0019"
+                },
+                {
+                  "label": "0:15 'Pricing matters.'",
+                  "option_id": "o_w_0020_w_0021"
+                }
+              ],
+              "part_index": 0,
+              "question": "I found 2 parts about 'pricing'. Which one do you mean?"
+            },
+            "render_job_id": null,
+            "status": "needs_clarification",
+            "summary": "I found 2 parts about 'pricing'. Which one do you mean?",
+            "time_policy": "current_output",
+            "timeline_hash": "0a1a0e140e201778a31cf6b4be9794439a4b635a4f22dd12a2b934a28eccbb52",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "Cut the part about pricing",
+          "status": "needs_clarification"
+        },
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "op": "cut",
+                "src_ms": [
+                  11533,
+                  14433
+                ],
+                "why": {
+                  "decided_by": "answer=o_w_0012_w_0019",
+                  "instruction": "Cut the part about pricing",
+                  "matched": "Today, we'll talk about pricing, uh, very briefly.",
+                  "snapped_ms": 13,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Cut 0:11-0:14 (current time). New length 0:20.",
+            "time_policy": "current_output",
+            "timeline_hash": "50e406e0f3a707dc74f0ee2aaac0d7ee91c5a1866f0452607efc74ef247710d4",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "the first one",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "50e406e0f3a707dc74f0ee2aaac0d7ee91c5a1866f0452607efc74ef247710d4"
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected rejected, got rejected",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "got SPEED_OUT_OF_LIMITS",
+          "name": "code",
+          "passed": true
+        },
+        {
+          "detail": "20.633 s, expected 0:20.633 (0.01 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "code": "SPEED_OUT_OF_LIMITS",
+        "length": "0:20.633",
+        "status": "rejected"
+      },
+      "instruction": "Speed up 10x",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 619,
+        "actual_s": 20.633,
+        "expected": "0:20.633",
+        "fps": "30/1"
+      },
+      "n": 3,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": "SPEED_OUT_OF_LIMITS",
+            "ops": [],
+            "parts": [
+              {
+                "code": "SPEED_OUT_OF_LIMITS",
+                "index": 0,
+                "message": "10x is outside the allowed 0.25x to 4x: pick a speed in it",
+                "status": "failed"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "10x is outside the allowed 0.25x to 4x: pick a speed in it",
+            "time_policy": "current_output",
+            "timeline_hash": "50e406e0f3a707dc74f0ee2aaac0d7ee91c5a1866f0452607efc74ef247710d4",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "Speed up 10x",
+          "status": "rejected"
+        }
+      ],
+      "status": "rejected",
+      "timeline_hash": "50e406e0f3a707dc74f0ee2aaac0d7ee91c5a1866f0452607efc74ef247710d4"
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "Changed the style of caption 'Welcome!'.",
+          "name": "summary",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "status": "applied",
+        "summary_contains": "'Welcome!'"
+      },
+      "instruction": "Make that caption red",
+      "kind": "instruction",
+      "n": 4,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "caption_id": "cap_0001",
+                "op": "style_caption",
+                "style": {
+                  "color": "red",
+                  "position": null,
+                  "size": null
+                },
+                "why": {
+                  "decided_by": null,
+                  "instruction": "Make that caption red",
+                  "matched": "caption cap_0001 'Welcome!'",
+                  "snapped_ms": null,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Changed the style of caption 'Welcome!'.",
+            "time_policy": "current_output",
+            "timeline_hash": "0b317ba8b464ab5dc8343ef9ffb982550e8d3af75e583023ecf577e5598fcebb",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "Make that caption red",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "0b317ba8b464ab5dc8343ef9ffb982550e8d3af75e583023ecf577e5598fcebb"
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "6.867 s, expected 0:06.867 (0.01 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "0:06.867",
+        "status": "applied"
+      },
+      "instruction": "Make it 3x faster",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 206,
+        "actual_s": 6.867,
+        "expected": "0:06.867",
+        "fps": "30/1"
+      },
+      "n": 5,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "den": 1,
+                "num": 3,
+                "op": "speed",
+                "src_ms": [
+                  0,
+                  11533
+                ],
+                "why": {
+                  "decided_by": null,
+                  "instruction": "Make it 3x faster",
+                  "matched": "the whole video",
+                  "snapped_ms": null,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "den": 1,
+                "num": 3,
+                "op": "speed",
+                "src_ms": [
+                  14433,
+                  23533
+                ],
+                "why": {
+                  "decided_by": null,
+                  "instruction": "Make it 3x faster",
+                  "matched": "the whole video",
+                  "snapped_ms": 2,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Sped up 0:00-0:20 to 3x (current time). New length 0:06.",
+            "time_policy": "current_output",
+            "timeline_hash": "2f852644c4daf12e2f03e8de87d680258f101a8493e3dde4f5dc6cf13c87c58f",
+            "warnings": [
+              {
+                "code": "SUB_FRAME_SEGMENT_DROPPED",
+                "message": "original 23533-23535 ms is under one frame"
+              }
+            ]
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "Make it 3x faster",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "2f852644c4daf12e2f03e8de87d680258f101a8493e3dde4f5dc6cf13c87c58f"
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "20.633 s, expected 0:20.633 (0.01 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "0:20.633",
+        "status": "applied"
+      },
+      "instruction": "undo",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 619,
+        "actual_s": 20.633,
+        "expected": "0:20.633",
+        "fps": "30/1"
+      },
+      "n": 6,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "undo",
+            "code": null,
+            "ops": [],
+            "parts": [],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Undid: Make it 3x faster.",
+            "time_policy": "current_output",
+            "timeline_hash": "0b317ba8b464ab5dc8343ef9ffb982550e8d3af75e583023ecf577e5598fcebb",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "undo",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "0b317ba8b464ab5dc8343ef9ffb982550e8d3af75e583023ecf577e5598fcebb"
+    },
+    {
+      "attempts": 1,
+      "checks": [
+        {
+          "detail": "got succeeded",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "sync.ok=True, expected_frames=619, video_frames=619, timeline out_frames=619",
+          "name": "sync",
+          "passed": true
+        }
+      ],
+      "error": null,
+      "expect": {
+        "status": "succeeded",
+        "sync": true
+      },
+      "http_status": 202,
+      "job_id": "0276cdba-6e7b-474e-a405-04b5765ed74d",
+      "kind": "render",
+      "links": {
+        "captions_ass": "http://localhost:8333/incubrix/renders/0276cdba-6e7b-474e-a405-04b5765ed74d/captions.ass",
+        "captions_srt": "http://localhost:8333/incubrix/renders/0276cdba-6e7b-474e-a405-04b5765ed74d/captions.srt",
+        "captions_vtt": "http://localhost:8333/incubrix/renders/0276cdba-6e7b-474e-a405-04b5765ed74d/captions.vtt",
+        "manifest": "http://localhost:8333/incubrix/renders/0276cdba-6e7b-474e-a405-04b5765ed74d/manifest.json",
+        "output": "http://localhost:8333/incubrix/renders/0276cdba-6e7b-474e-a405-04b5765ed74d/output.mp4"
+      },
+      "manifest": {
+        "applied_groups": [
+          "g_0001",
+          "g_0002",
+          "g_0003"
+        ],
+        "cost_estimate": {
+          "currency": "USD",
+          "estimated": true,
+          "items": [
+            {
+              "name": "stt",
+              "quantity": 0.39225,
+              "rate_usd": 0.0043,
+              "units": "audio minutes",
+              "usd": 0.001687
+            },
+            {
+              "name": "render",
+              "note": "runs on our own machine",
+              "usd": 0.0
+            },
+            {
+              "name": "llm",
+              "note": "tokens per instruction are not tracked here",
+              "usd": null
+            }
+          ],
+          "note": "Estimate only. The speech-to-text rate is a setting (STT_USD_PER_MINUTE): the default is the per-minute charge our own nova-2 request was billed on 2026-10-18, which equals the pre-recorded Nova-3 monolingual rate on deepgram.com/pricing. Language-model tokens are not tracked by the render job.",
+          "total_usd": 0.001687
+        },
+        "files": {
+          "captions_ass": "renders/0276cdba-6e7b-474e-a405-04b5765ed74d/captions.ass",
+          "captions_srt": "renders/0276cdba-6e7b-474e-a405-04b5765ed74d/captions.srt",
+          "captions_vtt": "renders/0276cdba-6e7b-474e-a405-04b5765ed74d/captions.vtt"
+        },
+        "job_id": "0276cdba-6e7b-474e-a405-04b5765ed74d",
+        "models": {
+          "embeddings": {
+            "model": null,
+            "provider": null,
+            "reason": "not used before Task 7.1"
+          },
+          "ffmpeg": {
+            "version": "ffmpeg version 7.1.5-0+deb13u1"
+          },
+          "llm": {
+            "fallback_model": "openai/gpt-oss-20b",
+            "model": "openai/gpt-oss-120b",
+            "provider": "groq",
+            "version": "openai/gpt-oss-120b"
+          },
+          "stt": {
+            "model": "nova-2",
+            "provider": "deepgram",
+            "version": "nova-2"
+          }
+        },
+        "output": {
+          "bytes": 13603695,
+          "frames": 619,
+          "key": "renders/0276cdba-6e7b-474e-a405-04b5765ed74d/output.mp4",
+          "sha256": "bb64da3cc621bee39ed6f768c7d98897696a4d26b01365ec399262ca527b467c"
+        },
+        "rights": {
+          "models": [
+            {
+              "kind": "speech-to-text",
+              "licence": "Commercial service, not open source (https://deepgram.com/terms): we keep ownership of our content and its output; training on submitted content is opted out per request",
+              "name": "nova-2",
+              "provider": "deepgram"
+            },
+            {
+              "kind": "language model (instruction parser)",
+              "licence": "Model weights: Apache-2.0 (openai/gpt-oss family). API use: Groq Services Agreement (https://console.groq.com/docs/legal/services-agreement)",
+              "name": "openai/gpt-oss-120b",
+              "provider": "groq"
+            },
+            {
+              "kind": "language model (fallback)",
+              "licence": "Model weights: Apache-2.0 (openai/gpt-oss family). API use: Groq Services Agreement (https://console.groq.com/docs/legal/services-agreement)",
+              "name": "openai/gpt-oss-20b",
+              "provider": "groq"
+            },
+            {
+              "kind": "media tool",
+              "licence": "LGPL-2.1+; GPL-2+ when built with GPL components (Debian's build)",
+              "name": "ffmpeg",
+              "provider": "local"
+            }
+          ],
+          "music": [],
+          "source_video": {
+            "consent": "n/a (me)",
+            "declared": true,
+            "licence": "own recording"
+          }
+        },
+        "schema": "render-manifest/1",
+        "settings": {
+          "audio": {
+            "codec": "aac",
+            "effects_sample_rate": 48000
+          },
+          "music_seeds": {},
+          "preset": "social",
+          "preview_720p": false,
+          "video": {
+            "codec": "libx264",
+            "crf": 18,
+            "pix_fmt": "yuv420p",
+            "preset": "veryfast"
+          }
+        },
+        "sync": {
+          "audio_length_diff_frames": -0.01,
+          "av_offset_frames": 0.0,
+          "expected_frames": 619,
+          "length_diff_frames": 0.01,
+          "limit_frames": 1,
+          "ok": true,
+          "video_frames": 619,
+          "video_length_diff_frames": 0
+        },
+        "timeline_hash": "0b317ba8b464ab5dc8343ef9ffb982550e8d3af75e583023ecf577e5598fcebb",
+        "timings_ms": {
+          "fetch": 3368,
+          "prepare": 20971,
+          "render": 10237,
+          "sync_check": 6464,
+          "total": 42434,
+          "upload": 1135
+        },
+        "video_id": "v_dfbb78f90e5e1b36",
+        "warnings": [
+          {
+            "code": "VFR_NORMALISED",
+            "message": "a constant-rate copy was rendered"
+          }
+        ]
+      },
+      "n": 7,
+      "passed": true,
+      "path": "202",
+      "polls": 43,
+      "render": {
+        "preset": "social",
+        "source_consent": "n/a (me)",
+        "source_licence": "own recording"
+      },
+      "status": "succeeded",
+      "sync": {
+        "audio_length_diff_frames": -0.01,
+        "av_offset_frames": 0.0,
+        "expected_frames": 619,
+        "length_diff_frames": 0.01,
+        "limit_frames": 1,
+        "ok": true,
+        "video_frames": 619,
+        "video_length_diff_frames": 0
+      }
+    }
+  ],
+  "video": "sessions/../samples/me_short.mp4",
+  "video_id": "v_dfbb78f90e5e1b36"
+}

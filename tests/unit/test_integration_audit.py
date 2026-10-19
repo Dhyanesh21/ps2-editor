@@ -96,15 +96,19 @@ def test_the_marks_claimed_add_up() -> None:
     assert int(claimed.group(1)) == sum(MARKS[p.status] for p in audit_points())
 
 
-def test_the_batch_runner_is_marked_no_and_the_audit_says_why() -> None:
+def test_the_batch_runner_claim_cites_the_runner_and_its_tests() -> None:
     i10 = next(p for p in audit_points() if p.ident == "I10")
 
-    assert i10.status == "No" and "runner" in i10.text
+    assert i10.status == "Yes" and "python -m runner" in i10.text
+    assert any(ref.startswith("tests/unit/test_runner_") and "::" in ref for ref in i10.refs)
 
 
-def test_the_audit_cannot_say_no_runner_once_a_runner_exists() -> None:
-    """When `runner/` appears, I10 must be re-judged against the form, not left at No."""
-    assert not (ROOT / "runner").exists(), "a runner now exists: re-audit I10 and update this"
+def test_the_batch_runner_claim_matches_the_runner() -> None:
+    """Re-judged in Phase 6 when `runner/` appeared: I10 may claim a runner only while one exists."""
+    i10 = next(p for p in audit_points() if p.ident == "I10")
+    exists = (ROOT / "runner" / "__main__.py").exists()
+
+    assert (i10.status != "No") == exists
 
 
 def test_background_jobs_stay_partial_while_a_large_upload_is_stored_inline() -> None:

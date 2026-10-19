@@ -1,0 +1,31 @@
+# Second 1-speaker session (C3) on Clip C: samples/me_short.mp4, my own recording.
+# 23.533 s after intake (VFR phone video normalised to 30 fps: 706 frames). Word times are from
+# its nova-2 transcript, tests/fixtures/deepgram_sample.json.
+#
+#   1  caption on "welcome to the channel" (words at 8.16 s)            706 frames = 0:23.533
+#   2  "pricing" is in 2 sentences -> question; "the first one" is
+#      "Today, we'll talk about pricing, uh, very briefly."
+#      11.520-14.420 s = 2.900 s = 87 frames                          706 - 87  = 619 = 0:20.633
+#   3  10x is outside 0.25x-4x: rejected, nothing changes                            619
+#   4  restyle the caption                                                           619
+#   5  3x over the whole 619 frames                       619 / 3 = 206.33 -> 206 = 0:06.867
+#   6  undo reverses step 5                                                          619 = 0:20.633
+#   7  render: the manifest's sync check passes against the 619-frame timeline
+name: clip_c_short
+video: ../samples/me_short.mp4
+steps:
+  - instruction: "Add a caption 'Welcome!' when I say welcome to the channel"
+    expect: {status: applied, length: "0:23.533"}
+  - instruction: "Cut the part about pricing"
+    answer: "the first one"
+    expect: {status: applied, length: "0:20.633"}
+  - instruction: "Speed up 10x"
+    expect: {status: rejected, code: SPEED_OUT_OF_LIMITS, length: "0:20.633"}
+  - instruction: "Make that caption red"
+    expect: {status: applied, summary_contains: "'Welcome!'"}
+  - instruction: "Make it 3x faster"
+    expect: {status: applied, length: "0:06.867"}
+  - instruction: "undo"
+    expect: {status: applied, length: "0:20.633"}
+  - render: {preset: social, source_licence: "own recording", source_consent: "n/a (me)"}
+    expect: {status: succeeded, sync: true}

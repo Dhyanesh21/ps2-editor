@@ -20,6 +20,37 @@ placeholder in `.env.example`, which is public: set your own in `.env` for anyth
 try-out; an empty token refuses everyone). `/health` and `/ready` are open. `make test` blanks the provider keys, so
 it never calls a paid service, and it fails (instead of skipping) when storage or ffmpeg is missing.
 
+## Session runner (batch mode)
+
+```
+python -m runner sessions/worked_example.yaml --base-url http://localhost:8000   # one session
+python -m runner sessions/ --base-url http://localhost:8000                      # every .yaml in a folder
+```
+
+A session file is a video and a list of steps, run in order against the API:
+
+```yaml
+name: worked_example                 # also the result folder's name
+video: ../samples/me_1speaker.mp4    # relative to this file
+steps:
+  - instruction: "Remove the part about pricing"
+    answer: "the second one"         # sent only if the step asks a question
+    expect: {status: applied, length: "3:11.333"}   # length: the timeline, to within 1 frame
+  - render: {preset: podcast}
+    expect: {status: succeeded, sync: true}         # the manifest's sync check, against the timeline
+```
+
+`expect` also takes `code` (a rejection's code) and `summary_contains`. Every result of a run goes to
+one folder, `results/<run_id>/` (or `--out`): `<session>/results.json` and `timeline.json` per
+session, and one `summary.json`. Each POST carries an `Idempotency-Key` (`<run_id>:<session>:<step>:<kind>`,
+so a retry inside a run is safe and a new run does the work again) and an `X-Correlation-Id`
+(`<run_id>:<session>:<step>`) for finding the run in the logs. A 200 is the answer; a 202 is polled at
+`GET /api/v1/jobs/{id}`. A busy language model (`PROVIDER_UNAVAILABLE`) is waited out (`--busy-wait-s`,
+default 30) and sent again. The runner's own failures (`RUNNER_TIMEOUT`, `RUNNER_UNREACHABLE`,
+`RUNNER_HTTP_ERROR`, `RUNNER_VIDEO_UNREADABLE`, `RUNNER_BAD_SESSION_FILE`,
+`RUNNER_MANIFEST_UNREADABLE`, `RUNNER_UNEXPECTED_STATUS`) appear only in its results, never from the
+API, so they are not in the table below.
+
 ## Error codes
 
 Codes are UPPER_SNAKE_CASE. Add every new code to this table.

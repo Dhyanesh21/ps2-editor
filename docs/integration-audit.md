@@ -3,7 +3,7 @@
 Each point below is the Submission Form's own wording (sheet 4, "Integration Standard - 2 marks each (20)"), then the status and what backs it. Yes = 2, Partial = 1, No = 0.
 `tests/unit/test_integration_audit.py` checks that every file and test named here exists, that the marks add up, and that the wording is the form's. It does not judge whether the evidence is enough: that is for the reader.
 
-**Marks claimed: 16 / 20**
+**Marks claimed: 18 / 20**
 
 ### I1 — One-command start and test
 > docker compose up starts the service and everything it needs (database, storage, local test servers). One command runs all tests (unit, integration and at least one end-to-end) with no API keys. A .env.example lists every setting.
@@ -209,14 +209,19 @@ Remaining gaps (not fixed here): record the speech provider, model and real vers
 ### I10 — Batch runner
 > A command-line tool that runs a folder or file of test inputs against the API and writes all results to one folder. We use this to test every submission the same way.
 
-**Status: No**
+**Status: Yes**
 
-Contract, clause by clause:
+Re-judged in Phase 6 when `runner/` was added (2026-10-19). Contract, clause by clause:
 
 | Clause | Verdict | Evidence |
 |---|---|---|
-| A command-line tool | **Not met** | There is no `runner/` package: `python3 -m runner --help` answers "No module named runner" (checked 2026-10-19), `pyproject.toml` defines no console script, and `CLAUDE.md` lists `python -m runner sessions/worked_example.yaml` as the planned command. |
-| ... that runs a folder or file of test inputs against the API | **Not met** | no `sessions/` folder of inputs exists either |
-| ... and writes all results to one folder | **Not met** | nothing writes such a folder |
+| A command-line tool | Met | `python -m runner <session.yaml \| folder> --base-url URL [--out results/<run_id>/]` (`runner/__main__.py`); exit 0 only when every session passes. Token from `--token`, `API_TOKEN` or `.env`, never printed or written to results |
+| ... that runs a folder or file of test inputs | Met | a session file is a video and its steps (instruction, optional `answer:`, expected status, code, length, render sync); a folder runs every `.yaml` in name order: `tests/unit/test_runner_session.py::test_a_folder_runs_every_yaml_in_name_order`, `tests/unit/test_runner_session.py::test_a_bad_session_file_names_the_field_that_is_wrong` |
+| ... against the API | Met | every POST (upload, session, instruction, answer, render) goes through one helper that takes the 200 answer or polls the 202 job, with `Idempotency-Key` and `X-Correlation-Id` on POSTs only: `tests/unit/test_runner_follow.py::test_a_202_is_polled_until_succeeded_and_the_result_is_the_answer`, `tests/unit/test_runner_follow.py::test_a_render_202_ends_with_the_job_view_and_its_links`, `tests/unit/test_runner_follow.py::test_post_carries_idempotency_key_and_correlation_id_and_polls_carry_neither`; against the real app in-process, whichever path each step takes: `tests/unit/test_runner_against_api.py::test_the_same_step_either_way_gives_the_same_final_answer`, `tests/unit/test_runner_against_api.py::test_the_worked_example_session_renders_and_passes_sync` |
+| ... and writes all results to one folder | Met | `<out>/<session>/results.json` and `<out>/<session>/timeline.json` for every session and one `<out>/summary.json`: `tests/unit/test_runner_session.py::test_every_result_of_a_run_lands_in_one_folder` |
+| We use this to test every submission the same way | Met, with a limit | Live run of the whole `sessions/` folder against the compose stack (real worker, Postgres, SeaweedFS, Deepgram and the language model), all three sessions passing, results copied to `testpack/phase6/live_folder/` |
 
-The runner is deliberately deferred to Phase 6, so I10 stays No for this assessment phase. `tests/unit/test_integration_audit.py::test_the_batch_runner_is_marked_no_and_the_audit_says_why` and `tests/unit/test_integration_audit.py::test_the_audit_cannot_say_no_runner_once_a_runner_exists` keep this honest: the second fails as soon as a `runner/` directory appears, so the point must be re-judged against the form.
+Caveats:
+- The inputs must be in our session format (`sessions/*.yaml`, documented in the README); a submission's own test inputs in another format would need converting.
+- The language model's free tier allows about 3 parses a minute. A busy model comes back as a rejected `PROVIDER_UNAVAILABLE` answer, which the runner waits out and sends again under a new key (`tests/unit/test_runner_session.py::test_a_busy_language_model_is_waited_out_and_sent_again_with_a_new_key`); a long batch is slow, not wrong.
+- `tests/unit/test_integration_audit.py::test_the_batch_runner_claim_matches_the_runner` keeps the claim tied to the code: I10 can claim a runner only while `runner/__main__.py` exists.

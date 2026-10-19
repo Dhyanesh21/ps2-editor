@@ -1,0 +1,36 @@
+# Multi-speaker session (C3) on the AMI Meeting Corpus, meeting ES2002a: 4 speakers, 1248.28 s at
+# 25 fps (31207 frames). Not our own recording: CC BY 4.0, attribution to the AMI corpus
+# (samples/ami/CCBY4.0.txt, SOURCES.md). Word times are from its nova-2 transcript,
+# tests/fixtures/deepgram_ami_es2002a.json (speaker 1 chairs; 0, 2 and 3 introduce themselves
+# at 77-89 s).
+#
+#   1  caption on "this is the kickoff meeting" (speaker 1, from 56.25 s)    31207 frames = 20:48.28
+#   2  cut original 0-56 s (setting up the projector) = 1400 frames  31207 - 1400 = 29807 = 19:52.28
+#   3  "price" is in 4 sentences -> question; "the first one" is speaker 1's
+#      "So fifty percent of the selling price." 491.865-494.845 s = 2.980 s = 74.5 frames;
+#      the cut snaps inward to 491.880-494.840 s = 2.960 s = 74 frames   29807 - 74 = 29733 = 19:49.32
+#   4  current 2:00-3:00 (1500 frames) at 2x saves 750                  29733 - 750 = 28983 = 19:19.32
+#   5  undo reverses step 4                                                          29733 = 19:49.32
+#   6  restyle the caption: no length change                                         29733 = 19:49.32
+#   7  render: the manifest's sync check passes against the 29733-frame timeline
+name: ami_four_speakers
+video: ../samples/ami_ES2002a.mp4
+steps:
+  - instruction: "Add a caption 'Kickoff meeting' when they say this is the kickoff meeting"
+    expect: {status: applied, length: "20:48.28"}
+  - instruction: "Cut the first 56 seconds"
+    expect: {status: applied, length: "19:52.28"}
+  - instruction: "Remove the part about the price"
+    answer: "the first one"
+    expect: {status: applied, length: "19:49.32"}
+  - instruction: "Speed up 2:00 to 3:00 by 2x"
+    expect: {status: applied, length: "19:19.32"}
+  - instruction: "undo"
+    expect: {status: applied, length: "19:49.32"}
+  - instruction: "Make that caption red"
+    expect: {status: applied, length: "19:49.32", summary_contains: "'Kickoff meeting'"}
+  - render:
+      preset: podcast
+      source_licence: "CC BY 4.0, AMI Meeting Corpus ES2002a"
+      source_consent: "public research corpus released under that licence"
+    expect: {status: succeeded, sync: true}

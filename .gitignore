@@ -13,3 +13,6 @@ LEARNING.md
 samples/
 samples/
 docs/HANDOFF.md
+
+# runner output (python -m runner, scripts/determinism.sh)
+results/
