@@ -630,3 +630,53 @@ def test_edit_ref_skips_switched_off_groups() -> None:
 def test_edit_ref_it_with_one_edit() -> None:
     history = named_history(("cut the intro", [cut(0, 5_000)]))
     assert edit("that", history) == "g_0001"
+
+
+# ---- "the intro" when no edit says so: the cut that took the beginning (brief step 5) ----
+def brief_edits() -> History:
+    """The brief's history before step 5: no instruction mentions 'intro'."""
+    return named_history(
+        ("Add a caption 'Welcome!' when I say welcome to the channel", [caption(1, 1, 5, "Hi")]),
+        ("Cut the first 30 seconds", [cut(0, 30_000)]),
+        ("Remove the part about pricing", [cut(40_000, 42_000)]),
+        ("Speed up from 1:00 to 1:30 by 2x", [speed(45_000, 55_000, 2)]),
+    )
+
+
+@pytest.mark.parametrize("hint", ["the intro", "the beginning", "the start", "the opening"])
+def test_the_intro_is_the_cut_that_starts_at_the_beginning(hint: str) -> None:
+    assert edit(hint, brief_edits()) == "g_0002"
+
+
+def test_the_intro_with_no_cut_at_the_beginning_is_nothing_to_target() -> None:
+    history = named_history(
+        ("Remove the part about pricing", [cut(40_000, 42_000)]),
+        ("Speed up the start by 2x", [speed(0, 10_000, 2)]),  # a speed-up removes nothing
+    )
+    with pytest.raises(LanguageError) as error:
+        edit("the intro", history)
+    assert error.value.code == "NOTHING_TO_TARGET"
+
+
+def test_an_intro_cut_already_put_back_is_not_meant_again() -> None:
+    with pytest.raises(LanguageError) as error:
+        edit("the intro", toggle_off(brief_edits(), "g_0002"))
+    assert error.value.code == "NOTHING_TO_TARGET"
+
+
+def test_an_edit_that_names_the_intro_wins_over_the_cut_at_the_beginning() -> None:
+    history = named_history(
+        ("Cut the first 30 seconds", [cut(0, 30_000)]),
+        ("Cut the intro music", [cut(40_000, 45_000)]),
+    )
+    assert edit("the intro", history) == "g_0002"
+
+
+def test_two_cuts_at_the_beginning_ask_which() -> None:
+    history = named_history(
+        ("Cut the first 5 seconds", [cut(0, 5_000)]),
+        ("Remove 0:00-0:20 of the original", [cut(0, 20_000)]),
+    )
+    question = edit("the intro", history)
+    assert isinstance(question, Clarification)
+    assert [o.option_id for o in question.options] == ["o_g_0001", "o_g_0002"]

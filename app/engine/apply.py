@@ -67,6 +67,7 @@ from app.engine.models import (
     TimelineWarning,
     TopicTarget,
     TranscriptView,
+    VagueTarget,
 )
 from app.engine.replay import replay
 from app.engine.resolver import format_time, resolve_edit_ref, resolve_intent
@@ -217,6 +218,8 @@ def _action(
         group_id, template, action = history.undone[-1].group_id, REDID, "redo"
     else:
         target = intent.target if intent.target is not None else EditRef(hint="that edit")
+        if isinstance(target, VagueTarget):  # only past edits can be put back: the hint names one
+            target = EditRef(hint=target.hint)
         if not isinstance(target, EditRef):
             raise LanguageError(
                 "UNSUPPORTED", "Say which edit to put back, for example 'that edit'"

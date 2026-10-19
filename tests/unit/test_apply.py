@@ -26,6 +26,7 @@ from app.engine.models import (
     Style,
     TimeTarget,
     TopicTarget,
+    VagueTarget,
     WholeVideo,
     WordsTarget,
 )
@@ -167,6 +168,46 @@ def test_restore_switches_off_the_group_it_names() -> None:
     assert (answer.status, answer.action) == ("applied", "restore")
     assert answer.summary == "Restored: Remove 0:10-0:20."
     assert len(state.history.groups) == 1 and not state.history.groups[0].enabled
+
+
+def test_put_the_intro_back_restores_the_cut_at_the_beginning() -> None:
+    """Brief step 5: no instruction says 'intro'; the cut that took the beginning is meant."""
+    history = add_group(History(), "Add a caption 'Hi' at 0:05", [caption(1, 1, 5, "Hi")])
+    history = add_group(history, "Cut the first 30 seconds", [cut(0, 30_000)])
+    history = add_group(history, "Speed up 0:40 to 0:50 by 2x", [speed(40_000, 50_000, 2)])
+    script = {"Actually, put the intro back": one(op="restore", target=EditRef(hint="the intro"))}
+    answer, state = run("Actually, put the intro back", make_state(history), script)
+    assert (answer.status, answer.action) == ("applied", "restore")
+    assert answer.summary == "Restored: Cut the first 30 seconds."
+    assert [g.enabled for g in state.history.groups] == [True, False, True]
+
+
+def brief_history_before_step_5() -> History:
+    history = add_group(History(), "Add a caption 'Hi' at 0:05", [caption(1, 1, 5, "Hi")])
+    history = add_group(history, "Cut the first 30 seconds", [cut(0, 30_000)])
+    return add_group(history, "Speed up 0:40 to 0:50 by 2x", [speed(40_000, 50_000, 2)])
+
+
+def test_a_restore_with_a_vague_hint_resolves_the_hint_like_an_edit_ref() -> None:
+    """The exact parse the live model returned for brief step 5 (Phase 6 run, 2026-10-19).
+
+    A restore can only put back a past edit, so whatever phrase the model files the target
+    under, it names one: our code resolves it, the model's choice of kind does not matter.
+    """
+    text = "Actually, put the intro back"
+    script = {text: one(op="restore", target=VagueTarget(hint="the intro"))}
+    answer, state = run(text, make_state(brief_history_before_step_5()), script)
+    assert (answer.status, answer.action) == ("applied", "restore")
+    assert answer.summary == "Restored: Cut the first 30 seconds."
+    assert [g.enabled for g in state.history.groups] == [True, False, True]
+
+
+def test_a_restore_aimed_at_a_time_is_still_refused() -> None:
+    text = "put back 0:10"
+    script = {text: one(op="restore", target=at("0:10"))}
+    answer, state = run(text, make_state(brief_history_before_step_5()), script)
+    assert (answer.status, answer.code) == ("rejected", "UNSUPPORTED")
+    assert state.history == brief_history_before_step_5()
 
 
 def test_restore_with_several_edits_asks_which() -> None:

@@ -652,6 +652,7 @@ def resolve_intent(
 
 _ORDINALS = {"first": 0, "second": 1, "third": 2, "fourth": 3, "fifth": 4}
 _LATEST = {"last", "latest", "previous", "recent"}
+_BEGINNING = {"intro", "beginning", "start", "opening"}  # "put the intro back"
 _NOT_CONTENT = {
     "the", "a", "an", "that", "this", "it", "my", "one", "ones", "edit", "edits", "change",
     "changes", "again", "please", "of", "to", "i", "me",
@@ -670,7 +671,9 @@ def resolve_edit_ref(
 
     Only switched-on groups can be meant (restore switches one off). Position words (last,
     first, second) win; otherwise the content words of the hint are looked up in each group's
-    instruction and in what its operations matched. Several matches become a Clarification.
+    instruction and in what its operations matched. When no group's words match, 'the intro' /
+    'the beginning' means a group that cut the start of the video. Several matches become a
+    Clarification.
     """
     groups = sorted((g for g in history.groups if g.enabled), key=lambda g: g.seq)
     if not groups:
@@ -697,6 +700,8 @@ def resolve_edit_ref(
             for option_id, label, g in options
             if content & set(_group_words(g))
         ]
+        if not matched and content & _BEGINNING:
+            matched = [(oid, label, g) for oid, label, g in options if _cuts_the_beginning(g)]
         if not matched:
             raise _fail("NOTHING_TO_TARGET", f"No edit mentions '{target.hint}'")
     else:  # "that", "it": the only edit, or ask
@@ -708,6 +713,17 @@ def resolve_edit_ref(
         options=[Option(option_id=oid, label=label) for oid, label, _ in matched],
         part_index=part_index,
     )
+
+
+def _cuts_the_beginning(group: EditGroup) -> bool:
+    """Did this group remove the start of the video?
+
+    Brief step 5: "put the intro back" after "Cut the first 30 seconds". Ops store ORIGINAL
+    milliseconds (`OpCut.src_ms`), so the group itself is enough: no replay is needed.
+    """
+    # Only cuts remove video (keep_only is stored as OpCuts too); a speed-up of the start does
+    # not take the intro away. Exactly 0 ms: a cut from the start cannot snap any earlier.
+    return any(isinstance(op, OpCut) and op.src_ms[0] == 0 for op in group.ops)
 
 
 def _group_words(group: EditGroup) -> list[str]:
