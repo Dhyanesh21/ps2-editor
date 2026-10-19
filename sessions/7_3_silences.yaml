@@ -1,0 +1,26 @@
+# A3b on Clip A (samples/me_1speaker.mp4): silences over N are shortened to 250 ms, a protected
+# pause survives, and protecting a pause that was already shortened only protects it from now on.
+#
+# A pause is a gap between words still playing (ADR-0012), not the silencedetect map: that map
+# splits the pause after "...the one you actually use." in two (a 21 ms blip at 189.8 s) and
+# calls the quiet "Um" at 9.9 s silent. Word gaps over 5 s on Clip A's stored words:
+#   after "...every single time."          97.750-107.275 s  9.53 s  "that was a long pause"
+#   after "The best tool is ... use."     ~187.5-192.85 s    5.34 s
+#
+#   1  protect the pause after "the best tool is the one you actually use": no length change
+#                                                                               6684 frames = 3:42.8
+#   2  shorten over 5 s: only the 9.53 s pause; 125 ms kept each side, edges snapped to frames:
+#      cut 97867-107167 = 279 frames (225 ms are left, within one frame of 250).
+#      The protected 5.34 s pause is kept and reported (PAUSE_PROTECTED)    6405 = 3:33.5
+#   3  protect the pause after "every single time": it was shortened in step 2, so it is only
+#      protected from now on (PAUSE_ALREADY_SHORTENED), nothing is un-cut     6405 = 3:33.5
+#      (worked out with the engine on Clip A's stored words, 2026-10-19)
+name: 7_3_silences
+video: ../samples/me_1speaker.mp4
+steps:
+  - instruction: "Keep the pause after 'the best tool is the one you actually use'"
+    expect: {status: applied, length: "3:42.8", summary_contains: "Protected the 5.34 s pause after 'use'"}
+  - instruction: "Shorten every silence longer than 5 seconds"
+    expect: {status: applied, length: "3:33.5", summary_contains: "pause after 'use': it is protected."}
+  - instruction: "Keep the pause after 'every single time'"
+    expect: {status: applied, length: "3:33.5", summary_contains: "was already shortened by"}

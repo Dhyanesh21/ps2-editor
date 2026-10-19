@@ -52,6 +52,10 @@ Rules:
 - music: background music under the whole video; music_source "generated" unless the user gives
   a file. "the music" as a target is music_ref ("remove the music" is restore with music_ref).
 - remove_fillers: "remove the ums", "cut the filler words": target null (the whole video).
+- remove_silences: "shorten the pauses", "cut the dead air", "silences longer than 2 seconds":
+  target null; min_silence_s is the length the user said in seconds (2), else null.
+- protect_pause: "keep the pause after I say thanks": target is the words the pause comes after
+  (words "thanks"), or a time phrase for "keep the pause at 1:20".
 - keep: for undo/redo/restore only, when the user says "but keep the music": keep is music_ref.
 - Use null for every field that does not apply. The context lists the current captions and edits so
   you can tell what "that caption" or "the intro edit" refers to.

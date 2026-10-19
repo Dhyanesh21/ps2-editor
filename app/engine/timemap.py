@@ -48,6 +48,14 @@ def _out_end_ms(seg: Segment, fps: Fraction) -> int:
     return frame_to_ms(seg.out_out_frame, fps)
 
 
+def segment_out_ms(seg: Segment, src_ms: int, fps: Fraction) -> int:
+    """Where original moment `src_ms` plays inside THIS segment, in output ms. Unlike
+    source_to_output, the segment's own end maps to its end, not to the next segment."""
+    return _out_start_ms(seg, fps) + _out_offset(
+        src_ms - seg.src_in_ms, seg.speed.num, seg.speed.den
+    )
+
+
 def source_to_output(src_ms: int, timeline: Timeline) -> list[int]:
     """Where an original moment plays, in output ms. Empty if it was cut.
 

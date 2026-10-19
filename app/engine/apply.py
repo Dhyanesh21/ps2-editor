@@ -59,6 +59,7 @@ from app.engine.models import (
     Operation,
     OpMusic,
     OpMute,
+    OpProtect,
     OpReorder,
     OpSpeed,
     OpStyle,
@@ -79,11 +80,15 @@ from app.engine.resolver import (
     FILLER_NEXT_TO_BLEEP,
     FILLER_QUESTION,
     FILLER_TOO_SHORT,
+    PAUSE_ALREADY_SHORTENED,
+    PAUSE_PROTECTED,
+    SILENCE_RULE,
     clip,
     filler_items,
     filler_scan,
     format_time,
     music_groups,
+    protected_pauses,
     resolve_edit_ref,
     resolve_intent,
     resolve_music_ref,
@@ -110,6 +115,15 @@ FILLER_SKIPPED = {
     FILLER_NEXT_TO_BLEEP: "Kept '{text}' at {at}: it touches a bleeped word.",
     FILLER_TOO_SHORT: "Kept '{text}' at {at}: it is shorter than one frame.",
 }
+SILENCE_ONE = "Shortened {what} to 250 ms. "
+SILENCE_MANY = "Shortened {n} pauses to 250 ms. "
+PROTECTED_ONE = "Protected {what}. "
+PROTECTED_MANY = "Protected {n} pauses. "
+PAUSE_KEPT = "Kept {what}: it is protected."
+ALREADY_SHORTENED = (
+    "{what} was already shortened by '{instruction}'. It is protected from now on; restore that "
+    "edit to get the full pause back."
+)
 MUSIC_ADDED = "Added generated background music (seed {seed}). "
 CAPTION_ADDED = "Added caption '{text}'{where} ({basis}). "
 STYLE_CHANGED = "Changed the style of caption '{text}'. "
@@ -382,6 +396,7 @@ def _edit(
     group_id = history.groups[-1].group_id
     notes = _basis_notes(instruction, deps, policy, group_id)
     notes += _skip_notes(parse, timeline, state.view, group_id)
+    notes += _pause_notes(parse, carried, timeline, state, group_id)
     return _applied(
         state,
         history,
@@ -506,6 +521,42 @@ def _skip_notes(
     ]
 
 
+def _pause_notes(
+    parse: ParseResult,
+    ops: Sequence[Operation],
+    timeline: Timeline,
+    state: SessionState,
+    group_id: str,
+) -> list[TimelineWarning]:
+    """Pauses shortening skipped because they are protected, and pauses protected only after an
+    earlier edit shortened them (protection never un-cuts: the user is told how to get it back)."""
+    notes = [
+        TimelineWarning(
+            code=PAUSE_PROTECTED, message=PAUSE_KEPT.format(what=what), group_id=group_id
+        )
+        for intent in parse.intents
+        if intent.op == "remove_silences"
+        for what in protected_pauses(intent, timeline, state.view, state.history)
+    ]
+    shortening = [
+        (group.instruction, op.src_ms)
+        for group in enabled_groups(state.history)
+        for op in group.ops
+        if isinstance(op, OpCut) and (op.why.decided_by or "").startswith(SILENCE_RULE)
+    ]
+    for op in ops:
+        if not isinstance(op, OpProtect):
+            continue
+        hit = [said for said, (a, b) in shortening if a < op.src_ms[1] and op.src_ms[0] < b]
+        if hit:
+            what = op.why.matched or "That pause"
+            message = ALREADY_SHORTENED.format(what=what[0].upper() + what[1:], instruction=hit[-1])
+            notes.append(
+                TimelineWarning(code=PAUSE_ALREADY_SHORTENED, message=message, group_id=group_id)
+            )
+    return notes
+
+
 def _rejected(
     state: SessionState,
     now: str,
@@ -622,13 +673,16 @@ def _summarise(
     text = ""
     all_cuts = [op for op in ops if isinstance(op, OpCut)]
     fillers = [op for op in all_cuts if _is_filler(op)]
-    cuts = [op.src_ms for op in all_cuts if not _is_filler(op)]
+    pauses = [op for op in all_cuts if (op.why.decided_by or "").startswith(SILENCE_RULE)]
+    cuts = [op.src_ms for op in all_cuts if op not in fillers and op not in pauses]
     if cuts:
         text += _range_sentence(spans(cuts), CUT_ONE, CUT_MANY, basis)
     if fillers:
         removed = ", ".join(sorted({_plain(op.why.matched or "") for op in fillers}))
         template = FILLERS_MANY if len(fillers) > 1 else FILLERS_ONE
         text += template.format(n=len(fillers), words=removed)
+    text += _counted(pauses, SILENCE_ONE, SILENCE_MANY)
+    text += _counted([op for op in ops if isinstance(op, OpProtect)], PROTECTED_ONE, PROTECTED_MANY)
     by_factor: dict[Fraction, list[Piece]] = {}
     for op in ops:
         if isinstance(op, OpSpeed):
@@ -661,6 +715,14 @@ def _summarise(
     if all_cuts or by_factor:
         text += NEW_LENGTH.format(length=format_time(after.duration.ms))
     return text.strip()
+
+
+def _counted(ops: Sequence[OpCut | OpProtect], one: str, many: str) -> str:
+    """One sentence for pauses: one op per piece, so they are counted by what they matched."""
+    named = list(dict.fromkeys(op.why.matched or "" for op in ops))
+    if not named:
+        return ""
+    return one.format(what=named[0]) if len(named) == 1 else many.format(n=len(named))
 
 
 def _is_filler(op: OpCut) -> bool:

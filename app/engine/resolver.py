@@ -31,11 +31,11 @@ import hashlib
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from fractions import Fraction
 from typing import Literal
 
-from app.engine.history import History
+from app.engine.history import History, enabled_groups
 from app.engine.models import (
     Anchor,
     CaptionRef,
@@ -49,6 +49,7 @@ from app.engine.models import (
     Operation,
     OpMusic,
     OpMute,
+    OpProtect,
     OpReorder,
     OpSpeed,
     OpStyle,
@@ -70,6 +71,7 @@ from app.engine.timemap import (
     frame_to_ms,
     ms_to_frame,
     output_to_source,
+    segment_out_ms,
     source_to_output,
 )
 from app.engine.validator import LanguageError
@@ -83,7 +85,7 @@ _LABEL_CHARS = 60
 _SIZES = ("s", "m", "l", "xl")
 _HANDLED = {
     "cut", "keep_only", "speed", "mute", "bleep", "reorder", "caption", "style_caption", "music",
-    "remove_fillers",
+    "remove_fillers", "remove_silences", "protect_pause",
 }  # fmt: skip
 MUSIC_GAIN_DB = -18.0  # generated background music sits well under speech
 MUSIC_DUCK_DB = -12.0  # and dips a further 12 dB while someone talks
@@ -924,6 +926,163 @@ def _filler_ops(
     return ops
 
 
+# ---------------- pauses (A3b) ----------------
+SHORT_PAUSE_MS = 250  # CLAUDE.md: silences are shortened to 250 ms
+DEFAULT_MIN_SILENCE_MS = 1000  # "shorten the silences" with no length: pauses over 1 s
+SILENCE_RULE = "rule:silence_over_"  # + "<ms>ms": the decided_by of a shortening cut
+PAUSE_PROTECTED = "PAUSE_PROTECTED"  # warning: a pause over N was kept, it is protected
+PAUSE_ALREADY_SHORTENED = "PAUSE_ALREADY_SHORTENED"  # warning: protected after it was shortened
+
+
+@dataclass(frozen=True)
+class _Pause:
+    """A stretch of the CURRENT edit where no word plays, between two words that do."""
+
+    after: int  # index of the last word before it
+    out: tuple[int, int]  # current output ms
+    pieces: tuple[Piece, ...]  # the original ms that play there, one piece per segment
+
+
+def seconds(ms: int) -> str:
+    """3000 -> '3', 1500 -> '1.5', 9525 -> '9.53' (display only, half up like every rounding)."""
+    shown = (Decimal(ms) / 1000).quantize(Decimal("0.01"), ROUND_HALF_UP)
+    return f"{shown}".rstrip("0").rstrip(".")
+
+
+def _pause_text(ctx: _Ctx, after: int, length: int) -> str:
+    said = ctx.view.words[after].text.strip(",.!?;:\"'")
+    return f"the {seconds(length)} s pause after '{said}'"
+
+
+def _pauses(ctx: _Ctx) -> list[_Pause]:
+    """Every gap between words still playing, in output order. Measured on the output, so a
+    pause that a cut filler joined to another counts as one."""
+    spoken: list[tuple[int, int, int]] = []  # (out start, out end, word index)
+    for seg in ctx.timeline.segments:
+        for index, word in enumerate(ctx.view.words):
+            low, high = max(word.start_ms, seg.src_in_ms), min(word.end_ms, seg.src_out_ms)
+            if low < high:
+                spoken.append(
+                    (segment_out_ms(seg, low, ctx.fps), segment_out_ms(seg, high, ctx.fps), index)
+                )
+    pauses: list[_Pause] = []
+    reached: tuple[int, int] | None = None  # (furthest output end so far, its word)
+    for start, end, index in sorted(spoken):
+        if reached is not None and start > reached[0]:
+            out = (reached[0], start)
+            pauses.append(_Pause(reached[1], out, _current_to_source(ctx, *out)))
+        if reached is None or end >= reached[0]:
+            reached = (end, index)
+    return pauses
+
+
+def min_silence_ms(intent: Intent) -> int:
+    """The user's N in ms (default 1 s). Exact: Decimal, half up, no float maths."""
+    if intent.min_silence_s is None:
+        return DEFAULT_MIN_SILENCE_MS
+    ms = int((Decimal(str(intent.min_silence_s)) * 1000).to_integral_value(ROUND_HALF_UP))
+    if ms <= SHORT_PAUSE_MS:
+        raise _fail(
+            "UNSUPPORTED",
+            f"Pauses are shortened to {SHORT_PAUSE_MS} ms, so only pauses longer than that can "
+            "be shortened: give a length over 0.25 s",
+        )
+    return ms
+
+
+def _protected(ctx: _Ctx) -> list[Piece]:
+    return [
+        op.src_ms
+        for group in enabled_groups(ctx.history)
+        for op in group.ops
+        if isinstance(op, OpProtect)
+    ]
+
+
+def _long_pauses(ctx: _Ctx, intent: Intent) -> tuple[list[_Pause], list[_Pause], int]:
+    """(pauses to shorten, protected pauses over N, N in ms)."""
+    _whole_video_only(intent)
+    least = min_silence_ms(intent)
+    guarded = _protected(ctx)
+    todo: list[_Pause] = []
+    kept: list[_Pause] = []
+    for pause in _pauses(ctx):
+        if pause.out[1] - pause.out[0] <= least:
+            continue
+        hit = any(a < y and x < b for a, b in pause.pieces for x, y in guarded)
+        (kept if hit else todo).append(pause)
+    return todo, kept, least
+
+
+def protected_pauses(
+    intent: Intent, timeline: Timeline, view: TranscriptView, history: History
+) -> list[str]:
+    """How to name each pause over N that shortening skipped because it is protected."""
+    ctx = _make_ctx(("", 0), timeline, view, history, lambda _: [], None, None)
+    _, kept, _ = _long_pauses(ctx, intent)
+    return [_pause_text(ctx, p.after, p.out[1] - p.out[0]) for p in kept]
+
+
+def _silence_ops(ctx: _Ctx, intent: Intent) -> list[Operation]:
+    """Each pause over N keeps 125 ms on each side: 250 ms are left, to the nearest frame."""
+    todo, kept, least = _long_pauses(ctx, intent)
+    half = SHORT_PAUSE_MS // 2
+    ops: list[Operation] = []
+    for pause in todo:
+        start, end = pause.out
+        pieces, shift = _snap_pieces(_current_to_source(ctx, start + half, end - half), ctx.fps)
+        why = Provenance(
+            instruction=ctx.instruction,
+            matched=_pause_text(ctx, pause.after, end - start),
+            decided_by=f"{SILENCE_RULE}{least}ms",
+            snapped_ms=shift or None,
+        )
+        ops.extend(OpCut(src_ms=piece, why=why) for piece in pieces)
+    if not ops:
+        if kept:
+            raise _fail(
+                "NOTHING_TO_TARGET", f"The only pauses longer than {seconds(least)} s are protected"
+            )
+        raise _fail("NOTHING_TO_TARGET", f"No pause is longer than {seconds(least)} s")
+    return ops
+
+
+def _protect_ops(ctx: _Ctx, region: _Region) -> list[Operation]:
+    """'Keep the pause after X': the ORIGINAL gap between X's last word and the word after it.
+    A moment protects the gap it falls in; a range, every gap it touches. Stored in original
+    time, so it still names the same pause after later cuts, and shortening checks it."""
+    words = ctx.view.words
+    gaps: list[int]
+    if region.anchor is not None:
+        gaps = [ctx.position[region.anchor[1]]]
+    elif region.moment is not None:
+        moment = region.moment
+        gaps = [
+            i for i in range(len(words) - 1) if words[i].end_ms <= moment < words[i + 1].start_ms
+        ]
+    else:
+        gaps = [
+            i
+            for i in range(len(words) - 1)
+            if any(words[i].end_ms < b and a < words[i + 1].start_ms for a, b in region.pieces)
+        ]
+    ops: list[Operation] = []
+    for i in gaps:
+        if i + 1 >= len(words):
+            continue
+        start, end = words[i].end_ms, words[i + 1].start_ms
+        if ms_to_frame(end, ctx.fps) <= ms_to_frame(start, ctx.fps):
+            continue  # under one frame: there is no pause to keep
+        why = _why(ctx, region).model_copy(update={"matched": _pause_text(ctx, i, end - start)})
+        ops.append(OpProtect(src_ms=(start, end), why=why))
+    if not ops:
+        if region.anchor is not None:
+            said = words[ctx.position[region.anchor[1]]].text.strip(",.!?;:\"'")
+            raise _fail("NOTHING_TO_TARGET", f"There is no pause after '{said}'")
+        raise _fail("NOTHING_TO_TARGET", f"There is no pause at '{region.matched}'")
+    return ops
+
+
 # ---------------- public entry points ----------------
 def resolve_intent(
     intent: Intent,
@@ -962,10 +1121,13 @@ def resolve_intent(
         return _music_ops(ctx, intent, music_offset)
     if intent.op == "remove_fillers":
         return _filler_ops(ctx, intent, flagged)
+    if intent.op == "remove_silences":
+        return _silence_ops(ctx, intent)
     factor = _speed_factor(intent) if intent.op == "speed" else None
     if intent.op == "caption" and not (intent.text or "").strip():
         raise _fail("UNSUPPORTED", "Say what the caption should say")
-    region = _region(ctx, intent.target, intent.op, want_range=intent.op != "caption")
+    point_ok = intent.op in ("caption", "protect_pause")  # a moment is enough for these
+    region = _region(ctx, intent.target, intent.op, want_range=not point_ok)
     if isinstance(region, Clarification):
         return region
     if intent.op == "cut":
@@ -978,6 +1140,8 @@ def resolve_intent(
         return _mute_ops(ctx, region, "bleep" if intent.op == "bleep" else "mute")
     if intent.op == "reorder":
         return _reorder_ops(ctx, intent, region)
+    if intent.op == "protect_pause":
+        return _protect_ops(ctx, region)
     return _caption_ops(ctx, intent, region, caption_offset)
 
 

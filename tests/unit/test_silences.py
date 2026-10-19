@@ -183,8 +183,10 @@ def test_keep_the_pause_after_words_protects_the_original_gap() -> None:
     assert answer.status == "applied"
     assert [op.src_ms for op in answer.ops if isinstance(op, OpProtect)] == [(1500, 4500)]
     assert answer.summary == "Protected the 3 s pause after 'everyone'."
-    # a protect changes nothing on output (replay ignores it on purpose)
-    assert timeline_hash(timeline_of(state.history)) == timeline_hash(timeline_of(History()))
+    # a protect changes nothing on output (replay ignores it on purpose); only applied_groups
+    # gains its group id, so the hash moves but the segments and length do not
+    after, before = timeline_of(state.history), timeline_of(History())
+    assert (after.segments, after.duration) == (before.segments, before.duration)
 
 
 def test_keep_the_pause_at_a_moment() -> None:
