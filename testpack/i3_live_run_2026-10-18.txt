@@ -1,0 +1,50 @@
+# Live intake run, 2026-10-18 (prototypes/enqueue_intake.py, then docker compose logs worker)
+# Script output:
+ Container incubrix-ps2-editor-redis-1  Running
+ Container incubrix-ps2-editor-seaweedfs-1  Running
+ Container incubrix-ps2-editor-postgres-1  Running
+worker speech-to-text: DeepgramSTT
+
+== me_short.mp4 (43 MB)
+  job 65c30d8f: queued 0%
+  job 65c30d8f: running 10%
+  job 65c30d8f: running 30%
+  job 65c30d8f: done 100%
+  video v_dfbb78f90e5e1b36: ready, 23535 ms, 30/1 fps
+  transcript: 31 words, speakers=['speaker_1'], silences=8, warnings=['VFR_NORMALISED']
+  [ok] welcome to the channel: found 1 w_0008@8160ms
+  [NOT AS PLANTED] um: found 0 
+  [ok] uh: found 1 w_0017@13120ms
+  [NOT AS PLANTED] pricing x3: found 2 w_0016@12480ms, w_0020@15056ms
+  [NOT AS PLANTED] damn: found 0 
+
+== me_1speaker.mp4 (411 MB)
+  job 5bb8c7ec: queued 0%
+  job 5bb8c7ec: running 10%
+  job 5bb8c7ec: running 30%
+  job 5bb8c7ec: done 100%
+  video v_9d14d4a045afe32b: ready, 222810 ms, 30/1 fps
+  transcript: 509 words, speakers=['speaker_1'], silences=63, warnings=['VFR_NORMALISED']
+  [ok] welcome to the channel: found 1 w_0091@41070ms
+  [ok] um: found 3 w_0003@9920ms, w_0066@32910ms, w_0347@139970ms
+  [ok] uh: found 6 w_0090@40750ms, w_0211@86370ms, w_0231@94050ms, w_0250@109755ms, w_0350@142210ms
+  [NOT AS PLANTED] pricing x3: found 6 w_0263@115110ms, w_0276@118150ms, w_0297@123935ms, w_0305@126335ms, w_0317@130095ms
+  [ok] damn: found 1 w_0251@110155ms
+
+Now read the worker log:  docker compose logs worker
+
+[exited with code 0]
+
+# Worker log:
+12:15:58 Worker 38240fc973294243882aabc82feaf2dd: started with PID 1, version 2.12.0
+12:15:58 Worker 38240fc973294243882aabc82feaf2dd: subscribing to channel rq:pubsub:38240fc973294243882aabc82feaf2dd
+12:15:58 *** Listening on default...
+12:15:58 Worker 38240fc973294243882aabc82feaf2dd: cleaning registries for queue: default
+12:16:21 Worker 38240fc973294243882aabc82feaf2dd: default: app.jobs.intake.intake_job('65c30d8f-1be3-400e-9393-1653d80e686c') (a25a5e85-1e46-4eee-9844-96a7f2b1af7a)
+12:16:50 Successfully completed app.jobs.intake.intake_job('65c30d8f-1be3-400e-9393-1653d80e686c') job in 0:00:28.942275s on worker 38240fc973294243882aabc82feaf2dd
+12:16:50 Worker 38240fc973294243882aabc82feaf2dd: default: Job OK (a25a5e85-1e46-4eee-9844-96a7f2b1af7a)
+12:16:50 Worker 38240fc973294243882aabc82feaf2dd: job a25a5e85-1e46-4eee-9844-96a7f2b1af7a result is kept for 500 seconds
+12:17:05 Worker 38240fc973294243882aabc82feaf2dd: default: app.jobs.intake.intake_job('5bb8c7ec-5b09-46a8-ae9c-585ad7296487') (21dec913-aee7-4bbf-91c9-4ad8610b86ea)
+12:19:04 Successfully completed app.jobs.intake.intake_job('5bb8c7ec-5b09-46a8-ae9c-585ad7296487') job in 0:01:59.018685s on worker 38240fc973294243882aabc82feaf2dd
+12:19:04 Worker 38240fc973294243882aabc82feaf2dd: default: Job OK (21dec913-aee7-4bbf-91c9-4ad8610b86ea)
+12:19:04 Worker 38240fc973294243882aabc82feaf2dd: job 21dec913-aee7-4bbf-91c9-4ad8610b86ea result is kept for 500 seconds
