@@ -56,6 +56,9 @@ Rules:
   target null; min_silence_s is the length the user said in seconds (2), else null.
 - protect_pause: "keep the pause after I say thanks": target is the words the pause comes after
   (words "thanks"), or a time phrase for "keep the pause at 1:20".
+- restore: "put the intro back", "bring back the part I cut": the target is a past edit, so it is
+  edit_ref with the user's own words as hint ("the intro"), never a time, even if an edit in the
+  context names one.
 - keep: for undo/redo/restore only, when the user says "but keep the music": keep is music_ref.
 - Use null for every field that does not apply. The context lists the current captions and edits so
   you can tell what "that caption" or "the intro edit" refers to.

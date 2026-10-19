@@ -1,0 +1,378 @@
+{
+  "error": null,
+  "file": "sessions/7_2_fillers.yaml",
+  "final_timeline_hash": "0a5a2efd6de0217bbf7a7a53fe2eac6959643e6ad3d78aa10c2f59db02aed9cc",
+  "passed": true,
+  "run_id": "20261019T155801Z-902c5e",
+  "seconds": 48.117,
+  "session": "7_2_fillers",
+  "session_id": "9fb26402-c78e-42a6-95fd-f0b4651544d9",
+  "steps": [
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "222.800 s, expected 3:42.8 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:42.8",
+        "status": "applied"
+      },
+      "instruction": "Bleep the word damn",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6684,
+        "actual_s": 222.8,
+        "expected": "3:42.8",
+        "fps": "30/1"
+      },
+      "n": 1,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "anchor": {
+                  "first_word": "w_0251",
+                  "last_word": "w_0251",
+                  "source_ref": "main"
+                },
+                "op": "bleep",
+                "why": {
+                  "decided_by": null,
+                  "instruction": "Bleep the word damn",
+                  "matched": "damn.",
+                  "snapped_ms": null,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Bleeped 1:50-1:50 (current time).",
+            "time_policy": "current_output",
+            "timeline_hash": "e4911ee9202d980b7edf22fe98418edc909ba61b64355650536f8697054d7654",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 11,
+          "sent": "Bleep the word damn",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "e4911ee9202d980b7edf22fe98418edc909ba61b64355650536f8697054d7654"
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected needs_clarification, got needs_clarification",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "2",
+          "name": "options",
+          "passed": true
+        },
+        {
+          "detail": "Only the 8 um/uh/er",
+          "name": "options_contain",
+          "passed": true
+        },
+        {
+          "detail": "222.800 s, expected 3:42.8 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:42.8",
+        "options": 2,
+        "options_contain": [
+          "Only the 8 um/uh/er"
+        ],
+        "status": "needs_clarification"
+      },
+      "instruction": "Remove the filler words",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6684,
+        "actual_s": 222.8,
+        "expected": "3:42.8",
+        "fps": "30/1"
+      },
+      "n": 2,
+      "options": [
+        "Remove all 11",
+        "Only the 8 um/uh/er"
+      ],
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "asking"
+              }
+            ],
+            "question": {
+              "options": [
+                {
+                  "label": "Remove all 11",
+                  "option_id": "o_fillers_w_0148_w_0415_w_0417"
+                },
+                {
+                  "label": "Only the 8 um/uh/er",
+                  "option_id": "o_fillers_sure"
+                }
+              ],
+              "part_index": 0,
+              "question": "I found 8 um/uh/er to remove. These may also be fillers: 0:59 'I really like this part of the work honestly, but it was li\u2026', 2:45 'Yeah, it was just one of those days, you know.', 2:47 'Like, uh, yeah.'. Remove them too?"
+            },
+            "render_job_id": null,
+            "status": "needs_clarification",
+            "summary": "I found 8 um/uh/er to remove. These may also be fillers: 0:59 'I really like this part of the work honestly, but it was li\u2026', 2:45 'Yeah, it was just one of those days, you know.', 2:47 'Like, uh, yeah.'. Remove them too?",
+            "time_policy": "current_output",
+            "timeline_hash": "e4911ee9202d980b7edf22fe98418edc909ba61b64355650536f8697054d7654",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 4,
+          "sent": "Remove the filler words",
+          "status": "needs_clarification"
+        }
+      ],
+      "status": "needs_clarification",
+      "timeline_hash": "e4911ee9202d980b7edf22fe98418edc909ba61b64355650536f8697054d7654"
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "Removed 8 filler words (uh, um). New length 3:40. Kept 'Uh' at 1:49: it touches a bleeped word.",
+          "name": "summary",
+          "passed": true
+        },
+        {
+          "detail": "220.300 s, expected 3:40.3 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:40.3",
+        "status": "applied",
+        "summary_contains": "Kept 'Uh' at 1:49: it touches a bleeped word."
+      },
+      "instruction": "the second one",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6609,
+        "actual_s": 220.3,
+        "expected": "3:40.3",
+        "fps": "30/1"
+      },
+      "n": 3,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "op": "cut",
+                "src_ms": [
+                  9933,
+                  10233
+                ],
+                "why": {
+                  "decided_by": "rule:filler_list",
+                  "instruction": "Remove the filler words",
+                  "matched": "Um",
+                  "snapped_ms": 13,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  32900,
+                  33167
+                ],
+                "why": {
+                  "decided_by": "rule:filler_list",
+                  "instruction": "Remove the filler words",
+                  "matched": "Um",
+                  "snapped_ms": 17,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  40767,
+                  41067
+                ],
+                "why": {
+                  "decided_by": "rule:filler_list",
+                  "instruction": "Remove the filler words",
+                  "matched": "Uh",
+                  "snapped_ms": 17,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  86367,
+                  86600
+                ],
+                "why": {
+                  "decided_by": "rule:filler_list",
+                  "instruction": "Remove the filler words",
+                  "matched": "Uh",
+                  "snapped_ms": 10,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  94067,
+                  94300
+                ],
+                "why": {
+                  "decided_by": "rule:filler_list",
+                  "instruction": "Remove the filler words",
+                  "matched": "Uh",
+                  "snapped_ms": 17,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  139967,
+                  140133
+                ],
+                "why": {
+                  "decided_by": "rule:filler_list",
+                  "instruction": "Remove the filler words",
+                  "matched": "um",
+                  "snapped_ms": 3,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  142200,
+                  142700
+                ],
+                "why": {
+                  "decided_by": "rule:filler_list",
+                  "instruction": "Remove the filler words",
+                  "matched": "Uh",
+                  "snapped_ms": 10,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  167433,
+                  167933
+                ],
+                "why": {
+                  "decided_by": "rule:filler_list",
+                  "instruction": "Remove the filler words",
+                  "matched": "uh",
+                  "snapped_ms": 13,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Removed 8 filler words (uh, um). New length 3:40. Kept 'Uh' at 1:49: it touches a bleeped word.",
+            "time_policy": "current_output",
+            "timeline_hash": "0a5a2efd6de0217bbf7a7a53fe2eac6959643e6ad3d78aa10c2f59db02aed9cc",
+            "warnings": [
+              {
+                "code": "FILLER_NEXT_TO_BLEEP",
+                "group_id": "g_0002",
+                "message": "Kept 'Uh' at 1:49: it touches a bleeped word.",
+                "word_ids": [
+                  "w_0250"
+                ]
+              }
+            ]
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "the second one",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "0a5a2efd6de0217bbf7a7a53fe2eac6959643e6ad3d78aa10c2f59db02aed9cc"
+    }
+  ],
+  "video": "sessions/../samples/me_1speaker.mp4",
+  "video_id": "v_9d14d4a045afe32b"
+}

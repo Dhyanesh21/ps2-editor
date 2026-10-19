@@ -13,6 +13,7 @@ from app.engine.validator import LanguageError
 from app.parser.cache import DbParseCache, MemoryParseCache, cache_key, context_version
 from app.parser.config import LlmSettings
 from app.parser.llm import (
+    SYSTEM_PROMPT,
     CachedParser,
     GroqClient,
     GroqParser,
@@ -71,6 +72,14 @@ def test_the_model_sees_the_instruction_and_context_but_the_prompt_forbids_times
     assert "never convert" in messages[0]["content"].lower()
     assert "cut the first 30 seconds" in messages[1]["content"]
     assert "Welcome!" in messages[1]["content"]
+
+
+def test_the_prompt_says_a_restore_names_a_past_edit_never_a_time() -> None:
+    """Live 2026-10-19, after a cache flush: Groq read "Actually, put the intro back" as
+    restore + time 'the first 30 seconds' (copied from the edit list), which a restore cannot
+    use. The rule now says what a restore's target is."""
+    rule = " ".join(SYSTEM_PROMPT.split("- restore:")[1].split("\n- ")[0].split())
+    assert "edit_ref" in rule and "never a time" in rule
 
 
 def test_the_key_is_only_in_the_authorization_header() -> None:

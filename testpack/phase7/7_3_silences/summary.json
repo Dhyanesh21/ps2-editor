@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "run_id": "20261019T155850Z-c04428",
+  "sessions": [
+    {
+      "error": null,
+      "failed_steps": [],
+      "file": "sessions/7_3_silences.yaml",
+      "final_timeline_hash": "494768158eefbdc62c18fb4d449b5212f91992963c862259699d56f8c52e1376",
+      "passed": true,
+      "seconds": 31.41,
+      "session": "7_3_silences"
+    }
+  ]
+}

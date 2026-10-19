@@ -1,0 +1,278 @@
+{
+  "error": null,
+  "file": "sessions/7_3_silences.yaml",
+  "final_timeline_hash": "494768158eefbdc62c18fb4d449b5212f91992963c862259699d56f8c52e1376",
+  "passed": true,
+  "run_id": "20261019T155850Z-c04428",
+  "seconds": 31.41,
+  "session": "7_3_silences",
+  "session_id": "1b79708e-2ffd-4426-a39d-6311b65f7684",
+  "steps": [
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "Protected the 5.34 s pause after 'use'.",
+          "name": "summary",
+          "passed": true
+        },
+        {
+          "detail": "222.800 s, expected 3:42.8 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:42.8",
+        "status": "applied",
+        "summary_contains": "Protected the 5.34 s pause after 'use'"
+      },
+      "instruction": "Keep the pause after 'the best tool is the one you actually use'",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6684,
+        "actual_s": 222.8,
+        "expected": "3:42.8",
+        "fps": "30/1"
+      },
+      "n": 1,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "op": "protect_pause",
+                "src_ms": [
+                  187595,
+                  192935
+                ],
+                "why": {
+                  "decided_by": null,
+                  "instruction": "Keep the pause after 'the best tool is the one you actually use'",
+                  "matched": "the 5.34 s pause after 'use'",
+                  "snapped_ms": null,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Protected the 5.34 s pause after 'use'.",
+            "time_policy": "current_output",
+            "timeline_hash": "f533497f6a3eeb56f13828ee2489371a8c89f483eb27f8c38abf8c9e76489422",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 3,
+          "sent": "Keep the pause after 'the best tool is the one you actually use'",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "f533497f6a3eeb56f13828ee2489371a8c89f483eb27f8c38abf8c9e76489422"
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "Shortened the 9.53 s pause after 'time' to 250 ms. New length 3:33. Kept the 5.34 s pause after 'use': it is protected.",
+          "name": "summary",
+          "passed": true
+        },
+        {
+          "detail": "213.500 s, expected 3:33.5 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:33.5",
+        "status": "applied",
+        "summary_contains": "pause after 'use': it is protected."
+      },
+      "instruction": "Shorten every silence longer than 5 seconds",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6405,
+        "actual_s": 213.5,
+        "expected": "3:33.5",
+        "fps": "30/1"
+      },
+      "n": 2,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "op": "cut",
+                "src_ms": [
+                  97867,
+                  107167
+                ],
+                "why": {
+                  "decided_by": "rule:silence_over_5000ms",
+                  "instruction": "Shorten every silence longer than 5 seconds",
+                  "matched": "the 9.53 s pause after 'time'",
+                  "snapped_ms": 17,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Shortened the 9.53 s pause after 'time' to 250 ms. New length 3:33. Kept the 5.34 s pause after 'use': it is protected.",
+            "time_policy": "current_output",
+            "timeline_hash": "fb994b24dd28fd4b02eb3e226ea542dbda80fafb4a42fcd8c4761e848ef20083",
+            "warnings": [
+              {
+                "code": "PAUSE_PROTECTED",
+                "group_id": "g_0002",
+                "message": "Kept the 5.34 s pause after 'use': it is protected."
+              }
+            ]
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 3,
+          "sent": "Shorten every silence longer than 5 seconds",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "fb994b24dd28fd4b02eb3e226ea542dbda80fafb4a42fcd8c4761e848ef20083"
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "Protected the 9.53 s pause after 'time'. The 9.53 s pause after 'time' was already shortened by 'Shorten every silence longer than 5 seconds'. It is protected from now on; restore that edit to get the full pause back.",
+          "name": "summary",
+          "passed": true
+        },
+        {
+          "detail": "213.500 s, expected 3:33.5 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:33.5",
+        "status": "applied",
+        "summary_contains": "was already shortened by"
+      },
+      "instruction": "Keep the pause after 'every single time'",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6405,
+        "actual_s": 213.5,
+        "expected": "3:33.5",
+        "fps": "30/1"
+      },
+      "n": 3,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "op": "protect_pause",
+                "src_ms": [
+                  97750,
+                  107275
+                ],
+                "why": {
+                  "decided_by": null,
+                  "instruction": "Keep the pause after 'every single time'",
+                  "matched": "the 9.53 s pause after 'time'",
+                  "snapped_ms": null,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Protected the 9.53 s pause after 'time'. The 9.53 s pause after 'time' was already shortened by 'Shorten every silence longer than 5 seconds'. It is protected from now on; restore that edit to get the full pause back.",
+            "time_policy": "current_output",
+            "timeline_hash": "494768158eefbdc62c18fb4d449b5212f91992963c862259699d56f8c52e1376",
+            "warnings": [
+              {
+                "code": "PAUSE_ALREADY_SHORTENED",
+                "group_id": "g_0003",
+                "message": "The 9.53 s pause after 'time' was already shortened by 'Shorten every silence longer than 5 seconds'. It is protected from now on; restore that edit to get the full pause back."
+              }
+            ]
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 2,
+          "sent": "Keep the pause after 'every single time'",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "494768158eefbdc62c18fb4d449b5212f91992963c862259699d56f8c52e1376"
+    }
+  ],
+  "video": "sessions/../samples/me_1speaker.mp4",
+  "video_id": "v_9d14d4a045afe32b"
+}
