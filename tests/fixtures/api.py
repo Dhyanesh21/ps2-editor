@@ -2,6 +2,7 @@
 
 import json
 import tempfile
+import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -13,11 +14,13 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.db import TranscriptRecord, Video
 from app.decider.mock import MockDecider
 from app.engine.apply import Deps
+from app.engine.models import ParseContext, ParseResult
+from app.jobs.instructions import run_instruction_job
 from app.jobs.intake import run_intake, video_id_for
 from app.jobs.render import run_render
 from app.media.stt import MockSTT
 from app.parser import timeexpr
-from app.parser.llm import MockParser
+from app.parser.llm import MockParser, Parser
 from app.parser.router import route
 from app.storage.base import ObjectStore
 
@@ -34,9 +37,19 @@ class FakeQueue:
         # func is a function, or a dotted path when the queue is told by name (callbacks)
         self.calls: list[tuple[Any, tuple[Any, ...], dict[str, Any]]] = []
         self.returned: list[str] = []  # the id each enqueue handed back, in order
+        # Instruction jobs are kept apart from `calls`, so every test that counts intake and
+        # render jobs still counts only those. `instruction_hook` is what "the worker" does with
+        # one: the api fixture runs it at once; a test can swap in a thread, or None (it waits).
+        self.instructions: list[tuple[Any, tuple[Any, ...], dict[str, Any]]] = []
+        self.instruction_hook: Callable[..., None] | None = None
 
     def enqueue(self, func: Any, *args: Any, **kwargs: Any) -> str:
         """Like RQ it returns the queued job; an id is enough for a later job to depend on."""
+        if getattr(func, "__name__", "") == "instruction_job":
+            self.instructions.append((func, args, kwargs))
+            if self.instruction_hook is not None:
+                self.instruction_hook(*args, **kwargs)
+            return f"rq-instruction-{len(self.instructions)}"
         self.calls.append((func, args, kwargs))
         self.returned.append(f"rq-job-{len(self.calls)}")
         return self.returned[-1]
@@ -101,11 +114,37 @@ class InlineQueue:
         self._sessions = sessions
         self._store = store
         self.calls: list[str] = []
+        self.instructions: list[str] = []  # the text of each instruction job, kept out of `calls`
+        self.defer_instructions = False  # True: instruction jobs wait for `run_pending`
+        self.pending: list[Callable[[], None]] = []
 
-    def enqueue(self, func: Callable[..., Any] | str, *args: Any, **kwargs: Any) -> None:
+    def run_pending(self) -> None:
+        while self.pending:
+            self.pending.pop(0)()
+
+    def enqueue(self, func: Callable[..., Any] | str, *args: Any, **kwargs: Any) -> str:
         if isinstance(func, str):  # a job queued by name (the callback): not run here
             self.calls.append(func.rsplit(".", 1)[-1])
-            return
+            return "rq-inline"
+        if func.__name__ == "instruction_job":
+            job_id, session_id, text = args[0], args[1], args[2]
+            self.instructions.append(text)
+
+            def run() -> None:
+                run_instruction_job(
+                    job_id,
+                    session_id=session_id,
+                    instruction=text,
+                    sessions=self._sessions,
+                    deps=mock_deps(),
+                    queue=self,
+                )
+
+            if self.defer_instructions:
+                self.pending.append(run)
+            else:
+                run()
+            return "rq-inline"
         self.calls.append(func.__name__)
         with tempfile.TemporaryDirectory() as work_dir:
             if func.__name__ == "intake_job":
@@ -126,6 +165,36 @@ class InlineQueue:
                 )
             else:
                 raise AssertionError(f"InlineQueue does not run {func.__name__}")
+        return "rq-inline"
+
+
+class GatedParser(Parser):
+    """A language-model stand-in that holds every call until the test opens the gate.
+
+    The saved parses answer once it opens, so the Answer is the real one, just late. `fail_with`
+    makes the late answer an error instead (the provider going down mid-call).
+    """
+
+    def __init__(self, inner: Parser, *, fail_with: Exception | None = None) -> None:
+        self.inner = inner
+        self.gate = threading.Event()
+        self.fail_with = fail_with
+        self.calls = 0
+
+    def parse(self, instruction: str, context: ParseContext) -> ParseResult:
+        self.calls += 1
+        assert self.gate.wait(timeout=10), "the test never opened the gate"
+        if self.fail_with is not None:
+            raise self.fail_with
+        return self.inner.parse(instruction, context)
+
+
+def gated_deps(*, fail_with: Exception | None = None) -> tuple[Deps, GatedParser]:
+    base = mock_deps()
+    parser = GatedParser(base.parser, fail_with=fail_with)
+    return Deps(
+        route=base.route, parser=parser, decider=base.decider, parse_time=base.parse_time
+    ), parser
 
 
 def mock_deps() -> Deps:

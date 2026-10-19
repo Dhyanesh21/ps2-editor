@@ -25,6 +25,7 @@ from app.api.storage_deps import require_store
 from app.db import Job, Video, init_db, make_engine
 from app.engine.models import Timeline
 from app.jobs.callbacks import CallbackSettings
+from app.jobs.instructions import InstructionSettings, run_instruction_job
 from app.jobs.render import output_key
 from app.storage import get_store
 from app.storage.memory import InMemoryObjectStore
@@ -53,21 +54,28 @@ class Api:
     probe_store: ReadyStore
 
 
-@pytest.fixture
-def api() -> Iterator[Api]:
-    engine: Engine = make_engine("sqlite://")
+def make_api(engine: Engine) -> Iterator[Api]:
+    """The api fixture's body, for any engine, so a test can have the same API on a file database."""
     init_db(engine)
     sessions = sessionmaker(engine, expire_on_commit=False)
     store = InMemoryObjectStore()
     queue = FakeQueue()
+    queue.instruction_hook = lambda job_id, session_id, instruction, **_: run_instruction_job(
+        job_id,
+        session_id=session_id,
+        instruction=instruction,
+        sessions=sessions,
+        deps=mock_deps(),
+        queue=queue,
+    )  # the worker, here: runs each instruction job the moment it is queued
     redis = FakeRedis()
     probe_store = ReadyStore()
     app.dependency_overrides[deps.get_sessions] = lambda: sessions
     app.dependency_overrides[deps.get_queue] = lambda: queue
-    app.dependency_overrides[deps.get_editing_deps] = mock_deps
     app.dependency_overrides[deps.get_api_settings] = lambda: ApiSettings(
         max_upload_bytes=1000, api_token=SecretStr(TOKEN), rate_limit_requests=1000
     )
+    app.dependency_overrides[deps.get_instruction_settings] = lambda: InstructionSettings()
     app.dependency_overrides[deps.get_rate_store] = lambda: redis
     app.dependency_overrides[deps.get_ready_redis] = lambda: redis
     app.dependency_overrides[get_store] = lambda: probe_store
@@ -78,6 +86,11 @@ def api() -> Iterator[Api]:
     client = TestClient(app, headers={"Authorization": f"Bearer {TOKEN}"})
     yield Api(client, sessions, store, queue, redis, probe_store)
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def api() -> Iterator[Api]:
+    yield from make_api(make_engine("sqlite://"))
 
 
 def ready_video(api: Api) -> str:

@@ -44,6 +44,16 @@ class ReadyBody(BaseModel):
     checks: dict[str, Literal["ok", "failed", "timeout"]]
 
 
+class InstructionAnswer(Answer):
+    """The engine's Answer, plus the render job when the instruction was 'render'.
+
+    The engine is pure and only says "Render requested."; the API starts the job. The three
+    outcomes (applied, needs_clarification, rejected) are the Answer's own `status`, untouched.
+    """
+
+    render_job_id: str | None = None
+
+
 class JobView(BaseModel):
     job_id: str
     kind: str
@@ -52,6 +62,8 @@ class JobView(BaseModel):
     video_id: str | None
     links: dict[str, str]
     error: ErrorBody | None
+    # An instruction job's answer once it has succeeded; every other job has none.
+    result: InstructionAnswer | None = None
 
 
 class SessionCreate(Body):
@@ -65,6 +77,7 @@ class SessionCreated(BaseModel):
 
 class InstructionBody(Body):
     instruction: str
+    callback_url: str | None = None  # told when the job ends, signed (see app/jobs/callbacks.py)
 
     @field_validator("instruction")
     @classmethod
@@ -73,16 +86,6 @@ class InstructionBody(Body):
         if not value:
             raise ValueError("say what to do")
         return value
-
-
-class InstructionAnswer(Answer):
-    """The engine's Answer, plus the render job when the instruction was 'render'.
-
-    The engine is pure and only says "Render requested."; the API starts the job. The three
-    outcomes (applied, needs_clarification, rejected) are the Answer's own `status`, untouched.
-    """
-
-    render_job_id: str | None = None
 
 
 class RenderBody(Body):

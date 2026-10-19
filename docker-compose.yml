@@ -30,7 +30,7 @@ services:
 
   worker:
     <<: *app
-    command: sh -c 'exec rq worker --url "$$REDIS_URL"'
+    command: sh -c 'exec rq worker -c app.worker_settings --url "$$REDIS_URL"'
     healthcheck:
       test: ["CMD", "python", "-c", "import os, redis; redis.from_url(os.environ['REDIS_URL']).ping()"]
       interval: 10s

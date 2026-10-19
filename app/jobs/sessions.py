@@ -140,6 +140,14 @@ def _not_found(session_id: str) -> ServiceError:
     return ServiceError("NOT_FOUND", "No such session", {"resource": "session", "id": session_id})
 
 
+def require_session(db: Session, session_id: str) -> SessionRecord:
+    """The session's row, or NOT_FOUND. Cheap: it does not parse the saved state."""
+    record = db.get(SessionRecord, session_id)
+    if record is None:
+        raise _not_found(session_id)
+    return record
+
+
 def _load(
     db: Session, session_id: str, *, lock: bool = False
 ) -> tuple[SessionRecord, SessionState]:

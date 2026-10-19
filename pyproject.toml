@@ -53,6 +53,7 @@ line-length = 100
 "tests/unit/test_ready.py" = ["F811"]
 "tests/unit/test_openapi_contract.py" = ["F811"]
 "tests/unit/test_manifest_schema.py" = ["F811"]
+"tests/unit/test_instruction_jobs.py" = ["F811"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["app"]

@@ -132,7 +132,7 @@ def deliver(
             record.state = "failed"
             db.commit()
             return "failed"
-        body = job_view(job, store, expires_s).model_dump_json().encode()
+        body = job_view(db, job, store, expires_s).model_dump_json().encode()
         headers = {
             "Content-Type": "application/json",
             SIGNATURE_HEADER: sign(body, key),

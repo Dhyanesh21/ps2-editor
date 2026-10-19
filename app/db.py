@@ -126,6 +126,19 @@ class JobCallback(Base):
     last_status: Mapped[int | None]  # the HTTP status of the last attempt, if there was one
 
 
+class JobResult(Base):
+    """What a finished instruction job answered, as JSON (the Answer, plus `render_job_id`).
+
+    A table of its own: `jobs` cannot gain a column on an existing database (ADR-0003), but
+    `create_all` does create a new table.
+    """
+
+    __tablename__ = "job_results"
+
+    job_id: Mapped[str] = mapped_column(ForeignKey("jobs.id"), primary_key=True)
+    json: Mapped[dict[str, Any]] = mapped_column(JsonDoc)
+
+
 class DatabaseSettings(BaseSettings):
     """Read from the environment only (DATABASE_URL)."""
 

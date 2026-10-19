@@ -107,10 +107,10 @@ def test_the_audit_cannot_say_no_runner_once_a_runner_exists() -> None:
     assert not (ROOT / "runner").exists(), "a runner now exists: re-audit I10 and update this"
 
 
-def test_background_jobs_stay_partial_until_the_two_second_rule_is_proven() -> None:
+def test_background_jobs_stay_partial_while_a_large_upload_is_stored_inline() -> None:
     i3 = next(p for p in audit_points() if p.ident == "I3")
 
-    assert i3.status == "Partial" and "2 seconds" in i3.text
+    assert i3.status == "Partial" and "MiB" in i3.text and "inline" in i3.text
 
 
 def test_every_point_that_scores_cites_at_least_one_test() -> None:

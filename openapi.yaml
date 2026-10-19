@@ -157,6 +157,10 @@ paths:
   /api/v1/sessions/{session_id}/instructions:
     post:
       summary: Post Instruction
+      description: 'Every instruction is a job; this waits for it a little. Done in time: 200 and the
+        answer.
+
+        Not done: 202 and the job, polled at GET /jobs/{job_id}. Failed in time: the same error.'
       operationId: post_instruction_api_v1_sessions__session_id__instructions_post
       security:
       - HTTPBearer: []
@@ -208,6 +212,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '202':
+          description: 'The job did not end within INSTRUCTION_WAIT_S. Poll the job: its `result` is the
+            answer this route would have returned.'
+          headers:
+            Location:
+              description: The job to poll.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobAccepted'
   /api/v1/sessions/{session_id}/timeline:
     get:
       summary: Get Session Timeline
@@ -759,6 +775,11 @@ components:
         instruction:
           type: string
           title: Instruction
+        callback_url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Callback Url
       additionalProperties: false
       type: object
       required:
@@ -819,6 +840,10 @@ components:
         error:
           anyOf:
           - $ref: '#/components/schemas/ErrorBody'
+          - type: 'null'
+        result:
+          anyOf:
+          - $ref: '#/components/schemas/InstructionAnswer'
           - type: 'null'
       type: object
       required:

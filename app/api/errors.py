@@ -82,6 +82,10 @@ ERRORS: dict[str, ErrorSpec] = {
     "INTAKE_TIMEOUT": ErrorSpec(504, True, "Processing the upload took too long. Try again."),
     "INTAKE_INTERNAL_ERROR": ErrorSpec(500, False, "Processing the upload failed unexpectedly."),
     "RENDER_TIMEOUT": ErrorSpec(504, True, "The render took too long. Try again."),
+    "INSTRUCTION_TIMEOUT": ErrorSpec(
+        504, True, "Working out that instruction took too long. Try again."
+    ),
+    "INSTRUCTION_INTERNAL_ERROR": ErrorSpec(500, False, "The instruction failed unexpectedly."),
     "RENDER_INTERNAL_ERROR": ErrorSpec(500, False, "The render failed unexpectedly."),
     # the API itself
     "NOT_FOUND": ErrorSpec(404, False, "That video, session or job does not exist."),

@@ -1,10 +1,13 @@
 """The v1 routes. Thin on purpose: each one calls app.jobs and shapes the answer."""
 
 import json
+import time
 from typing import Annotated, Any
 
+import anyio
 from fastapi import APIRouter, Depends, Request, Response, Security
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse
 from rq import Queue
 from sqlalchemy.orm import Session, sessionmaker
 from starlette.datastructures import UploadFile  # what request.form() returns
@@ -14,7 +17,7 @@ from app.api.deps import (
     db_session,
     get_api_settings,
     get_callback_settings,
-    get_editing_deps,
+    get_instruction_settings,
     get_queue,
     get_sessions,
 )
@@ -34,11 +37,11 @@ from app.api.settings import ApiSettings
 from app.api.storage_deps import require_store
 from app.api.view import job_view
 from app.db import Job
-from app.engine.apply import Deps
 from app.engine.history import History
 from app.engine.models import Timeline
 from app.jobs.callback_config import CallbackSettings
 from app.jobs.fetch import check_url, submit_url
+from app.jobs.instructions import InstructionSettings, load_result, submit_instruction
 from app.jobs.intake import submit_upload
 from app.jobs.render import RenderRights, submit_render
 from app.jobs.sessions import (
@@ -47,7 +50,6 @@ from app.jobs.sessions import (
     get_history,
     get_timeline,
     render_request_for,
-    run_instruction,
 )
 from app.storage.base import ObjectStore
 
@@ -162,7 +164,7 @@ def get_job(job_id: str, db: Db, store: Store, settings: Settings) -> JobView:
     job = db.get(Job, job_id)
     if job is None:
         raise ServiceError("NOT_FOUND", "No such job", {"resource": "job", "id": job_id})
-    return job_view(job, store, settings.result_link_expires_s)
+    return job_view(db, job, store, settings.result_link_expires_s)
 
 
 @router.post(
@@ -185,29 +187,76 @@ def _start_render(
     return submit_render(db, request, queue, callback_url=callback_url)
 
 
+POLL_S = 0.05  # how often the route looks at the job while it waits
+
+
 @router.post(
     "/sessions/{session_id}/instructions",
     response_model=InstructionAnswer,
+    responses={
+        202: {
+            "model": JobAccepted,
+            "description": (
+                "The job did not end within INSTRUCTION_WAIT_S. Poll the job: its `result` is the "
+                "answer this route would have returned."
+            ),
+            "headers": {
+                "Location": {
+                    "description": "The job to poll.",
+                    "schema": {"type": "string"},
+                }
+            },
+        }
+    },
     openapi_extra=post_extras(),
 )
-def post_instruction(
+async def post_instruction(
     session_id: str,
     body: InstructionBody,
     response: Response,
     db: Db,
     queue: Jobs,
     sessions: Annotated["sessionmaker[Session]", Depends(get_sessions)],
-    editing: Annotated[Deps, Depends(get_editing_deps)],
     settings: Settings,
-) -> InstructionAnswer:
+    waits: Annotated[InstructionSettings, Depends(get_instruction_settings)],
+    callbacks: Callbacks,
+) -> Any:
+    """Every instruction is a job; this waits for it a little. Done in time: 200 and the answer.
+    Not done: 202 and the job, polled at GET /jobs/{job_id}. Failed in time: the same error."""
     if len(body.instruction) > settings.max_instruction_chars:
         raise _invalid(f"An instruction can be at most {settings.max_instruction_chars} characters")
-    answer = run_instruction(sessions, session_id, body.instruction, editing)
-    job_id = None
-    if answer.status == "applied" and answer.action == "render":
-        job_id = _start_render(db, queue, session_id, RenderBody())
-        response.headers["Location"] = f"{PREFIX}/jobs/{job_id}"
-    return InstructionAnswer.model_validate({**answer.model_dump(), "render_job_id": job_id})
+    callback_url = _callback(body.callback_url, callbacks)
+    job_id = await run_in_threadpool(
+        lambda: submit_instruction(
+            db, session_id, body.instruction, queue, callback_url=callback_url
+        )
+    )
+
+    def look() -> tuple[str, str | None, bool, dict[str, Any] | None, str | None]:
+        with sessions() as fresh:  # a new session each time: it must see what the worker committed
+            job = fresh.get(Job, job_id)
+            assert job is not None
+            result = load_result(fresh, job_id) if job.status == "done" else None
+            return job.status, job.error_code, job.retryable, result, job.video_id
+
+    deadline = time.monotonic() + waits.instruction_wait_s
+    while True:
+        status, code, retryable, result, video_id = await run_in_threadpool(look)
+        if status in ("done", "failed") or time.monotonic() >= deadline:
+            break
+        await anyio.sleep(POLL_S)
+    if status == "failed":
+        raise ApiError(code or "INSTRUCTION_INTERNAL_ERROR", retryable=retryable)
+    if status == "done" and result is not None:
+        if result.get("render_job_id"):
+            response.headers["Location"] = f"{PREFIX}/jobs/{result['render_job_id']}"
+        return InstructionAnswer.model_validate(result)
+    accepted = JobAccepted(job_id=job_id, status=PUBLIC_STATUS[status], video_id=video_id)
+    return JSONResponse(
+        status_code=202,
+        content=accepted.model_dump(mode="json"),
+        headers={"Location": f"{PREFIX}/jobs/{job_id}"},
+    )
 
 
 @router.get("/sessions/{session_id}/timeline", response_model=Timeline)

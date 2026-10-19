@@ -67,6 +67,8 @@ Codes are UPPER_SNAKE_CASE. Add every new code to this table.
 | `RENDER_SYNC_FAILED` | `sync_check.check`, `render.run_render` | The finished render is more than 1 frame off the timeline it was made from: its video or audio length differs by more than 1 frame, or its audio starts more than 1 frame from the picture. Nothing is published; the job fails. Not retryable: the same render fails the same way. |
 | `RENDER_TIMEOUT` | `render.run_render` | The render job ran longer than `RENDER_JOB_TIMEOUT_S` (default 3600 s) and RQ stopped it. Retryable. |
 | `RENDER_INTERNAL_ERROR` | `render.run_render` | Something unexpected broke while rendering. The details stay in the worker log, not in the job. Not retryable: report it. |
+| `INSTRUCTION_TIMEOUT` | `instructions.run_instruction_job` | The queue stopped an instruction job (`INSTRUCTION_JOB_TIMEOUT_S`), for example a language model that never answered. Nothing was changed. Retryable. |
+| `INSTRUCTION_INTERNAL_ERROR` | `instructions.run_instruction_job` | Something unexpected broke while working out an instruction. The details stay in the worker log, not in the job. Not retryable: report it. |
 | `RIGHTS_NOT_DECLARED` | `render.build_manifest` (a manifest warning, not an exception) | The render request gave no source-video licence or consent, so `manifest.json` records them as undeclared. The render still completes. |
 | `NOT_FOUND` | `jobs.sessions`, API job route | The job, session or video named in the request does not exist. `details` says which. |
 | `METHOD_NOT_ALLOWED` | the framework, via `errors.install_handlers` | The path exists but not for that HTTP method. The `Allow` header lists the methods that work. Not retryable. |
@@ -84,6 +86,14 @@ Codes are UPPER_SNAKE_CASE. Add every new code to this table.
 | `INTERNAL_ERROR` | `correlation.CorrelationMiddleware` | Something unexpected broke while serving a request. `details.correlation_id` is the `X-Correlation-Id` to quote: the cause is in the server log under that id, never in the response. Not retryable as is. A failed job whose stored code is missing or unknown also shows this. |
 
 The history functions raise these as `HistoryError`, replay raises `ReplayError`, timemap raises `TimeMapError`, the object store raises `StorageError` and the media code raises `MediaError` (which also carries `.retryable`) and the language code raises `LanguageError` (also carries `.message`); all carry the code in `.code`. Every error leaves the API as `{"error": {"code", "message", "retryable", "details"}}`; a failed job shows the same four fields in its `error`. The status, the `retryable` flag and the message of each code come from one table in `app/api/errors.py`, and `tests/unit/test_error_registry.py` checks that table against this one and against every code raised in `app/`.
+
+## Instructions are jobs
+
+`POST /api/v1/sessions/{id}/instructions` queues a job and waits up to `INSTRUCTION_WAIT_S` (1.8 s)
+for it. Done in time: `200` with the answer. Not done: `202` with a `job_id` and a `Location`, and the
+answer is the `result` of `GET /api/v1/jobs/{job_id}` once its status is `succeeded`. A client must
+handle both. The body may also carry a `callback_url`, signed like every other job's callback. See
+ADR-0008.
 
 ## Callbacks
 

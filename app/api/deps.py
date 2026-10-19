@@ -11,14 +11,8 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.api.settings import ApiSettings
 from app.db import get_session_factory
-from app.decider import get_decider
-from app.engine.apply import Deps
 from app.jobs.callback_config import CallbackSettings
-from app.parser import timeexpr
-from app.parser.cache import DbParseCache
-from app.parser.config import LlmSettings
-from app.parser.llm import get_parser
-from app.parser.router import route
+from app.jobs.instructions import InstructionSettings
 
 
 @lru_cache
@@ -64,14 +58,8 @@ def get_callback_settings() -> CallbackSettings:
     return CallbackSettings()
 
 
-def get_editing_deps() -> Deps:
-    settings = LlmSettings()
-    return Deps(
-        route=route,
-        parser=get_parser(settings, cache=DbParseCache(get_session_factory())),
-        decider=get_decider(settings),
-        parse_time=timeexpr.parse,
-    )
+def get_instruction_settings() -> InstructionSettings:
+    return InstructionSettings()
 
 
 def db_session(

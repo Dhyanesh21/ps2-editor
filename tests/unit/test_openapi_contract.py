@@ -22,6 +22,8 @@ from app.api import deps
 from app.api.main import app
 from app.api.openapi import render_openapi
 from app.api.settings import ApiSettings
+from app.db import Job
+from app.jobs.instructions import InstructionSettings
 from tests.fixtures.api import TOKEN
 from tests.unit.test_api_routes import V1, VIDEO_BYTES, Api, api, start_session  # noqa: F401
 
@@ -145,17 +147,43 @@ def test_the_bearer_scheme_is_on_every_v1_operation_and_on_no_probe() -> None:
 
 # --- which routes run as jobs (I3) -----------------------------------------------------------
 
-# Every route that starts background work answers 202 with a job_id; every other route answers
-# inline. This pins the split the audit describes. It does not prove the 2-second rule: the route
-# that calls the language model is on the inline side (see docs/integration-audit.md, I3).
-RUNS_AS_A_JOB = {("post", f"{V1}/videos"), ("post", f"{V1}/sessions/{{session_id}}/render")}
+# Every route that starts background work can answer 202 with a job_id; every other route answers
+# inline. This pins the split the audit describes. The instruction route is a job that the route
+# waits for (up to INSTRUCTION_WAIT_S): 200 with the answer if it ended in time, else 202.
+RUNS_AS_A_JOB = {
+    ("post", f"{V1}/videos"),
+    ("post", f"{V1}/sessions/{{session_id}}/render"),
+    ("post", f"{V1}/sessions/{{session_id}}/instructions"),
+}
 ANSWERS_INLINE = {
     ("get", f"{V1}/jobs/{{job_id}}"),
     ("post", f"{V1}/sessions"),
-    ("post", f"{V1}/sessions/{{session_id}}/instructions"),
     ("get", f"{V1}/sessions/{{session_id}}/timeline"),
     ("get", f"{V1}/sessions/{{session_id}}/history"),
 }
+INSTRUCTIONS = f"{V1}/sessions/{{session_id}}/instructions"
+
+
+def test_the_instruction_route_declares_both_of_its_answers() -> None:
+    responses = document()["paths"][INSTRUCTIONS]["post"]["responses"]
+
+    ok = responses["200"]["content"]["application/json"]["schema"]
+    accepted = responses["202"]["content"]["application/json"]["schema"]
+    assert ok == {"$ref": "#/components/schemas/InstructionAnswer"}
+    assert accepted == {"$ref": "#/components/schemas/JobAccepted"}
+    assert "Location" in responses["202"]["headers"]
+
+
+def test_the_instruction_body_declares_the_optional_callback_url() -> None:
+    schema = document()["components"]["schemas"]["InstructionBody"]
+
+    assert "callback_url" in schema["properties"] and "callback_url" not in schema["required"]
+
+
+def test_the_job_view_declares_the_result_an_instruction_job_ends_with() -> None:
+    properties = document()["components"]["schemas"]["JobView"]["properties"]
+
+    assert "result" in properties
 
 
 def test_the_routes_that_answer_202_are_exactly_the_ones_that_start_a_job() -> None:
@@ -231,6 +259,47 @@ def test_a_job_view_answers_as_declared(api: Api) -> None:
     response = api.client.get(f"{V1}/jobs/{job_id}")
 
     assert response.status_code == 200
+    conforms(document(), f"{V1}/jobs/{{job_id}}", "get", 200, response.json())
+
+
+def test_a_quick_instruction_answers_as_declared(api: Api) -> None:
+    session_id = start_session(api)
+
+    response = api.client.post(
+        f"{V1}/sessions/{session_id}/instructions", json={"instruction": "Cut the first 10 seconds"}
+    )
+
+    assert response.status_code == 200
+    conforms(document(), INSTRUCTIONS, "post", 200, response.json())
+
+
+def test_a_slow_instruction_answers_as_declared(api: Api) -> None:
+    session_id = start_session(api)
+    api.queue.instruction_hook = None  # the worker is busy: the job waits past the budget
+    app.dependency_overrides[deps.get_instruction_settings] = lambda: InstructionSettings(
+        instruction_wait_s=0.05
+    )
+
+    response = api.client.post(
+        f"{V1}/sessions/{session_id}/instructions", json={"instruction": "Cut the first 10 seconds"}
+    )
+
+    assert response.status_code == 202
+    conforms(document(), INSTRUCTIONS, "post", 202, response.json())
+    assert response.headers["Location"].startswith(f"{V1}/jobs/")
+
+
+def test_a_finished_instruction_job_answers_as_declared(api: Api) -> None:
+    session_id = start_session(api)
+    api.client.post(
+        f"{V1}/sessions/{session_id}/instructions", json={"instruction": "Cut the first 10 seconds"}
+    )
+    with api.sessions() as db:
+        job_id = db.query(Job).filter(Job.kind == "instruction").one().id
+
+    response = api.client.get(f"{V1}/jobs/{job_id}")
+
+    assert response.status_code == 200 and response.json()["result"]["status"] == "applied"
     conforms(document(), f"{V1}/jobs/{{job_id}}", "get", 200, response.json())
 
 
