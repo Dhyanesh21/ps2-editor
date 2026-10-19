@@ -111,10 +111,11 @@ def test_the_batch_runner_claim_matches_the_runner() -> None:
     assert (i10.status != "No") == exists
 
 
-def test_background_jobs_stay_partial_while_a_large_upload_is_stored_inline() -> None:
+def test_background_jobs_stay_partial_while_the_largest_uploads_take_over_two_seconds() -> None:
+    """ADR-0010 moved the S3 write into the job; a 500 MiB body still takes about 3 s to read."""
     i3 = next(p for p in audit_points() if p.ident == "I3")
 
-    assert i3.status == "Partial" and "MiB" in i3.text and "inline" in i3.text
+    assert i3.status == "Partial" and "500 MiB" in i3.text and "ADR-0010" in i3.text
 
 
 def test_every_point_that_scores_cites_at_least_one_test() -> None:

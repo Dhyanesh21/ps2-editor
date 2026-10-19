@@ -6,6 +6,7 @@ request and send it again.
 """
 
 import json
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -92,6 +93,18 @@ def test_a_repeated_upload_with_one_key_is_stored_and_queued_once(api: Api) -> N
 
     assert first.status_code == 202 and second.json() == first.json()
     assert len(api.queue.calls) == 1
+
+
+def test_a_replayed_upload_leaves_only_the_first_upload_s_file_in_the_spool(
+    api: Api, upload_spool: Path
+) -> None:
+    """The replay never reaches the route, so its own spooled copy must be removed (ADR-0010)."""
+    import hashlib
+
+    for _ in range(3):
+        api.client.post(f"{V1}/videos", files={"file": ("a.mp4", VIDEO_BYTES)}, headers=KEY)
+
+    assert [p.name for p in upload_spool.iterdir()] == [hashlib.sha256(VIDEO_BYTES).hexdigest()]
 
 
 def test_a_repeated_session_start_with_one_key_makes_one_session(api: Api) -> None:

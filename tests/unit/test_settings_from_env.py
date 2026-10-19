@@ -103,7 +103,9 @@ def test_every_setting_is_listed_in_env_example() -> None:
     assert missing == [], "add these to .env.example"
 
 
-def test_env_example_lists_the_default_the_code_uses() -> None:
+def test_env_example_lists_the_default_the_code_uses(monkeypatch: pytest.MonkeyPatch) -> None:
+    # set for every test (tests/conftest.py) and by compose (/uploads): read the code's default
+    monkeypatch.delenv("UPLOAD_SPOOL_DIR", raising=False)
     listed = example_values()
     differing = []
     for cls, name, field in env_fields():

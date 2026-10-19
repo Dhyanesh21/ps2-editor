@@ -180,13 +180,40 @@ def test_an_upload_answers_202_with_a_job_and_queues_intake(api: Api) -> None:
     assert func.__name__ == "intake_job" and args == (body["job_id"],)
 
 
-def test_the_uploaded_original_is_stored_unchanged(api: Api) -> None:
+def test_the_uploaded_original_waits_unchanged_and_nothing_is_written_to_storage_yet(
+    api: Api, upload_spool: Path
+) -> None:
+    """I3: the slow S3 write is the intake job's first stage, not the request's (ADR-0010).
+    The job storing these bytes unchanged is tests/unit/test_intake_job.py (M1)."""
     import hashlib
 
-    api.client.post(f"{V1}/videos", files={"file": ("talk.mp4", VIDEO_BYTES, "video/mp4")})
+    response = api.client.post(
+        f"{V1}/videos", files={"file": ("talk.mp4", VIDEO_BYTES, "video/mp4")}
+    )
 
     sha = hashlib.sha256(VIDEO_BYTES).hexdigest()
-    assert api.store.get_bytes(source_key(sha)) == VIDEO_BYTES  # M1
+    assert response.status_code == 202
+    assert api.store.put_count == 0 and not api.store.exists(source_key(sha))
+    assert (upload_spool / sha).read_bytes() == VIDEO_BYTES  # M1: the exact bytes wait
+
+
+def test_a_refused_copy_of_a_waiting_upload_does_not_take_its_file_away(
+    api: Api, upload_spool: Path
+) -> None:
+    """Two uploads of the same bytes: the first waits for its job; the second is refused (bad
+    callback). The refusal removes only its own copy (ADR-0010)."""
+    import hashlib
+
+    first = api.client.post(f"{V1}/videos", files={"file": ("a.mp4", VIDEO_BYTES, "video/mp4")})
+    refused = api.client.post(
+        f"{V1}/videos",
+        files={"file": ("a.mp4", VIDEO_BYTES, "video/mp4")},
+        data={"callback_url": "ftp://not-http.example/x"},
+    )
+
+    sha = hashlib.sha256(VIDEO_BYTES).hexdigest()
+    assert (first.status_code, refused.status_code) == (202, 422)
+    assert [p.name for p in upload_spool.iterdir()] == [sha]  # the waiting one, nothing else
 
 
 def test_uploading_the_same_ready_video_again_is_already_succeeded(api: Api) -> None:

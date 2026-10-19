@@ -1,6 +1,7 @@
 """The intake job, run as a plain function with an in-memory store, SQLite and the mock STT."""
 
 import hashlib
+import io
 import json
 import logging
 from collections.abc import Callable, Iterator
@@ -13,7 +14,7 @@ from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.db import Job, TranscriptRecord, Video, init_db, make_engine
-from app.jobs.intake import run_intake, submit_upload
+from app.jobs.intake import run_intake, spool_upload, submit_upload
 from app.media.config import MediaSettings
 from app.media.errors import MediaError
 from app.media.stt import MockSTT
@@ -98,7 +99,7 @@ def test_a_good_upload_ends_ready_with_transcript_and_silence_map(
     upload: bytes,
     tmp_path: Path,
 ) -> None:
-    video_id, job_id = submit_upload(db, store, upload, queue)
+    video_id, job_id = submit_upload(db, upload, queue)
 
     run(job_id, sessions, store, tmp_path)
 
@@ -127,7 +128,7 @@ def test_the_transcript_record_keeps_the_probe_facts_a_session_needs(
 ) -> None:
     from app.media.probe import probe
 
-    video_id, job_id = submit_upload(db, store, upload, queue)
+    video_id, job_id = submit_upload(db, upload, queue)
 
     run(job_id, sessions, store, tmp_path)
 
@@ -148,7 +149,7 @@ def test_the_original_is_stored_unchanged_under_its_hash(
     upload: bytes,
     tmp_path: Path,
 ) -> None:
-    _, job_id = submit_upload(db, store, upload, queue)
+    _, job_id = submit_upload(db, upload, queue)
     run(job_id, sessions, store, tmp_path)
 
     assert store.get_bytes(source_key(hashlib.sha256(upload).hexdigest())) == upload
@@ -158,7 +159,7 @@ def test_the_original_is_stored_unchanged_under_its_hash(
 def test_submit_enqueues_the_job_after_the_rows_exist(
     db: Session, store: InMemoryObjectStore, queue: FakeQueue, upload: bytes
 ) -> None:
-    _, job_id = submit_upload(db, store, upload, queue)
+    _, job_id = submit_upload(db, upload, queue)
 
     assert len(queue.calls) == 1
     assert queue.calls[0][1] == (job_id,)
@@ -175,7 +176,7 @@ def test_the_job_reports_progress_while_the_stages_run(
     upload: bytes,
     tmp_path: Path,
 ) -> None:
-    _, job_id = submit_upload(db, store, upload, queue)
+    _, job_id = submit_upload(db, upload, queue)
     seen: list[tuple[str, int]] = []
 
     class Spy:
@@ -197,10 +198,90 @@ def test_the_work_directory_is_empty_afterwards(
     upload: bytes,
     tmp_path: Path,
 ) -> None:
-    _, job_id = submit_upload(db, store, upload, queue)
+    _, job_id = submit_upload(db, upload, queue)
     run(job_id, sessions, store, tmp_path)
 
     assert list(tmp_path.iterdir()) == []
+
+
+# --- the upload waits in the spool, the job stores it (I3) ----------------------------------
+
+
+def test_submitting_an_upload_writes_nothing_to_storage_and_leaves_it_in_the_spool(
+    db: Session, store: InMemoryObjectStore, queue: FakeQueue, upload: bytes, upload_spool: Path
+) -> None:
+    """Storing the original is the slow part (2.37 s at 50 MiB), so it happens in the job."""
+    submit_upload(db, upload, queue)
+
+    assert store.put_count == 0
+    sha = hashlib.sha256(upload).hexdigest()
+    assert (upload_spool / sha).read_bytes() == upload
+    assert [p.name for p in upload_spool.iterdir()] == [sha]  # no half-written leftovers
+
+
+def test_the_job_stores_the_spooled_original_unchanged_and_removes_the_spool_file(
+    db: Session,
+    sessions: sessionmaker[Session],
+    store: InMemoryObjectStore,
+    queue: FakeQueue,
+    upload: bytes,
+    tmp_path: Path,
+    upload_spool: Path,
+) -> None:
+    video_id, job_id = submit_upload(db, upload, queue)
+    run(job_id, sessions, store, tmp_path)
+
+    sha = hashlib.sha256(upload).hexdigest()
+    assert store.get_bytes(source_key(sha)) == upload  # M1: byte for byte
+    assert store.put_count == 1
+    assert list(upload_spool.iterdir()) == []
+    assert load(sessions, Video, video_id).status == "ready"
+
+
+def test_a_spooled_stream_is_hashed_while_it_is_copied(upload_spool: Path) -> None:
+    data = bytes(range(256)) * 40_000  # about 10 MB, read in several chunks
+    spooled = spool_upload(io.BytesIO(data), upload_spool)
+
+    assert spooled.sha256 == hashlib.sha256(data).hexdigest()
+    assert spooled.size == len(data)
+    assert spooled.path.parent == upload_spool and spooled.path.name.startswith("upload-")
+    assert spooled.path.read_bytes() == data  # its own name until a job is queued for it
+
+
+def test_a_damaged_spool_file_is_never_stored(
+    db: Session,
+    sessions: sessionmaker[Session],
+    store: InMemoryObjectStore,
+    queue: FakeQueue,
+    upload: bytes,
+    tmp_path: Path,
+    upload_spool: Path,
+) -> None:
+    _, job_id = submit_upload(db, upload, queue)
+    sha = hashlib.sha256(upload).hexdigest()
+    (upload_spool / sha).write_bytes(upload[:-1])  # the disk lost the last byte
+
+    run(job_id, sessions, store, tmp_path)
+
+    assert load(sessions, Job, job_id).error_code == "STORAGE_NOT_FOUND"
+    assert store.put_count == 0  # nothing stored under any key
+
+
+def test_an_upload_of_a_video_that_is_already_ready_leaves_no_spool_file(
+    db: Session,
+    sessions: sessionmaker[Session],
+    store: InMemoryObjectStore,
+    queue: FakeQueue,
+    upload: bytes,
+    tmp_path: Path,
+    upload_spool: Path,
+) -> None:
+    _, first = submit_upload(db, upload, queue)
+    run(first, sessions, store, tmp_path)
+
+    submit_upload(db, upload, queue)  # no job will run for it, so nothing may wait
+
+    assert list(upload_spool.iterdir()) == []
 
 
 # --- dedupe ---------------------------------------------------------------------------------
@@ -214,10 +295,10 @@ def test_the_same_bytes_reuse_the_ready_video_and_do_no_new_work(
     upload: bytes,
     tmp_path: Path,
 ) -> None:
-    first_video, first_job = submit_upload(db, store, upload, queue)
+    first_video, first_job = submit_upload(db, upload, queue)
     run(first_job, sessions, store, tmp_path)
 
-    second_video, second_job = submit_upload(db, store, upload, queue)
+    second_video, second_job = submit_upload(db, upload, queue)
 
     assert second_video == first_video
     assert second_job != first_job
@@ -237,7 +318,7 @@ def test_a_ready_video_from_an_older_intake_without_probe_facts_is_processed_aga
     tmp_path: Path,
 ) -> None:
     """README, VIDEO_NOT_READY: 'upload it again' must fill the facts in, not reuse the old row."""
-    video_id, first_job = submit_upload(db, store, upload, queue)
+    video_id, first_job = submit_upload(db, upload, queue)
     run(first_job, sessions, store, tmp_path)
     with sessions() as old:  # what an intake from before the probe facts were kept left behind
         record = old.get(TranscriptRecord, video_id)
@@ -245,7 +326,7 @@ def test_a_ready_video_from_an_older_intake_without_probe_facts_is_processed_aga
         record.json = {k: v for k, v in record.json.items() if k != "probe"}
         old.commit()
 
-    again_video, again_job = submit_upload(db, store, upload, queue)
+    again_video, again_job = submit_upload(db, upload, queue)
     assert again_video == video_id and len(queue.calls) == 2, "the old video needs a new intake"
     assert load(sessions, Job, again_job).status == "queued"
     run(again_job, sessions, store, tmp_path)
@@ -258,8 +339,8 @@ def test_a_ready_video_from_an_older_intake_without_probe_facts_is_processed_aga
 def test_different_bytes_are_a_different_video(
     db: Session, store: InMemoryObjectStore, queue: FakeQueue, upload: bytes
 ) -> None:
-    one, _ = submit_upload(db, store, upload, queue)
-    two, _ = submit_upload(db, store, upload + b"\0", queue)
+    one, _ = submit_upload(db, upload, queue)
+    two, _ = submit_upload(db, upload + b"\0", queue)
 
     assert one != two
     assert len(db.scalars(select(Video)).all()) == 2
@@ -302,7 +383,7 @@ def test_an_stt_failure_fails_the_job_with_its_code(
     retryable: bool,
     video_status: str,
 ) -> None:
-    video_id, job_id = submit_upload(db, store, upload, queue)
+    video_id, job_id = submit_upload(db, upload, queue)
 
     run(job_id, sessions, store, tmp_path, stt=FailingStt(error))
 
@@ -327,7 +408,7 @@ def test_a_video_with_no_audio_fails_before_speech_to_text(
     silent_video_clip: Path,
     tmp_path: Path,
 ) -> None:
-    video_id, job_id = submit_upload(db, store, silent_video_clip.read_bytes(), queue)
+    video_id, job_id = submit_upload(db, silent_video_clip.read_bytes(), queue)
 
     run(job_id, sessions, store, tmp_path, stt=FailingStt(AssertionError("must not be called")))
 
@@ -343,8 +424,11 @@ def test_a_missing_original_is_a_storage_failure(
     queue: FakeQueue,
     upload: bytes,
     tmp_path: Path,
+    upload_spool: Path,
 ) -> None:
-    _, job_id = submit_upload(db, store, upload, queue)
+    _, job_id = submit_upload(db, upload, queue)
+    for waiting in upload_spool.iterdir():  # and the spooled copy is gone too (ADR-0010)
+        waiting.unlink()
 
     run(job_id, sessions, InMemoryObjectStore(), tmp_path)  # a store that never saw the upload
 
@@ -360,7 +444,7 @@ def test_after_a_retryable_failure_the_same_upload_is_tried_again_on_the_same_vi
     upload: bytes,
     tmp_path: Path,
 ) -> None:
-    video_id, job_id = submit_upload(db, store, upload, queue)
+    video_id, job_id = submit_upload(db, upload, queue)
     run(
         job_id,
         sessions,
@@ -369,7 +453,7 @@ def test_after_a_retryable_failure_the_same_upload_is_tried_again_on_the_same_vi
         stt=FailingStt(MediaError("STT_PROVIDER_UNAVAILABLE", "down", True)),
     )
 
-    again_video, again_job = submit_upload(db, store, upload, queue)
+    again_video, again_job = submit_upload(db, upload, queue)
     run(again_job, sessions, store, tmp_path)
 
     assert again_video == video_id
@@ -391,7 +475,7 @@ def test_an_unexpected_error_is_logged_with_its_traceback_but_not_stored(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    _, job_id = submit_upload(db, store, upload, queue)
+    _, job_id = submit_upload(db, upload, queue)
 
     with caplog.at_level(logging.WARNING, logger="app.jobs.intake"):
         run(job_id, sessions, store, tmp_path, stt=FailingStt(RuntimeError("secret-detail-42")))
@@ -414,7 +498,7 @@ def test_a_known_failure_logs_one_warning_with_its_code_and_no_traceback(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    _, job_id = submit_upload(db, store, upload, queue)
+    _, job_id = submit_upload(db, upload, queue)
 
     with caplog.at_level(logging.WARNING, logger="app.jobs.intake"):
         run(
@@ -440,7 +524,7 @@ def test_a_good_run_logs_nothing_at_warning_or_above(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    _, job_id = submit_upload(db, store, upload, queue)
+    _, job_id = submit_upload(db, upload, queue)
 
     with caplog.at_level(logging.WARNING, logger="app.jobs.intake"):
         run(job_id, sessions, store, tmp_path)
@@ -454,7 +538,7 @@ def test_a_good_run_logs_nothing_at_warning_or_above(
 def test_the_job_is_queued_with_the_configured_timeout_not_rqs_180_seconds(
     db: Session, store: InMemoryObjectStore, queue: FakeQueue, upload: bytes
 ) -> None:
-    submit_upload(db, store, upload, queue)
+    submit_upload(db, upload, queue)
 
     [(_, _, kwargs)] = queue.calls
     assert kwargs == {"job_timeout": MediaSettings().intake_job_timeout_s}
@@ -464,7 +548,7 @@ def test_the_job_is_queued_with_the_configured_timeout_not_rqs_180_seconds(
 def test_a_caller_can_ask_for_a_different_timeout(
     db: Session, store: InMemoryObjectStore, queue: FakeQueue, upload: bytes
 ) -> None:
-    submit_upload(db, store, upload, queue, job_timeout_s=42)
+    submit_upload(db, upload, queue, job_timeout_s=42)
 
     assert queue.calls[0][2] == {"job_timeout": 42}
 
@@ -492,7 +576,7 @@ def test_an_rq_timeout_is_a_retryable_failure_and_the_video_can_be_tried_again(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    video_id, job_id = submit_upload(db, store, upload, queue)
+    video_id, job_id = submit_upload(db, upload, queue)
 
     with caplog.at_level(logging.WARNING, logger="app.jobs.intake"):
         run(job_id, sessions, store, tmp_path, stt=FailingStt(JobTimeoutException("180")))

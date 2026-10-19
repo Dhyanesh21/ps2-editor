@@ -18,6 +18,9 @@ class MediaSettings(BaseSettings):
     intake_job_timeout_s: int = 3600
     # RQ kills a render job after this long. A render is one ffmpeg run plus the upload.
     render_job_timeout_s: int = 3600
+    # Where an upload waits for its intake job (ADR-0010). The api and the worker must both see
+    # it: compose mounts one shared volume at /uploads in both.
+    upload_spool_dir: str = "/tmp/incubrix-uploads"
 
     # Speech to text. An empty STT_PROVIDER means: deepgram if a key is set, otherwise the mock.
     stt_provider: str = ""

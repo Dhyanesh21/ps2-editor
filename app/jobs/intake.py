@@ -1,18 +1,25 @@
 """Intake: original -> probe/normalise -> speech to text -> transcript + silence map -> ready.
 
+An upload waits in UPLOAD_SPOOL_DIR (named by its sha256) until the job stores it under
+`sources/<sha256>`: the S3 write is the slow part, so it is not done while the request waits
+(ADR-0010).
+
 `submit_upload` is what the API calls; `run_intake` is the job body with every dependency
 injected, so tests call it directly. `intake_job` is the RQ entry point that wires the real ones.
 Progress is committed after each stage finishes, so a second session always sees how far we got.
 """
 
 import hashlib
+import io
 import json
 import logging
+import os
 import tempfile
 import uuid
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, BinaryIO, Protocol
 
 from rq.job import Dependency
 from rq.timeouts import JobTimeoutException
@@ -77,6 +84,65 @@ def video_id_for(sha256_hex: str) -> str:
     return f"v_{sha256_hex[:16]}"
 
 
+@dataclass(frozen=True)
+class Spooled:
+    """An upload in the spool: the exact bytes, under a name of its own until `submit_upload`
+    hands it to a job by renaming it to its sha256 (only jobs delete a sha256 file)."""
+
+    path: Path
+    sha256: str
+    size: int
+
+
+SPOOL_CHUNK = 1 << 20
+
+
+def spool_dir() -> Path:
+    return Path(MediaSettings().upload_spool_dir)
+
+
+class SpoolWriter:
+    """Writes one upload into the spool while hashing it, under a name of its own: two uploads
+    of the same bytes never share a file, so refusing one cannot take the other's away. `abort`
+    removes the partial file."""
+
+    def __init__(self, directory: Path) -> None:
+        directory.mkdir(parents=True, exist_ok=True)
+        self._directory = directory
+        handle, part = tempfile.mkstemp(dir=directory, prefix=".part-")
+        self._part = Path(part)
+        self._out = os.fdopen(handle, "wb")
+        self._digest = hashlib.sha256()
+        self.size = 0
+
+    def write(self, data: bytes) -> None:
+        self._digest.update(data)
+        self._out.write(data)
+        self.size += len(data)
+
+    def finish(self) -> Spooled:
+        self._out.close()
+        final = self._directory / f"upload-{uuid.uuid4().hex}"
+        os.replace(self._part, final)
+        return Spooled(final, self._digest.hexdigest(), self.size)
+
+    def abort(self) -> None:
+        self._out.close()
+        self._part.unlink(missing_ok=True)
+
+
+def spool_upload(stream: BinaryIO, directory: Path) -> Spooled:
+    """Copy `stream` into the spool while hashing it."""
+    writer = SpoolWriter(directory)
+    try:
+        while chunk := stream.read(SPOOL_CHUNK):
+            writer.write(chunk)
+        return writer.finish()
+    except BaseException:
+        writer.abort()
+        raise
+
+
 def has_edit_facts(video: Video, document: dict[str, Any] | None) -> bool:
     """Everything a session needs from intake. An intake from before the probe facts were kept
     left a 'ready' video without them (README, VIDEO_NOT_READY)."""
@@ -107,25 +173,30 @@ def claim_video(session: Session, sha256_hex: str) -> Video:
 
 def submit_upload(
     session: Session,
-    store: ObjectStore,
-    data: bytes,
+    upload: bytes | Spooled,
     queue: Queue,
     *,
     job_timeout_s: int | None = None,
     callback_url: str | None = None,
 ) -> tuple[str, str]:
-    """Store the original, find or create its video, and queue an intake. -> (video_id, job_id).
+    """Find or create the upload's video and queue an intake. -> (video_id, job_id).
 
-    The job may run for `job_timeout_s` (default: INTAKE_JOB_TIMEOUT_S) before RQ stops it.
-    With `callback_url`, the caller is told when the job ends; a job that is already done (the
-    same file was sent before) is reported at once.
+    Nothing is written to storage here: the upload waits in the spool and the job stores it
+    (ADR-0010). The job may run for `job_timeout_s` (default: INTAKE_JOB_TIMEOUT_S) before RQ
+    stops it. With `callback_url`, the caller is told when the job ends; a job that is already
+    done (the same file was sent before) is reported at once.
     """
-    put_source(store, data)
-    video = claim_video(session, hashlib.sha256(data).hexdigest())
+    spooled = (
+        upload if isinstance(upload, Spooled) else spool_upload(io.BytesIO(upload), spool_dir())
+    )
+    video = claim_video(session, spooled.sha256)
 
     job = Job(id=str(uuid.uuid4()), kind="intake", video_id=video.id)
-    if video.status == "ready":  # dedupe: the work is already done
+    if video.status == "ready":  # dedupe: the work is already done, and no job needs the bytes
         job.status, job.progress = "done", 100
+        spooled.path.unlink(missing_ok=True)
+    else:  # the job finds it by the hash (an identical file may already wait there: same bytes)
+        os.replace(spooled.path, spooled.path.parent / spooled.sha256)
     session.add(job)
     add_callback(session, job.id, callback_url)
     session.commit()
@@ -147,7 +218,9 @@ def run_intake(
     stt: SttProvider,
     work_dir: Path,
     correlation_id: str | None = None,
+    spool: Path | None = None,
 ) -> None:
+    spool = spool or spool_dir()
     with bind(correlation_id=correlation_id, job_id=job_id), session_factory() as session:
         job = session.get(Job, job_id)
         if job is None or job.video_id is None:
@@ -155,7 +228,7 @@ def run_intake(
         video = session.get(Video, job.video_id)
         assert video is not None
         try:
-            _run_stages(session, job, video, store, stt, work_dir)
+            _run_stages(session, job, video, store, stt, work_dir, spool)
         except Exception as error:
             code, retryable = _classify(error)
             if isinstance(error, MediaError | StorageError | JobTimeoutException):
@@ -192,11 +265,12 @@ def _run_stages(
     store: ObjectStore,
     stt: SttProvider,
     work_dir: Path,
+    spool: Path,
 ) -> None:
     with tempfile.TemporaryDirectory(dir=work_dir) as tmp:
         scratch = Path(tmp)
         source = scratch / "original"
-        source.write_bytes(store.get_bytes(source_key(video.sha256)))
+        source.write_bytes(_store_original(store, video.sha256, spool))
         _advance(session, job, 10)
 
         media = normalise(source, scratch)
@@ -228,6 +302,20 @@ def _run_stages(
         video.status = "ready"
         job.status, job.progress = "done", 100
         session.commit()
+
+
+def _store_original(store: ObjectStore, sha256_hex: str, spool: Path) -> bytes:
+    """The original's bytes. A spooled upload is stored first (write-once, keyed by the hash of
+    the bytes themselves, so a damaged spool file can never land under the wrong key)."""
+    waiting = spool / sha256_hex
+    if waiting.is_file():
+        data = waiting.read_bytes()
+        if hashlib.sha256(data).hexdigest() != sha256_hex:  # checked before anything is stored
+            raise StorageError("STORAGE_NOT_FOUND", "The spooled upload does not match its name")
+        put_source(store, data)
+        waiting.unlink(missing_ok=True)
+        return data
+    return store.get_bytes(source_key(sha256_hex))  # stored by an earlier job, or by a fetch
 
 
 def intake_job(job_id: str, correlation_id: str | None = None) -> None:

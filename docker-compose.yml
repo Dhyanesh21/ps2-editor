@@ -8,6 +8,12 @@ x-env: &env
 x-app: &app
   build: .
   env_file: *env
+  # An upload waits here until its intake job stores it (ADR-0010): the api writes it, the worker
+  # reads it, so both mount the same volume.
+  environment:
+    UPLOAD_SPOOL_DIR: /uploads
+  volumes:
+    - uploads:/uploads
   depends_on:
     postgres:
       condition: service_healthy
@@ -78,3 +84,4 @@ volumes:
   pgdata:
   redisdata:
   seaweedfsdata:
+  uploads:

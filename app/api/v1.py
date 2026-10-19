@@ -10,7 +10,6 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from rq import Queue
 from sqlalchemy.orm import Session, sessionmaker
-from starlette.datastructures import UploadFile  # what request.form() returns
 
 from app.api.auth import ProtectedRoute, bearer
 from app.api.deps import (
@@ -35,6 +34,7 @@ from app.api.schemas import (
 )
 from app.api.settings import ApiSettings
 from app.api.storage_deps import require_store
+from app.api.upload_stream import upload_of
 from app.api.view import job_view
 from app.db import Job
 from app.engine.history import History
@@ -42,7 +42,7 @@ from app.engine.models import Timeline
 from app.jobs.callback_config import CallbackSettings
 from app.jobs.fetch import check_url, submit_url
 from app.jobs.instructions import InstructionSettings, load_result, submit_instruction
-from app.jobs.intake import submit_upload
+from app.jobs.intake import Spooled, submit_upload
 from app.jobs.render import RenderRights, submit_render
 from app.jobs.sessions import (
     ServiceError,
@@ -94,24 +94,19 @@ def _callback(url: str | None, callbacks: CallbackSettings) -> str | None:
 
 async def _read_input(
     request: Request, settings: ApiSettings
-) -> tuple[bytes | None, str | None, str | None]:
-    """(upload bytes, url, callback_url): a file or a URL, never both. The body-size middleware
-    has already refused anything past the limit while it streamed; the exact size is checked here."""
+) -> tuple[Spooled | None, str | None, str | None]:
+    """(spooled upload, url, callback_url): a file or a URL, never both. The body-size middleware
+    has already refused anything past the limit while it streamed; the exact size is checked here.
+    A file goes from the body straight into the spool in one pass (ADR-0010)."""
     kind = request.headers.get("content-type", "")
-    data: bytes | None = None
+    data: Spooled | None = None
     url: str | None = None
     callback_url: str | None = None
     if kind.startswith("multipart/form-data"):
-        form = await request.form()
-        file = form.get("file")
-        if isinstance(file, UploadFile):
-            if (file.size or 0) > settings.max_upload_bytes:
-                raise ApiError("PAYLOAD_TOO_LARGE", "The upload is larger than the allowed size")
-            data = await file.read()
-        field = form.get("url")
-        url = field if isinstance(field, str) else None
-        found = form.get("callback_url")
-        callback_url = found if isinstance(found, str) else None
+        received = await upload_of(request)  # may already be read by the idempotency layer
+        data = received.file
+        url = received.fields.get("url")
+        callback_url = received.fields.get("callback_url")
     else:
         try:
             body: Any = await request.json()
@@ -121,13 +116,25 @@ async def _read_input(
             url = body["url"]
         if isinstance(body, dict) and isinstance(body.get("callback_url"), str):
             callback_url = body["callback_url"]
-    if data is not None and url is not None:
-        raise _invalid("Send a file or a url, not both")
-    if data is None and url is None:
-        raise _invalid('Send a file, or JSON like {"url": ...}')
-    if data is not None and not data:
-        raise _invalid("The file is empty")
+    try:
+        if data is not None and data.size > settings.max_upload_bytes:
+            raise ApiError("PAYLOAD_TOO_LARGE", "The upload is larger than the allowed size")
+        if data is not None and url is not None:
+            raise _invalid("Send a file or a url, not both")
+        if data is None and url is None:
+            raise _invalid('Send a file, or JSON like {"url": ...}')
+        if data is not None and not data.size:
+            raise _invalid("The file is empty")
+    except ApiError:
+        _discard(data)
+        raise
     return data, url, callback_url
+
+
+def _discard(spooled: Spooled | None) -> None:
+    """A refused upload must not wait in the spool for a job that will never come."""
+    if spooled is not None:
+        spooled.path.unlink(missing_ok=True)
 
 
 @router.post(
@@ -140,23 +147,27 @@ async def post_video(
     request: Request,
     response: Response,
     db: Db,
-    store: Store,
+    store: Store,  # not written here (ADR-0010), but no storage configured still refuses at once
     queue: Jobs,
     settings: Settings,
     callbacks: Callbacks,
 ) -> JobAccepted:
     data, url, asked = await _read_input(request, settings)
-    callback_url = _callback(asked, callbacks)
 
     def accept() -> JobAccepted:
-        if data is not None:
-            _, job_id = submit_upload(db, store, data, queue, callback_url=callback_url)
+        if data is not None:  # ADR-0010: in the spool now, stored by the intake job
+            _, job_id = submit_upload(db, data, queue, callback_url=callback_url)
         else:
             assert url is not None
             job_id = submit_url(db, url, queue, callback_url=callback_url)
         return _accepted(db, job_id, response)
 
-    return await run_in_threadpool(accept)
+    try:
+        callback_url = _callback(asked, callbacks)
+        return await run_in_threadpool(accept)
+    except BaseException:
+        _discard(data)  # no job was queued for it (submit_upload commits and queues together)
+        raise
 
 
 @router.get("/jobs/{job_id}", response_model=JobView)

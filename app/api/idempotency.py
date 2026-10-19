@@ -31,11 +31,11 @@ from fastapi.routing import APIRoute
 from sqlalchemy import delete
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from starlette.datastructures import UploadFile
 
 from app.api.deps import get_api_settings, get_sessions, resolve
 from app.api.errors import ApiError
 from app.api.settings import ApiSettings
+from app.api.upload_stream import FILE_FIELD, discard_upload, upload_of
 from app.db import IdempotencyRecord
 
 HEADER = "Idempotency-Key"
@@ -131,17 +131,10 @@ def replay(record: IdempotencyRecord) -> Response:
 async def _content(request: Request) -> bytes:
     """What the request said, in a form that is the same on every attempt."""
     if request.headers.get("content-type", "").startswith("multipart/form-data"):
-        form = await request.form()
-        parts: list[Any] = []
-        for name, value in form.multi_items():
-            if isinstance(value, UploadFile):
-                digest = hashlib.sha256()
-                while chunk := await value.read(1024 * 1024):
-                    digest.update(chunk)
-                await value.seek(0)
-                parts.append([name, "file", digest.hexdigest()])
-            else:
-                parts.append([name, "field", value])
+        upload = await upload_of(request)  # read once, into the spool; the route reuses it
+        parts: list[Any] = [[name, "field", value] for name, value in upload.fields.items()]
+        if upload.file is not None:
+            parts.append([FILE_FIELD, "file", upload.file.sha256])
         return json.dumps(sorted(parts)).encode()
     return await request.body()
 
@@ -180,6 +173,8 @@ class IdempotentRoute(APIRoute):
             claimed: Claim = await run_in_threadpool(
                 with_db, lambda db: claim(db, scope, key, wanted, settings)
             )
+            if claimed.kind != "claimed":
+                discard_upload(request)  # the route will not run, so nothing takes this copy
             if claimed.kind == "reused":
                 raise ApiError("IDEMPOTENCY_KEY_REUSED", details={"header": HEADER})
             if claimed.kind == "in_progress":

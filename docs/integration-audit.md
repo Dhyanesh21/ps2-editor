@@ -62,7 +62,7 @@ Contract, clause by clause:
 
 | Clause | Verdict | Evidence |
 |---|---|---|
-| Anything slower than two seconds runs as a job | **Partly met** | Every instruction is now a job the route waits for 1.8 s (ADR-0008); a model-backed instruction ran 1.93 to 2.51 s live and became a 202 every time. Not met: storing a large upload happens inline and exceeds two seconds from about 50 MiB (measurements below). |
+| Anything slower than two seconds runs as a job | **Partly met** | Every instruction is now a job the route waits for 1.8 s (ADR-0008); a model-backed instruction ran 1.93 to 2.51 s live and became a 202 every time. Uploads (ADR-0010): the file is read in one pass into a spool shared with the worker and stored by the intake job, so the request no longer waits for the S3 write: `tests/unit/test_api_routes.py::test_the_uploaded_original_waits_unchanged_and_nothing_is_written_to_storage_yet`, `tests/unit/test_intake_job.py::test_the_job_stores_the_spooled_original_unchanged_and_removes_the_spool_file`, `tests/unit/test_upload_stream.py::test_the_file_part_lands_in_the_spool_byte_for_byte_whatever_the_chunking`. Not met: the largest uploads (about 500 MiB) still take about 3 s to read into the spool (measurements below). |
 | POST returns 202 with a job_id | Met | upload, URL and render: `tests/unit/test_api_routes.py::test_an_upload_answers_202_with_a_job_and_queues_intake`, `tests/unit/test_api_routes.py::test_a_url_answers_202_and_queues_a_fetch_without_touching_the_network`, `tests/unit/test_api_routes.py::test_a_render_answers_202_and_queues_the_job_with_the_current_timeline`; an instruction that outlasts the wait: `tests/unit/test_instruction_jobs.py::test_a_slow_instruction_is_a_202_with_the_job_id_and_the_location`, `tests/unit/test_openapi_contract.py::test_a_slow_instruction_answers_as_declared` |
 | ... and a quick instruction answers 200 with the full answer | Met | `tests/unit/test_instruction_jobs.py::test_a_quick_instruction_is_a_200_with_the_full_answer`, `tests/unit/test_instruction_jobs.py::test_a_job_that_finishes_part_way_through_the_wait_is_still_a_200`, `tests/unit/test_instruction_jobs.py::test_the_route_waits_the_whole_budget_before_giving_up_and_no_longer`, `tests/unit/test_instruction_jobs.py::test_a_slow_typed_render_starts_its_render_inside_the_job_and_says_so`, `tests/unit/test_api_render_e2e.py::test_both_shapes_of_an_instruction_answer_lead_to_the_same_render` |
 | GET `/api/v1/jobs/{job_id}` returns status (queued, running, succeeded, failed) | Met | `tests/unit/test_api_routes.py::test_the_stored_status_is_shown_with_the_form_s_four_words`, `tests/unit/test_instruction_jobs.py::test_the_polled_job_is_running_then_succeeded_with_the_answer_as_its_result` |
@@ -77,7 +77,8 @@ Execution trace, with measurements (2026-10-19; AMD Ryzen 7 7735HS, 16 cores, Do
 | Route | What runs before it answers | Measured | Result |
 |---|---|---|---|
 | `POST .../instructions` | `app/jobs/instructions.py::submit_instruction` queues `instruction_job`; the route polls up to `INSTRUCTION_WAIT_S` | Before the worker preloaded its modules: 6 model-backed instructions all 202 (POST 1.82 to 1.85 s, job done 1.93 to 2.51 s); 4 parse-cache repeats and 3 rule-only all 200 in 0.82 to 1.09 s. After the preload (`app/worker_settings.py`): 8 new model-backed instructions, 7 answered 200 in 1.23 to 1.79 s and 1 answered 202 (POST 1.87 s, done 2.09 s), two of the eight being the model's rate limit returned as a rejected answer; 4 cache repeats and 3 rule-only all 200 in 0.17 to 0.33 s | Job |
-| `POST /api/v1/videos`, a file | `app/jobs/intake.py::submit_upload` stores the bytes inline, then queues `intake_job` | `put_source` to SeaweedFS, 3 runs each, median: 10 MiB 0.16 s; 50 MiB 2.37 s; 100 MiB 2.33 s; 250 MiB 3.68 s (the limit is 512 MiB, not measured). The body's own transfer time is the client's and is not included. | **Inline write exceeds two seconds from about 50 MiB** |
+| `POST /api/v1/videos`, a file | before (until ADR-0010): `submit_upload` stored the bytes in S3 inline | `put_source` to SeaweedFS, 3 runs each, median: 10 MiB 0.16 s; 50 MiB 2.37 s; 100 MiB 2.33 s; 250 MiB 3.68 s | Inline write over two seconds from about 50 MiB |
+| `POST /api/v1/videos`, a file | now: `app/api/upload_stream.py::receive_upload` writes the file part into the spool in one pass; `submit_upload` queues `intake_job`, which stores it | POST until the 202, measured inside the api container (no Docker port forwarding), 3 runs each: 50 MiB 0.31-0.42 s; 100 MiB 0.61-0.88 s; 250 MiB 1.30-1.75 s; 500 MiB 2.84-2.97 s (one outlier 9.94 s while the worker stored an earlier upload) | **Job; the request is within two seconds up to about 300 MiB, about 3 s at 500 MiB** |
 | `POST /api/v1/videos`, a URL | `app/jobs/fetch.py::submit_url` checks the URL's shape (no network) and queues `fetch_job` | not timed: no network or storage work | Job |
 | `POST /api/v1/sessions/{id}/render` | `app/jobs/render.py::submit_render` checks the rows and queues `render_job` | not timed: one row read and one queue call | Job |
 | `POST /api/v1/sessions` | `app/jobs/sessions.py::create_session` reads the transcript and builds the state | median 31.6 ms, max 132 ms, 20 runs, 2453-word meeting, in-process with SQLite | Inline |
@@ -86,7 +87,7 @@ Execution trace, with measurements (2026-10-19; AMD Ryzen 7 7735HS, 16 cores, Do
 
 The split is pinned by `tests/unit/test_openapi_contract.py::test_the_routes_that_answer_202_are_exactly_the_ones_that_start_a_job` and `tests/unit/test_openapi_contract.py::test_every_other_v1_route_answers_inline_and_none_is_unclassified`.
 
-The exact remaining gap: a file of about 50 MiB or more takes longer than two seconds to store while the request waits, so that work does not run as a job. The memory-only write is also the known "uploads are not streamed" follow-up. Writing the bytes in the job instead is not possible (they cannot travel through the queue, and the api and worker containers share no disk), and answering 202 before they are stored would lose an upload if the API died. A streaming write would overlap the client's transfer but would still not guarantee two seconds at 512 MiB. This is a design decision, not made here.
+The exact remaining gap: storing the original is now the intake job's work (ADR-0010), but reading a very large body into the spool still takes about 3 s at 500 MiB (the limit is 512 MiB), so the largest uploads answer in more than two seconds. A raw-body upload route (no multipart parsing) would close it and is recorded in ADR-0010 as the next step. `tests/unit/test_integration_audit.py::test_background_jobs_stay_partial_while_the_largest_uploads_take_over_two_seconds` keeps the status honest.
 
 The worker now preloads the job modules (`app/worker_settings.py`, `rq worker -c app.worker_settings`), which removed about 0.65 s of re-import per job: `tests/unit/test_worker_preload.py::test_importing_the_worker_settings_loads_every_module_the_queue_runs`, `tests/unit/test_worker_preload.py::test_preloading_builds_no_engine_no_connection_and_no_cached_client`, `tests/unit/test_worker_preload.py::test_the_compose_worker_command_uses_the_preload_module`. The price is process isolation: the modules are shared by every job for as long as the worker lives, so nothing process-wide may be built at import time (the second test holds that line). With the real model a model-backed instruction is now mostly a 200, but a slower call still becomes a 202.
 
@@ -149,7 +150,8 @@ Not proven, and caveats:
 
 Evidence:
 - `tests/unit/test_api_routes.py::test_an_upload_answers_202_with_a_job_and_queues_intake`
-- `tests/unit/test_api_routes.py::test_the_uploaded_original_is_stored_unchanged`
+- `tests/unit/test_api_routes.py::test_the_uploaded_original_waits_unchanged_and_nothing_is_written_to_storage_yet`
+- `tests/unit/test_intake_job.py::test_the_job_stores_the_spooled_original_unchanged_and_removes_the_spool_file`
 - `tests/unit/test_api_routes.py::test_a_url_answers_202_and_queues_a_fetch_without_touching_the_network`
 - `tests/unit/test_url_fetch.py::test_a_fetched_file_is_stored_unchanged_and_goes_through_intake`
 - `tests/unit/test_url_fetch.py::test_a_name_that_resolves_inward_is_refused_before_any_connection`
@@ -160,7 +162,7 @@ Evidence:
 
 Not proven, and caveats:
 - Storage is SeaweedFS in compose; the AWS path (empty `S3_ENDPOINT_URL`) is checked by client configuration only, never run against real S3.
-- An upload is held in memory while it is stored (capped at `MAX_UPLOAD_BYTES`, 512 MiB by default); streaming is a planned follow-up.
+- An upload is streamed from the request into the spool and stored by the intake job (ADR-0010); the job still reads it into memory once to store it (capped at `MAX_UPLOAD_BYTES`, 512 MiB by default).
 
 ### I8 — Logs and health
 > Structured JSON logs with timestamp, level, job_id and the X-Correlation-Id from the request. GET /health and GET /ready endpoints.
