@@ -21,6 +21,15 @@ class _YesNo(Strict):
     answer: Literal["yes", "no", "unclear"]
 
 
+class _Verdict(Strict):
+    id: str
+    answer: Literal["yes", "no", "unclear"]
+
+
+class _Verdicts(Strict):
+    answers: list[_Verdict]
+
+
 class _ScoreItem(Strict):
     id: str
     score: float
@@ -64,6 +73,26 @@ class LlmDecider:
         if not isinstance(reply, _YesNo) or reply.answer == "unclear":
             return None
         return reply.answer == "yes"
+
+    def yes_no_many(
+        self, question: str, items: Sequence[tuple[str, str]]
+    ) -> dict[str, bool | None]:
+        """One call for every item (Groq's free tier allows few calls a minute)."""
+        said: dict[str, bool | None] = {item_id: None for item_id, _ in items}
+        if not items:
+            return said
+        listing = "\n".join(f"- {item_id}: {text}" for item_id, text in items)
+        reply = self._ask(
+            "yes_no_many",
+            _Verdicts,
+            f"Question for every item: {question}\nItems:\n{listing}\n"
+            'For every id answer "yes", "no" or "unclear".',
+        )
+        if isinstance(reply, _Verdicts):
+            for verdict in reply.answers:
+                if verdict.id in said and verdict.answer != "unclear":
+                    said[verdict.id] = verdict.answer == "yes"
+        return said
 
     def pick_one(self, text: str, options: Sequence[Option]) -> str | None:
         listing = "\n".join(f"- {o.option_id}: {o.label}" for o in options)

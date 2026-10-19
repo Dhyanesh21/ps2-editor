@@ -28,7 +28,7 @@ from app.engine.timemap import ms_to_frame
 
 SPEED_MIN = Fraction(1, 4)  # CLAUDE.md: speed limits 0.25x-4x
 SPEED_MAX = Fraction(4)
-_NOT_DONE_YET = {"auto_caption", "remove_fillers", "remove_silences", "protect_pause"}
+_NOT_DONE_YET = {"auto_caption"}
 
 
 class LanguageError(Exception):

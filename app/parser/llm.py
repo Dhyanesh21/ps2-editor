@@ -51,6 +51,7 @@ Rules:
   time phrase, or time_text "the start" / "the end". Leave after null for "to the start".
 - music: background music under the whole video; music_source "generated" unless the user gives
   a file. "the music" as a target is music_ref ("remove the music" is restore with music_ref).
+- remove_fillers: "remove the ums", "cut the filler words": target null (the whole video).
 - keep: for undo/redo/restore only, when the user says "but keep the music": keep is music_ref.
 - Use null for every field that does not apply. The context lists the current captions and edits so
   you can tell what "that caption" or "the intro edit" refers to.

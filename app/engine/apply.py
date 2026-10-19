@@ -18,6 +18,7 @@ Pure: no I/O, clock or randomness. The parser, decider and time-phrase reader ar
 for a bad instruction: every LanguageError and HistoryError becomes a `rejected` Answer.
 """
 
+import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from decimal import Decimal
@@ -75,7 +76,12 @@ from app.engine.models import (
 )
 from app.engine.replay import replay
 from app.engine.resolver import (
+    FILLER_NEXT_TO_BLEEP,
+    FILLER_QUESTION,
+    FILLER_TOO_SHORT,
     clip,
+    filler_items,
+    filler_scan,
     format_time,
     music_groups,
     resolve_edit_ref,
@@ -98,6 +104,12 @@ MUTE_MANY = "Muted {n} parts ({basis}). "
 BLEEP_ONE = "Bleeped {a}-{b} ({basis}). "
 BLEEP_MANY = "Bleeped {n} parts ({basis}). "
 MOVED = "Moved '{text}' to {where}. "
+FILLERS_ONE = "Removed 1 filler word ({words}). "
+FILLERS_MANY = "Removed {n} filler words ({words}). "
+FILLER_SKIPPED = {
+    FILLER_NEXT_TO_BLEEP: "Kept '{text}' at {at}: it touches a bleeped word.",
+    FILLER_TOO_SHORT: "Kept '{text}' at {at}: it is shorter than one frame.",
+}
 MUSIC_ADDED = "Added generated background music (seed {seed}). "
 CAPTION_ADDED = "Added caption '{text}'{where} ({basis}). "
 STYLE_CHANGED = "Changed the style of caption '{text}'. "
@@ -124,6 +136,10 @@ class IntentParser(Protocol):
 
 class Decider(AnswerDecider, Protocol):
     def score(self, query: str, candidates: Sequence[tuple[str, str]]) -> dict[str, float]: ...
+
+    def yes_no_many(
+        self, question: str, items: Sequence[tuple[str, str]]
+    ) -> dict[str, bool | None]: ...
 
 
 @dataclass(frozen=True)
@@ -365,6 +381,7 @@ def _edit(
     history = add_group(state.history, instruction, carried)
     group_id = history.groups[-1].group_id
     notes = _basis_notes(instruction, deps, policy, group_id)
+    notes += _skip_notes(parse, timeline, state.view, group_id)
     return _applied(
         state,
         history,
@@ -392,7 +409,9 @@ def _resolve(
     offsets: tuple[int, int],
 ) -> list[Operation] | Clarification:
     def resolve(
-        scores: Mapping[str, float] | None, scored_by: Literal["decider", "embed"] = "decider"
+        scores: Mapping[str, float] | None,
+        scored_by: Literal["decider", "embed"] = "decider",
+        flagged: Sequence[str] = (),
     ) -> list[Operation] | Clarification:
         return resolve_intent(
             intent,
@@ -407,8 +426,15 @@ def _resolve(
             scored_by=scored_by,
             caption_offset=offsets[0],
             music_offset=offsets[1],
+            flagged=flagged,
         )
 
+    if intent.op == "remove_fillers" and choices.get(index) is None:
+        # every ambiguous 'like' / 'you know' in ONE decider call; after the user's answer the
+        # choice itself names the phrases, so the decider is not asked again
+        items = filler_items(intent, timeline, state.view)
+        said = deps.decider.yes_no_many(FILLER_QUESTION, items) if items else {}
+        return resolve(None, flagged=[i for i, _ in items if said.get(i) is not False])
     if isinstance(intent.target, TopicTarget) and deps.topic_scores is not None:
         # sentences were embedded at intake: word hits and meaning hits are shown together
         return resolve(deps.topic_scores(intent.target.query), "embed")
@@ -461,6 +487,23 @@ def _basis_notes(instruction: str, deps: Deps, policy: str, group_id: str) -> li
         return []
     message = BASIS_SHARED.format(n=count)
     return [TimelineWarning(code="TIME_BASIS_SHARED", message=message, group_id=group_id)]
+
+
+def _skip_notes(
+    parse: ParseResult, timeline: Timeline, view: TranscriptView, group_id: str
+) -> list[TimelineWarning]:
+    """Fillers kept on purpose (next to a bleep, under a frame): the user is told each one."""
+    if not any(intent.op == "remove_fillers" for intent in parse.intents):
+        return []
+    return [
+        TimelineWarning(
+            code=code,
+            message=FILLER_SKIPPED[code].format(text=f.text, at=format_time(f.played)),
+            group_id=group_id,
+            word_ids=list(f.word_ids),
+        )
+        for f, code in filler_scan(timeline, view).skipped
+    ]
 
 
 def _rejected(
@@ -577,9 +620,15 @@ def _summarise(
         return _merge(list(pieces)) if original else _current_spans(before, pieces, fps)
 
     text = ""
-    cuts = [op.src_ms for op in ops if isinstance(op, OpCut)]
+    all_cuts = [op for op in ops if isinstance(op, OpCut)]
+    fillers = [op for op in all_cuts if _is_filler(op)]
+    cuts = [op.src_ms for op in all_cuts if not _is_filler(op)]
     if cuts:
         text += _range_sentence(spans(cuts), CUT_ONE, CUT_MANY, basis)
+    if fillers:
+        removed = ", ".join(sorted({_plain(op.why.matched or "") for op in fillers}))
+        template = FILLERS_MANY if len(fillers) > 1 else FILLERS_ONE
+        text += template.format(n=len(fillers), words=removed)
     by_factor: dict[Fraction, list[Piece]] = {}
     for op in ops:
         if isinstance(op, OpSpeed):
@@ -609,9 +658,18 @@ def _summarise(
             text += MOVED.format(text=_words_text(view, op.block), where=where)
         elif isinstance(op, OpMusic):
             text += MUSIC_ADDED.format(seed=op.generated_seed)
-    if cuts or by_factor:
+    if all_cuts or by_factor:
         text += NEW_LENGTH.format(length=format_time(after.duration.ms))
     return text.strip()
+
+
+def _is_filler(op: OpCut) -> bool:
+    decided = op.why.decided_by or ""
+    return decided == "rule:filler_list" or decided.startswith("decider.yes_no")
+
+
+def _plain(text: str) -> str:
+    return " ".join(re.sub(r"[^a-z0-9' ]", "", text.lower()).split())
 
 
 def _words_text(view: TranscriptView, block: Anchor) -> str:

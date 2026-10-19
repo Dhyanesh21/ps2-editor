@@ -1,0 +1,27 @@
+# M6 / H2 on Clip A (samples/me_1speaker.mp4): real fillers kept by nova-2 (ADR-0002) are removed,
+# and the one that touches a bleeped word is kept and reported, never cut through.
+#
+# In tests/fixtures/deepgram_long.json, 9 um/uh are said. "Uh," (109.755-110.075 s) ends exactly
+# where "damn." starts (110.075 s), so once "damn" is bleeped their frames share an edge (3299).
+# Ambiguous phrases still playing: 5 "like" and 1 "you know". The decider looks at all of them in
+# ONE call; whatever it flags is listed in the question (with the mock: "you know." and "Like,"),
+# and nothing is cut until the answer. "the second one" = only the um/uh, so the result does not
+# depend on what the live model flagged.
+#
+#   1  bleep "damn": no length change                                         6684 frames = 3:42.8
+#   2  the question: "Remove all N" / "Only the 8 um/uh/er"; nothing cut        6684 = 3:42.8
+#   3  8 um/uh cut on their own frames: 9+8+9+7+7+5+15+15 = 75 frames         6609 = 3:40.3
+#      (worked out with the engine on Clip A's stored words, 2026-10-19)
+name: 7_2_fillers
+video: ../samples/me_1speaker.mp4
+steps:
+  - instruction: "Bleep the word damn"
+    expect: {status: applied, length: "3:42.8"}
+  - instruction: "Remove the filler words"
+    expect:
+      status: needs_clarification
+      length: "3:42.8"
+      options: 2
+      options_contain: ["Only the 8 um/uh/er"]
+  - instruction: "the second one"
+    expect: {status: applied, length: "3:40.3", summary_contains: "Kept 'Uh' at 1:49: it touches a bleeped word."}

@@ -64,6 +64,17 @@ class MockDecider:
             return None
         return yes
 
+    def yes_no_many(
+        self, question: str, items: Sequence[tuple[str, str]]
+    ) -> dict[str, bool | None]:
+        """Is the [marked] phrase a filler? Yes when punctuation ends it ('[like,]', '[you know.]'):
+        a pause after it. No mark: unclear. The real decider reads the sentence instead."""
+        said: dict[str, bool | None] = {}
+        for item_id, text in items:
+            marked = re.search(r"\[([^\]]+)\]", text)
+            said[item_id] = None if marked is None else marked.group(1)[-1] in ",.!?;:"
+        return said
+
     def pick_one(self, text: str, options: Sequence[Option]) -> str | None:
         wanted = _clean(text)
         for option in options:

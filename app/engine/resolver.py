@@ -83,6 +83,7 @@ _LABEL_CHARS = 60
 _SIZES = ("s", "m", "l", "xl")
 _HANDLED = {
     "cut", "keep_only", "speed", "mute", "bleep", "reorder", "caption", "style_caption", "music",
+    "remove_fillers",
 }  # fmt: skip
 MUSIC_GAIN_DB = -18.0  # generated background music sits well under speech
 MUSIC_DUCK_DB = -12.0  # and dips a further 12 dB while someone talks
@@ -745,6 +746,184 @@ def _style_caption_ops(ctx: _Ctx, intent: Intent) -> list[Operation] | Clarifica
     return [OpStyle(caption_id=picked.caption_id, style=new, why=why)]
 
 
+# ---------------- fillers (M6) ----------------
+FILLER_WORDS = frozenset({"um", "umm", "uh", "uhh", "uhm", "er", "erm", "hmm"})  # always cut
+FILLER_QUESTION = (
+    "Is the phrase in [brackets] a filler: said without meaning, so cutting it changes nothing?"
+)
+FILLER_NEXT_TO_BLEEP = "FILLER_NEXT_TO_BLEEP"  # warning: kept, it touches a bleeped word
+FILLER_TOO_SHORT = "FILLER_TOO_SHORT"  # warning: kept, it is under one frame
+FILLERS_SURE = "o_fillers_sure"  # the answer 'only the um/uh/er'
+_FILLERS_ALL = "o_fillers_"  # + the ids of the phrases shown: the answer 'all of them'
+
+
+@dataclass(frozen=True)
+class Filler:
+    """One filler phrase still playing. Frames are ORIGINAL-time frames, edges included."""
+
+    word_ids: tuple[str, ...]
+    text: str  # as said, edge punctuation dropped: "Um", "you know"
+    frames: tuple[int, int]
+    played: int  # current output ms of its first word
+    sentence: str  # the sentence it is in, for the question
+    context: str  # that sentence with the phrase in [brackets], for the decider
+
+
+@dataclass(frozen=True)
+class FillerScan:
+    sure: tuple[Filler, ...]  # um/uh/er: cut without asking
+    ambiguous: tuple[Filler, ...]  # 'like', 'you know': cut only after the user sees them
+    skipped: tuple[tuple[Filler, str], ...]  # (filler, warning code): kept, and the user is told
+
+
+def _bleeped_frames(timeline: Timeline, view: TranscriptView) -> list[tuple[int, int]]:
+    """Frame spans of every word under a bleep that is on in this timeline."""
+    fps = Fraction(timeline.source.fps.num, timeline.source.fps.den)
+    position = {w.word_id: i for i, w in enumerate(view.words)}
+    spans: list[tuple[int, int]] = []
+    for effect in timeline.audio_effects:
+        if effect.kind != "bleep":
+            continue
+        first, last = position[effect.anchor.first_word], position[effect.anchor.last_word]
+        for word in view.words[first : last + 1]:
+            spans.append((ms_to_frame(word.start_ms, fps), ms_to_frame(word.end_ms, fps)))
+    return spans
+
+
+def _phrases(view: TranscriptView) -> list[tuple[int, int, bool]]:
+    """(first, last, sure) word indexes of every filler phrase in the transcript."""
+    tokens = [_token(w.text) for w in view.words]
+    found: list[tuple[int, int, bool]] = []
+    for i, token in enumerate(tokens):
+        if token in FILLER_WORDS:
+            found.append((i, i, True))
+        elif token == "like":
+            found.append((i, i, False))
+        elif token == "you" and i + 1 < len(tokens) and tokens[i + 1] == "know":
+            found.append((i, i + 1, False))
+    return found
+
+
+def filler_scan(timeline: Timeline, view: TranscriptView) -> FillerScan:
+    """Every filler phrase still playing, sorted into sure, ambiguous and skipped.
+
+    A cut takes the phrase's own frames. Words never overlap and ms_to_frame never goes down, so
+    those frames cannot reach into a neighbour. Kept (skipped) instead of cut:
+      FILLER_NEXT_TO_BLEEP  its frames overlap or share an edge with a bleeped word's frames:
+                            cutting it would clip, or butt up against, what the bleep hides
+      FILLER_TOO_SHORT      it is under one frame, so there is nothing a cut could take
+    """
+    fps = Fraction(timeline.source.fps.num, timeline.source.fps.den)
+    words = view.words
+    position = {w.word_id: i for i, w in enumerate(words)}
+    sentence_at: dict[int, tuple[int, int, str]] = {}
+    for s in view.sentences:
+        first, last = position[s.first_word], position[s.last_word]
+        for i in range(first, last + 1):
+            sentence_at[i] = (first, last, s.text)
+    bleeped = _bleeped_frames(timeline, view)
+    sure: list[Filler] = []
+    ambiguous: list[Filler] = []
+    skipped: list[tuple[Filler, str]] = []
+    for first, last, is_sure in _phrases(view):
+        played = source_to_output(words[first].start_ms, timeline)
+        if not played:
+            continue  # already cut
+        said = " ".join(w.text for w in words[first : last + 1])
+        s_first, s_last, s_text = sentence_at.get(first, (first, last, said))
+        context = " ".join(
+            [w.text for w in words[s_first:first]]
+            + [f"[{said}]"]
+            + [w.text for w in words[last + 1 : s_last + 1]]
+        )
+        frames = (ms_to_frame(words[first].start_ms, fps), ms_to_frame(words[last].end_ms, fps))
+        filler = Filler(
+            word_ids=tuple(w.word_id for w in words[first : last + 1]),
+            text=said.strip(",.!?;:\"'"),
+            frames=frames,
+            played=played[0],
+            sentence=s_text,
+            context=context,
+        )
+        if any(frames[0] <= end and start <= frames[1] for start, end in bleeped):
+            skipped.append((filler, FILLER_NEXT_TO_BLEEP))
+        elif frames[0] == frames[1]:
+            skipped.append((filler, FILLER_TOO_SHORT))
+        else:
+            (sure if is_sure else ambiguous).append(filler)
+    return FillerScan(tuple(sure), tuple(ambiguous), tuple(skipped))
+
+
+def _whole_video_only(intent: Intent) -> None:
+    """Fillers and pauses are found across the whole video. Live Groq often adds a vague target
+    ('the filler words'): that still means the whole video."""
+    if intent.target is not None and intent.target.kind not in ("whole_video", "vague"):
+        raise _fail("UNSUPPORTED", f"'{intent.op}' works on the whole video only for now")
+
+
+def filler_items(intent: Intent, timeline: Timeline, view: TranscriptView) -> list[tuple[str, str]]:
+    """(id, sentence with the phrase marked) for every ambiguous phrase: what the decider is
+    asked about, all in one call. The id is the phrase's first word id."""
+    _whole_video_only(intent)
+    return [(f.word_ids[0], f.context) for f in filler_scan(timeline, view).ambiguous]
+
+
+def _filler_ops(
+    ctx: _Ctx, intent: Intent, flagged: Sequence[str]
+) -> list[Operation] | Clarification:
+    """um/uh/er are cut. Ambiguous phrases the decider flagged (yes or unclear) are shown first:
+    the answer 'all' carries their ids, so the cut set is exactly what the user saw."""
+    _whole_video_only(intent)
+    scan = filler_scan(ctx.timeline, ctx.view)
+    by_id = {f.word_ids[0]: f for f in scan.ambiguous}
+    chosen: list[Filler] = []
+    if ctx.choice is None:
+        shown = [by_id[i] for i in flagged if i in by_id]
+        if shown:
+            listing = ", ".join(f"{format_time(f.played)} '{clip(f.sentence)}'" for f in shown)
+            sure = len(scan.sure)
+            return Clarification(
+                question=f"I found {sure} um/uh/er to remove. These may also be fillers: "
+                f"{listing}. Remove them too?",
+                options=[
+                    Option(
+                        option_id=_FILLERS_ALL + "_".join(f.word_ids[0] for f in shown),
+                        label=f"Remove all {sure + len(shown)}",
+                    ),
+                    Option(option_id=FILLERS_SURE, label=f"Only the {sure} um/uh/er"),
+                ],
+                part_index=ctx.part_index,
+            )
+    elif ctx.choice != FILLERS_SURE:
+        ids = re.findall(r"w_[0-9]+", ctx.choice.removeprefix(_FILLERS_ALL))
+        if not ctx.choice.startswith(_FILLERS_ALL) or not ids or any(i not in by_id for i in ids):
+            raise _fail("NOTHING_TO_TARGET", "That choice is not one of the options any more")
+        chosen = [by_id[i] for i in ids]
+    picked = [(f, "rule:filler_list") for f in scan.sure]
+    picked += [(f, "decider.yes_no+answer") for f in chosen]
+    if not picked:
+        kept = (
+            f" ({len(scan.skipped)} kept: next to a bleeped word or shorter than one frame)"
+            if scan.skipped
+            else ""
+        )
+        raise _fail("NOTHING_TO_TARGET", f"There are no filler words left to remove{kept}")
+    ops: list[Operation] = []
+    for filler, decided_by in sorted(picked, key=lambda p: p[0].frames):
+        start, end = (frame_to_ms(frame, ctx.fps) for frame in filler.frames)
+        word_start = ctx.view.words[ctx.position[filler.word_ids[0]]].start_ms
+        word_end = ctx.view.words[ctx.position[filler.word_ids[-1]]].end_ms
+        shift = max(abs(start - word_start), abs(end - word_end))
+        why = Provenance(
+            instruction=ctx.instruction,
+            matched=filler.text,
+            decided_by=decided_by,
+            snapped_ms=shift or None,
+        )
+        ops.append(OpCut(src_ms=(start, end), why=why))
+    return ops
+
+
 # ---------------- public entry points ----------------
 def resolve_intent(
     intent: Intent,
@@ -760,6 +939,7 @@ def resolve_intent(
     scored_by: Literal["decider", "embed"] = "decider",
     caption_offset: int = 0,
     music_offset: int = 0,
+    flagged: Sequence[str] = (),
 ) -> list[Operation] | Clarification:
     """Intent -> Operations (each with a why), or a Clarification, or a LanguageError.
 
@@ -767,7 +947,8 @@ def resolve_intent(
     score for the topic: the decider's 0..1 guess or, with `scored_by="embed"`, the cosine
     similarity of vectors made at intake; scored sentences are listed next to word hits;
     `caption_offset` / `music_offset` count captions / music that earlier parts of the same
-    instruction already add.
+    instruction already add; `flagged` are the ambiguous filler phrases (first word ids) the
+    decider said may be fillers.
     Every time in the instruction means the timeline BEFORE this instruction: `timeline` is that.
     """
     if intent.op not in _HANDLED:
@@ -779,6 +960,8 @@ def resolve_intent(
         return _style_caption_ops(ctx, intent)
     if intent.op == "music":
         return _music_ops(ctx, intent, music_offset)
+    if intent.op == "remove_fillers":
+        return _filler_ops(ctx, intent, flagged)
     factor = _speed_factor(intent) if intent.op == "speed" else None
     if intent.op == "caption" and not (intent.text or "").strip():
         raise _fail("UNSUPPORTED", "Say what the caption should say")
