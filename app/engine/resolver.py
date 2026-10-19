@@ -27,6 +27,7 @@ Pure: no I/O, clock or randomness. The time-phrase parser is passed in (`parse_t
 engine may not import app.parser.
 """
 
+import hashlib
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -42,16 +43,20 @@ from app.engine.models import (
     EditGroup,
     EditRef,
     Intent,
+    MusicRef,
     OpCaption,
     OpCut,
     Operation,
+    OpMusic,
     OpMute,
+    OpReorder,
     OpSpeed,
     OpStyle,
     Option,
     Provenance,
     Span,
     Style,
+    Target,
     Timeline,
     TimelineCaption,
     TimeTarget,
@@ -72,7 +77,11 @@ from app.engine.validator import LanguageError
 SCORE_THRESHOLD = 0.7  # decider.score at or above this counts as "about the topic"
 _LABEL_CHARS = 60
 _SIZES = ("s", "m", "l", "xl")
-_HANDLED = {"cut", "keep_only", "speed", "mute", "caption", "style_caption"}
+_HANDLED = {
+    "cut", "keep_only", "speed", "mute", "bleep", "reorder", "caption", "style_caption", "music",
+}  # fmt: skip
+MUSIC_GAIN_DB = -18.0  # generated background music sits well under speech
+MUSIC_DUCK_DB = -12.0  # and dips a further 12 dB while someone talks
 
 Piece = tuple[int, int]  # [start, end) in ORIGINAL ms
 
@@ -123,7 +132,7 @@ def _fail(code: str, message: str) -> LanguageError:
     return LanguageError(code, message)
 
 
-def _clip(text: str) -> str:
+def clip(text: str) -> str:
     return text if len(text) <= _LABEL_CHARS else text[: _LABEL_CHARS - 1] + "…"
 
 
@@ -346,7 +355,7 @@ def _words_region(ctx: _Ctx, target: WordsTarget) -> _Region | Clarification:
             anchor=(words[0].word_id, words[-1].word_id),
         )
         option_id = f"o_{words[0].word_id}_{words[-1].word_id}"
-        candidates.append((option_id, f"{format_time(played or 0)} '{_clip(shown)}'", region))
+        candidates.append((option_id, f"{format_time(played or 0)} '{clip(shown)}'", region))
     question = f"'{target.quote}' is said {len(candidates)} times. Which one do you mean?"
     picked = _pick(ctx, candidates, question)
     return picked if isinstance(picked, Clarification) else _answered(ctx, picked)
@@ -363,7 +372,7 @@ def _sentence_candidate(
         anchor=(sentence.first_word, sentence.last_word),
     )
     option_id = f"o_{sentence.first_word}_{sentence.last_word}"
-    return option_id, f"{format_time(played)} '{_clip(sentence.text)}'", region
+    return option_id, f"{format_time(played)} '{clip(sentence.text)}'", region
 
 
 def _topic_region(ctx: _Ctx, target: TopicTarget) -> _Region | Clarification:
@@ -421,8 +430,9 @@ def _whole_region(ctx: _Ctx) -> _Region:
     )
 
 
-def _region(ctx: _Ctx, intent: Intent, *, want_range: bool) -> _Region | Clarification:
-    target = intent.target
+def _region(
+    ctx: _Ctx, target: Target | None, op: str, *, want_range: bool
+) -> _Region | Clarification:
     if isinstance(target, TimeTarget):
         return _time_region(ctx, target, want_range=want_range)
     if isinstance(target, WordsTarget):
@@ -437,9 +447,7 @@ def _region(ctx: _Ctx, intent: Intent, *, want_range: bool) -> _Region | Clarifi
         raise _fail(
             "NOTHING_TO_TARGET", f"I cannot tell which part you mean{said}: give a time or a quote"
         )
-    raise _fail(
-        "UNSUPPORTED", f"'{intent.op}' cannot be applied to {target.kind.replace('_', ' ')}"
-    )
+    raise _fail("UNSUPPORTED", f"'{op}' cannot be applied to {target.kind.replace('_', ' ')}")
 
 
 # ---------------- one builder per op ----------------
@@ -535,15 +543,116 @@ def _anchor(ctx: _Ctx, region: _Region) -> tuple[str, str]:
     raise _fail("NOTHING_TO_TARGET", "There are no spoken words there")
 
 
-def _mute_ops(ctx: _Ctx, region: _Region) -> list[Operation]:
+def _mute_ops(ctx: _Ctx, region: _Region, kind: Literal["mute", "bleep"]) -> list[Operation]:
+    """Mute and bleep share one path: both sit on the words, only the sound differs."""
     anchor = region.anchor or _overlapping_words(ctx, region.pieces)
     if anchor is None:
-        raise _fail("NOTHING_TO_TARGET", "There are no spoken words there to mute")
+        raise _fail("NOTHING_TO_TARGET", f"There are no spoken words there to {kind}")
     return [
         OpMute(
-            op="mute",
+            op=kind,
             anchor=Anchor(first_word=anchor[0], last_word=anchor[1]),
             why=_why(ctx, region),
+        )
+    ]
+
+
+def _is_edge(target: Target, edge: set[str]) -> bool:
+    """'the start' / 'the very end of the video': a time phrase with no number, only an edge."""
+    if not isinstance(target, TimeTarget):
+        return False
+    words = set(_tokens(target.time_text)) - {"the", "very", "of", "video", "clip"}
+    return bool(words) and words <= edge
+
+
+def _after_word(ctx: _Ctx, target: Target | None, block: tuple[str, str]) -> tuple[str | None, str]:
+    """Where a moved block goes: the word it will play after (None = the very start), and how to
+    say that place in the `why`.
+
+      nothing / 'the start'   None
+      'the end'               the last word still playing that is not in the block
+      a quote or a topic      the last word of that match
+      a moment ('at 0:15')    the last word that ends at or before it (original ms)
+      a range                 the last word inside it
+
+    Only the block may ask a question: one instruction keeps one answer per part, so a place that
+    matches several spots is refused with a hint to quote more words. A place inside the block
+    itself is REORDER_INTO_SELF, said here in words instead of failing later in replay.
+    """
+    first, last = ctx.position[block[0]], ctx.position[block[1]]
+    words = ctx.view.words
+    if target is None or _is_edge(target, _BEGINNING):
+        return None, "the start"
+    index: int | None
+    if _is_edge(target, {"end", "ending"}):
+        playing = [
+            i
+            for i, word in enumerate(words)
+            if not first <= i <= last and source_to_output(word.start_ms, ctx.timeline)
+        ]
+        index = playing[-1] if playing else None
+    else:
+        found = _region(replace(ctx, choice=None), target, "reorder", want_range=False)
+        if isinstance(found, Clarification):
+            raise _fail(
+                "NOTHING_TO_TARGET",
+                f"{found.question} Quote more words for where it should go",
+            )
+        if found.anchor is not None:
+            index = ctx.position[found.anchor[1]]
+        elif found.moment is not None:
+            moment = found.moment
+            before = [i for i, word in enumerate(words) if word.end_ms <= moment]
+            if not before:
+                return None, "the start"
+            index = before[-1]
+        else:
+            hit = _overlapping_words(ctx, found.pieces)
+            index = ctx.position[hit[1]] if hit else None
+    if index is None:
+        raise _fail("NOTHING_TO_TARGET", "There are no spoken words there to move it after")
+    if first <= index <= last:
+        raise _fail("REORDER_INTO_SELF", "It cannot go after a word inside the part being moved")
+    return words[index].word_id, f"after '{words[index].text}'"
+
+
+def _reorder_ops(ctx: _Ctx, intent: Intent, region: _Region) -> list[Operation]:
+    block = region.anchor or _overlapping_words(ctx, region.pieces)
+    if block is None:
+        raise _fail("NOTHING_TO_TARGET", "There are no spoken words there to move")
+    after, where = _after_word(ctx, intent.after, block)
+    return [
+        OpReorder(
+            block=Anchor(first_word=block[0], last_word=block[1]),
+            after_word=after,
+            why=_why(ctx, replace(region, matched=f"{region.matched} -> {where}")),
+        )
+    ]
+
+
+def generated_music_sha256(seed: int) -> str:
+    """The asset id of generated music: the audio is made from the seed at render time, so the
+    seed (and the generator version) is all that identifies it."""
+    return hashlib.sha256(f"generated-music:v1:{seed}".encode()).hexdigest()
+
+
+def _music_ops(ctx: _Ctx, intent: Intent, offset: int) -> list[Operation]:
+    if intent.music_source == "uploaded":
+        raise _fail("UNSUPPORTED", "Uploaded music is not supported yet: ask for background music")
+    if intent.target is not None and not isinstance(intent.target, WholeVideo):
+        raise _fail("UNSUPPORTED", "Music can only go under the whole video for now")
+    used = sum(
+        1 for group in ctx.history.groups for op in group.ops if isinstance(op, OpMusic)
+    )  # switched-off groups count: like caption ids, a seed is never reused
+    seed = used + offset + 1
+    return [
+        OpMusic(
+            asset_sha256=generated_music_sha256(seed),
+            generated_seed=seed,
+            placement="whole_video",
+            gain_db=MUSIC_GAIN_DB,
+            duck_db=MUSIC_DUCK_DB,
+            why=Provenance(instruction=ctx.instruction, matched="the whole video"),
         )
     ]
 
@@ -589,7 +698,7 @@ def _style_caption_ops(ctx: _Ctx, intent: Intent) -> list[Operation] | Clarifica
         where = ""
         if cap.out_in_frame is not None:
             where = f" at {format_time(frame_to_ms(cap.out_in_frame, ctx.fps))}"
-        candidates.append((f"o_{cap.caption_id}", f"'{_clip(cap.text)}'{where}", cap))
+        candidates.append((f"o_{cap.caption_id}", f"'{clip(cap.text)}'{where}", cap))
     picked = _pick(ctx, candidates, "Which caption do you mean?")
     if isinstance(picked, Clarification):
         return picked
@@ -620,12 +729,14 @@ def resolve_intent(
     choice: str | None = None,
     scores: Mapping[str, float] | None = None,
     caption_offset: int = 0,
+    music_offset: int = 0,
 ) -> list[Operation] | Clarification:
     """Intent -> Operations (each with a why), or a Clarification, or a LanguageError.
 
     `choice` is the option_id the user picked for THIS part; `scores` maps sentence ids to the
     decider's 0..1 score for the topic (only read when no sentence uses the topic word);
-    `caption_offset` counts captions that earlier parts of the same instruction already add.
+    `caption_offset` / `music_offset` count captions / music that earlier parts of the same
+    instruction already add.
     Every time in the instruction means the timeline BEFORE this instruction: `timeline` is that.
     """
     if intent.op not in _HANDLED:
@@ -633,10 +744,12 @@ def resolve_intent(
     ctx = _make_ctx((instruction, part_index), timeline, view, history, parse_time, choice, scores)
     if intent.op == "style_caption":
         return _style_caption_ops(ctx, intent)
+    if intent.op == "music":
+        return _music_ops(ctx, intent, music_offset)
     factor = _speed_factor(intent) if intent.op == "speed" else None
     if intent.op == "caption" and not (intent.text or "").strip():
         raise _fail("UNSUPPORTED", "Say what the caption should say")
-    region = _region(ctx, intent, want_range=intent.op != "caption")
+    region = _region(ctx, intent.target, intent.op, want_range=intent.op != "caption")
     if isinstance(region, Clarification):
         return region
     if intent.op == "cut":
@@ -645,8 +758,10 @@ def resolve_intent(
         return _keep_only_ops(ctx, region)
     if intent.op == "speed" and factor is not None:
         return _speed_ops(ctx, region, *factor)
-    if intent.op == "mute":
-        return _mute_ops(ctx, region)
+    if intent.op in ("mute", "bleep"):
+        return _mute_ops(ctx, region, "bleep" if intent.op == "bleep" else "mute")
+    if intent.op == "reorder":
+        return _reorder_ops(ctx, intent, region)
     return _caption_ops(ctx, intent, region, caption_offset)
 
 
@@ -678,12 +793,9 @@ def resolve_edit_ref(
     groups = sorted((g for g in history.groups if g.enabled), key=lambda g: g.seq)
     if not groups:
         raise _fail("NOTHING_TO_TARGET", "There is no edit to point at")
-    options = [(f"o_{g.group_id}", _clip(g.instruction), g) for g in groups]
+    options = _group_options(groups)
     if choice is not None:
-        for option_id, _, group in options:
-            if option_id == choice:
-                return group.group_id
-        raise _fail("NOTHING_TO_TARGET", "That choice is not one of the options any more")
+        return _choose_group(options, choice, part_index)
 
     words = re.findall(r"[a-z0-9']+", target.hint.lower())
     for word in words:
@@ -706,11 +818,57 @@ def resolve_edit_ref(
             raise _fail("NOTHING_TO_TARGET", f"No edit mentions '{target.hint}'")
     else:  # "that", "it": the only edit, or ask
         matched = options
-    if len(matched) == 1:
-        return matched[0][2].group_id
+    return _choose_group(matched, None, part_index)
+
+
+def music_groups(history: History) -> list[EditGroup]:
+    """Switched-on groups that put music in, oldest first. Found by op, not by wording."""
+    return [
+        group
+        for group in sorted(history.groups, key=lambda g: g.seq)
+        if group.enabled and any(isinstance(op, OpMusic) for op in group.ops)
+    ]
+
+
+def resolve_music_ref(
+    target: MusicRef,
+    *,
+    instruction: str,
+    part_index: int,
+    history: History,
+    choice: str | None = None,
+) -> str | Clarification:
+    """Which group does 'the music' mean? Returns its group_id ('add a soundtrack' counts too)."""
+    groups = music_groups(history)
+    if not groups:
+        raise _fail("NOTHING_TO_TARGET", f"There is no music in the video ('{target.hint}')")
+    return _choose_group(_group_options(groups), choice, part_index, "Which music do you mean?")
+
+
+_GroupOption = tuple[str, str, EditGroup]
+
+
+def _group_options(groups: Sequence[EditGroup]) -> list[_GroupOption]:
+    return [(f"o_{g.group_id}", clip(g.instruction), g) for g in groups]
+
+
+def _choose_group(
+    options: Sequence[_GroupOption],
+    choice: str | None,
+    part_index: int,
+    question: str = "Which edit do you mean?",
+) -> str | Clarification:
+    """The answer given earlier, else the only option, else a question."""
+    if choice is not None:
+        for option_id, _, group in options:
+            if option_id == choice:
+                return group.group_id
+        raise _fail("NOTHING_TO_TARGET", "That choice is not one of the options any more")
+    if len(options) == 1:
+        return options[0][2].group_id
     return Clarification(
-        question="Which edit do you mean?",
-        options=[Option(option_id=oid, label=label) for oid, label, _ in matched],
+        question=question,
+        options=[Option(option_id=oid, label=label) for oid, label, _ in options],
         part_index=part_index,
     )
 

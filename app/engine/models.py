@@ -50,6 +50,13 @@ class EditRef(Strict):
     hint: str = Field(description="How the user referred to a past edit: 'the intro'.")
 
 
+class MusicRef(Strict):
+    """The background music, found by its op (OpMusic), never by the words of an instruction."""
+
+    kind: Literal["music_ref"] = "music_ref"
+    hint: str = Field(description="How the user referred to it: 'the music'.")
+
+
 class WholeVideo(Strict):
     kind: Literal["whole_video"] = "whole_video"
 
@@ -60,7 +67,14 @@ class VagueTarget(Strict):
 
 
 Target = Annotated[
-    TimeTarget | WordsTarget | TopicTarget | CaptionRef | EditRef | WholeVideo | VagueTarget,
+    TimeTarget
+    | WordsTarget
+    | TopicTarget
+    | CaptionRef
+    | EditRef
+    | MusicRef
+    | WholeVideo
+    | VagueTarget,
     Field(discriminator="kind"),
 ]
 
@@ -93,7 +107,12 @@ class Intent(Strict):
         "not_an_edit",
     ]
     target: Target | None = None
-    after: Target | None = Field(None, description="reorder only: where the block goes")
+    after: Target | None = Field(
+        None, description="reorder only: where the block goes ('the start', 'the end', a quote)"
+    )
+    keep: MusicRef | None = Field(
+        None, description="undo/redo/restore only: what must stay, 'but keep the music'"
+    )
     factor: float | None = Field(None, description="speed only, e.g. 2 for 2x, 0.5 for half speed")
     factor_mode: Literal["absolute", "relative"] | None = Field(
         None, description="'at 3x' = absolute; '3x faster/more' = relative"

@@ -14,15 +14,21 @@ from collections.abc import Mapping, Sequence
 from decimal import Decimal
 from fractions import Fraction
 
-from app.engine.models import Intent, OpCut, Operation, OpMute, OpSpeed, Timeline, TranscriptView
+from app.engine.models import (
+    Intent,
+    OpCut,
+    Operation,
+    OpMute,
+    OpReorder,
+    OpSpeed,
+    Timeline,
+    TranscriptView,
+)
 from app.engine.timemap import ms_to_frame
 
 SPEED_MIN = Fraction(1, 4)  # CLAUDE.md: speed limits 0.25x-4x
 SPEED_MAX = Fraction(4)
-_NOT_DONE_YET = {
-    "reorder", "bleep", "auto_caption", "remove_fillers", "remove_silences", "music",
-    "protect_pause",
-}  # fmt: skip
+_NOT_DONE_YET = {"auto_caption", "remove_fillers", "remove_silences", "protect_pause"}
 
 
 class LanguageError(Exception):
@@ -93,14 +99,18 @@ def validate_ops(
 def _span(op: Operation, words: Mapping[str, Piece]) -> Piece | None:
     if isinstance(op, (OpCut, OpSpeed)):
         return op.src_ms
-    if isinstance(op, OpMute) and op.anchor.first_word in words and op.anchor.last_word in words:
-        return words[op.anchor.first_word][0], words[op.anchor.last_word][1]
+    anchor = (
+        op.anchor if isinstance(op, OpMute) else op.block if isinstance(op, OpReorder) else None
+    )
+    if anchor is not None and anchor.first_word in words and anchor.last_word in words:
+        return words[anchor.first_word][0], words[anchor.last_word][1]
     return None
 
 
 def _conflict(a: Operation, b: Operation, words: Mapping[str, Piece]) -> bool:
     """Two edits clash if they overlap in original time and cannot both be true: a cut removes
-    what the other changes, or two speeds disagree. Cuts, and speed + mute, agree."""
+    what the other changes (a cut inside a moved block too), or two speeds disagree. Cuts, and
+    speed + mute, agree."""
     first, second = _span(a, words), _span(b, words)
     if first is None or second is None or not (first[0] < second[1] and second[0] < first[1]):
         return False

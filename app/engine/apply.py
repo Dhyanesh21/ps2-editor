@@ -45,16 +45,20 @@ from app.engine.history import (
     undo,
 )
 from app.engine.models import (
+    Anchor,
     Answer,
     Clarification,
     ContextCaption,
     ContextGroup,
     EditRef,
     Intent,
+    MusicRef,
     OpCaption,
     OpCut,
     Operation,
+    OpMusic,
     OpMute,
+    OpReorder,
     OpSpeed,
     OpStyle,
     ParseContext,
@@ -70,7 +74,14 @@ from app.engine.models import (
     VagueTarget,
 )
 from app.engine.replay import replay
-from app.engine.resolver import format_time, resolve_edit_ref, resolve_intent
+from app.engine.resolver import (
+    clip,
+    format_time,
+    music_groups,
+    resolve_edit_ref,
+    resolve_intent,
+    resolve_music_ref,
+)
 from app.engine.timemap import frame_to_ms, source_to_output
 from app.engine.validator import LanguageError, validate_intent, validate_ops
 
@@ -84,6 +95,10 @@ SPEED_ONE = "Sped up {a}-{b} to {x}x ({basis}). "
 SPEED_MANY = "Sped up {n} parts to {x}x ({basis}). "
 MUTE_ONE = "Muted {a}-{b} ({basis}). "
 MUTE_MANY = "Muted {n} parts ({basis}). "
+BLEEP_ONE = "Bleeped {a}-{b} ({basis}). "
+BLEEP_MANY = "Bleeped {n} parts ({basis}). "
+MOVED = "Moved '{text}' to {where}. "
+MUSIC_ADDED = "Added generated background music (seed {seed}). "
 CAPTION_ADDED = "Added caption '{text}'{where} ({basis}). "
 STYLE_CHANGED = "Changed the style of caption '{text}'. "
 NEW_LENGTH = "New length {length}. "
@@ -93,6 +108,10 @@ UNDID, REDID, RESTORED = (
     "Undid: {instruction}.",
     "Redid: {instruction}.",
     "Restored: {instruction}.",
+)
+KEPT_MUSIC = "The music stays."
+MUSIC_NOT_KEPT = (
+    "That edit also added the music: undoing it would remove the music you want to keep"
 )
 RENDER_REQUESTED = "Render requested."
 REJECTED_PARTS = "Nothing was applied. {failed} of {total} parts could not be done: {reasons}"
@@ -211,6 +230,7 @@ def _action(
     policy = _policy(instruction, deps)
     if intent.op == "render":
         return _applied(state, history, timeline, now, "render", RENDER_REQUESTED, [], policy)
+    kept = _music_to_keep(intent.keep, history)
     if intent.op == "undo":
         new = undo(history)
         group_id, template, action = history.done[-1].group_id, UNDID, "undo"
@@ -221,31 +241,62 @@ def _action(
         target = intent.target if intent.target is not None else EditRef(hint="that edit")
         if isinstance(target, VagueTarget):  # only past edits can be put back: the hint names one
             target = EditRef(hint=target.hint)
-        if not isinstance(target, EditRef):
+        found: str | Clarification
+        if isinstance(target, MusicRef):  # "remove the music": switch its group off
+            found = resolve_music_ref(
+                target,
+                instruction=instruction,
+                part_index=0,
+                history=history,
+                choice=choices.get(0),
+            )
+        elif isinstance(target, EditRef):
+            found = resolve_edit_ref(
+                target,
+                instruction=instruction,
+                part_index=0,
+                history=history,
+                choice=choices.get(0),
+            )
+        else:
             raise LanguageError(
                 "UNSUPPORTED", "Say which edit to put back, for example 'that edit'"
             )
-        found = resolve_edit_ref(
-            target, instruction=instruction, part_index=0, history=history, choice=choices.get(0)
-        )
         if isinstance(found, Clarification):
             question = start_question(
                 found, instruction=instruction, parse=parse, choices=choices, timeline_hash=now
             )
             return _ask(state, question, timeline, now, deps)
         new, group_id, template, action = restore(history, found), found, RESTORED, "restore"
+    if any(not g.enabled for g in new.groups if g.group_id in kept):
+        raise LanguageError("CONFLICTS_WITH_EDIT", MUSIC_NOT_KEPT)
     said = next(g.instruction for g in history.groups if g.group_id == group_id)
+    summary = template.format(instruction=said) + (f" {KEPT_MUSIC}" if kept else "")
     return _applied(
         state,
         new,
         timeline,
         now,
         action,
-        template.format(instruction=said),
+        summary,
         [],
         policy,
         group_id,
     )
+
+
+def _music_to_keep(keep: MusicRef | None, history: History) -> set[str]:
+    """'... but keep the music': the music groups that must still be on afterwards.
+
+    Undo, redo and restore switch one whole group, so the music is only lost when that group
+    is itself a music group; the caller compares before and after and refuses that case.
+    """
+    if keep is None:
+        return set()
+    groups = music_groups(history)
+    if not groups:
+        raise LanguageError("NOTHING_TO_TARGET", f"There is no music to keep ('{keep.hint}')")
+    return {g.group_id for g in groups}
 
 
 def _history_message(code: str) -> str:
@@ -273,10 +324,13 @@ def _edit(
     failures: dict[int, LanguageError] = {}
     questions: dict[int, Clarification] = {}
     for index, intent in enumerate(parse.intents):
-        offset = sum(1 for op in carried if isinstance(op, OpCaption))
+        offsets = (
+            sum(1 for op in carried if isinstance(op, OpCaption)),
+            sum(1 for op in carried if isinstance(op, OpMusic)),
+        )
         try:
             validate_intent(intent)
-            found = _resolve(state, instruction, index, intent, deps, timeline, choices, offset)
+            found = _resolve(state, instruction, index, intent, deps, timeline, choices, offsets)
             if isinstance(found, Clarification):
                 questions[index] = found
             else:
@@ -333,7 +387,7 @@ def _resolve(
     deps: Deps,
     timeline: Timeline,
     choices: dict[int, str],
-    offset: int,
+    offsets: tuple[int, int],
 ) -> list[Operation] | Clarification:
     def resolve(scores: dict[str, float] | None) -> list[Operation] | Clarification:
         return resolve_intent(
@@ -346,7 +400,8 @@ def _resolve(
             parse_time=deps.parse_time,
             choice=choices.get(index),
             scores=scores,
-            caption_offset=offset,
+            caption_offset=offsets[0],
+            music_offset=offsets[1],
         )
 
     try:
@@ -508,6 +563,7 @@ def _summarise(
     basis = "original time" if original else "current time"
     fps = Fraction(before.source.fps.num, before.source.fps.den)
     words = {w.word_id: (w.start_ms, w.end_ms) for w in view.words}
+    said = {w.word_id: w.text for w in view.words}
 
     def spans(pieces: Sequence[Piece]) -> list[Piece]:
         return _merge(list(pieces)) if original else _current_spans(before, pieces, fps)
@@ -522,13 +578,14 @@ def _summarise(
             by_factor.setdefault(Fraction(op.num, op.den), []).append(op.src_ms)
     for factor, pieces in by_factor.items():
         text += _range_sentence(spans(pieces), SPEED_ONE, SPEED_MANY, basis, x=_times(factor))
-    muted = [
-        (words[op.anchor.first_word][0], words[op.anchor.last_word][1])
-        for op in ops
-        if isinstance(op, OpMute)
-    ]
-    if muted:
-        text += _range_sentence(spans(muted), MUTE_ONE, MUTE_MANY, basis)
+    for kind, one, many in (("mute", MUTE_ONE, MUTE_MANY), ("bleep", BLEEP_ONE, BLEEP_MANY)):
+        hit = [
+            (words[op.anchor.first_word][0], words[op.anchor.last_word][1])
+            for op in ops
+            if isinstance(op, OpMute) and op.op == kind
+        ]
+        if hit:
+            text += _range_sentence(spans(hit), one, many, basis)
     shown = {c.caption_id: c for c in after.captions}
     for op in ops:
         if isinstance(op, OpCaption):
@@ -539,9 +596,20 @@ def _summarise(
         elif isinstance(op, OpStyle):
             known = {c.caption_id: c.text for c in before.captions}
             text += STYLE_CHANGED.format(text=known.get(op.caption_id, op.caption_id))
+        elif isinstance(op, OpReorder):
+            where = "the start" if op.after_word is None else f"after '{said[op.after_word]}'"
+            text += MOVED.format(text=_words_text(view, op.block), where=where)
+        elif isinstance(op, OpMusic):
+            text += MUSIC_ADDED.format(seed=op.generated_seed)
     if cuts or by_factor:
         text += NEW_LENGTH.format(length=format_time(after.duration.ms))
     return text.strip()
+
+
+def _words_text(view: TranscriptView, block: Anchor) -> str:
+    ids = [w.word_id for w in view.words]
+    first, last = ids.index(block.first_word), ids.index(block.last_word)
+    return clip(" ".join(w.text for w in view.words[first : last + 1]))
 
 
 def _range_sentence(found: Sequence[Piece], one: str, many: str, basis: str, x: str = "") -> str:

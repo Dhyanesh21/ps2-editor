@@ -42,10 +42,16 @@ Rules:
 - op is one of the allowed values. If the text is not a video edit, use not_an_edit and say why.
 - target: time (a time phrase), words (spoken words the user quotes), topic (a subject such as
   "pricing"), caption_ref ("that caption", "it" for a caption), edit_ref (a past edit),
-  whole_video, or vague (you cannot tell what part is meant).
+  music_ref ("the music"), whole_video, or vague (you cannot tell what part is meant).
 - speed: factor is the number the user said (2 for 2x, 0.5 for half speed). factor_mode is
   "absolute" for "at 3x" and "relative" for "3x faster" or "twice as fast again".
 - caption: text is exactly what the user typed. style_caption: size "bigger"/"smaller" for relative.
+- bleep / mute: target is usually the words to hide (words) or a time phrase.
+- reorder: target is the part to move; after is where it goes: words ("after I say thanks"), a
+  time phrase, or time_text "the start" / "the end". Leave after null for "to the start".
+- music: background music under the whole video; music_source "generated" unless the user gives
+  a file. "the music" as a target is music_ref ("remove the music" is restore with music_ref).
+- keep: for undo/redo/restore only, when the user says "but keep the music": keep is music_ref.
 - Use null for every field that does not apply. The context lists the current captions and edits so
   you can tell what "that caption" or "the intro edit" refers to.
 """
