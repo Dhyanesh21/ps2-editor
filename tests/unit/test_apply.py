@@ -5,6 +5,8 @@ A scripted parser stands in for the LLM so each test controls the Intents.
 Times in expectations are CURRENT time unless a test says otherwise.
 """
 
+from collections.abc import Sequence
+from dataclasses import replace
 from fractions import Fraction
 
 import pytest
@@ -34,6 +36,7 @@ from app.engine.models import (
     WordsTarget,
 )
 from app.engine.validator import LanguageError
+from app.media.embed import MockEmbedder, embed_sentences, shortlist
 from app.parser.router import route
 from app.parser.timeexpr import parse
 from tests.fixtures.fake_transcript import (
@@ -480,6 +483,41 @@ def test_a_topic_with_no_matching_word_is_ranked_by_the_decider_and_asks() -> No
     assert answer.status == "applied"
     assert cuts_of(answer) == [(30_000, 37_000)]  # 'cost is lower than rivals'
     assert answer.ops[0].why.decided_by == "answer=o_w_0021_w_0025"  # the user's pick is recorded
+
+
+class NoScoreDecider(MockDecider):
+    def score(self, query: str, candidates: Sequence[tuple[str, str]]) -> dict[str, float]:
+        raise AssertionError("embeddings are stored: the decider must not be asked to score")
+
+
+def embed_deps(script: dict[str, ParseResult | LanguageError]) -> Deps:
+    current = [(s.sentence_id, s.text) for s in VIEW.sentences]
+    document = embed_sentences(MockEmbedder(), current)
+    return replace(
+        make_deps(script),
+        decider=NoScoreDecider(),
+        topic_scores=lambda query: shortlist(MockEmbedder(), document, query, current),
+    )
+
+
+def test_pricing_asks_with_cost_before_cutting() -> None:
+    deps = embed_deps(PRICING)
+    answer, state = run("cut the part about pricing", deps=deps)
+    # the word 'pricing' (x3) and, by meaning, 'cost is lower than rivals': shown, nothing cut
+    assert answer.status == "needs_clarification"
+    assert answer.question is not None
+    assert {o.option_id for o in answer.question.options} == {
+        "o_w_0006_w_0010",
+        "o_w_0016_w_0020",
+        "o_w_0021_w_0025",
+        "o_w_0031_w_0035",
+    }
+    assert state.history.groups == ()
+    labels = {o.option_id: o.label for o in answer.question.options}
+    answer, state = run(f"the one at {labels['o_w_0021_w_0025'].split()[0]}", state, deps=deps)
+    assert answer.status == "applied"
+    assert cuts_of(answer) == [(30_000, 37_000)]
+    assert len(state.history.groups) == 1
 
 
 # ---------------- repeat protection (A3a) ----------------

@@ -6,9 +6,11 @@ Times in the expectations are ORIGINAL ms unless a test says otherwise.
 
 import itertools
 from fractions import Fraction
+from typing import Literal
 
 import pytest
 
+from app.engine import resolver
 from app.engine.history import History, add_group, toggle_off
 from app.engine.models import (
     CaptionRef,
@@ -59,6 +61,7 @@ def run(
     fps: Fraction = Fraction(30),
     choice: str | None = None,
     scores: dict[str, float] | None = None,
+    scored_by: Literal["decider", "embed"] = "decider",
     part_index: int = 0,
 ) -> list[Operation] | Clarification:
     history = history if history is not None else history_of()
@@ -72,6 +75,7 @@ def run(
         parse_time=parse,
         choice=choice,
         scores=scores,
+        scored_by=scored_by,
     )
 
 
@@ -307,9 +311,47 @@ def test_two_scores_over_the_threshold_are_a_question() -> None:
     assert [o.option_id for o in question.options] == ["o_w_0006_w_0010", "o_w_0021_w_0025"]
 
 
-def test_a_word_match_wins_over_scores() -> None:
+def test_word_and_score_matches_are_merged() -> None:
+    # was test_a_word_match_wins_over_scores (3 options): A2c wants 'cost' shown next to 'pricing'
     intent = Intent(op="cut", target=TopicTarget(query="pricing"))
-    assert len(clar(run(intent, scores={"s_0005": 0.99})).options) == 3
+    assert len(clar(run(intent, scores={"s_0005": 0.99})).options) == 4
+
+
+# ---------------- topic: embedding shortlist (A2c) ----------------
+PRICING_IDS = {"o_w_0006_w_0010", "o_w_0016_w_0020", "o_w_0031_w_0035"}
+COST_ID = "o_w_0021_w_0025"
+
+
+def test_topic_shows_word_hits_and_meaning_hits_together() -> None:
+    intent = Intent(op="cut", target=TopicTarget(query="pricing"))
+    question = clar(run(intent, scores={"s_0005": 0.6, "s_0001": 0.01}, scored_by="embed"))
+    assert {o.option_id for o in question.options} == PRICING_IDS | {COST_ID}
+
+
+def test_embed_scores_under_the_floor_are_not_shown() -> None:
+    intent = Intent(op="cut", target=TopicTarget(query="pricing"))
+    question = clar(run(intent, scores={"s_0005": 0.05}, scored_by="embed"))
+    assert {o.option_id for o in question.options} == PRICING_IDS
+
+
+def test_one_meaning_hit_is_cut_and_says_it_came_from_embeddings() -> None:
+    intent = Intent(op="cut", target=TopicTarget(query="price"))
+    result = run(intent, scores={"s_0005": 0.6}, scored_by="embed")
+    assert cuts(result) == [(30_000, 37_000)]
+    assert (ops(result)[0].why.decided_by or "").startswith("embed.score=0.6")
+
+
+def test_choosing_the_meaning_hit_cuts_it() -> None:
+    intent = Intent(op="cut", target=TopicTarget(query="pricing"))
+    result = run(intent, scores={"s_0005": 0.6}, scored_by="embed", choice=COST_ID)
+    assert cuts(result) == [(30_000, 37_000)]
+
+
+def test_topic_shortlist_is_capped(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(resolver, "TOPIC_OPTIONS_MAX", 3)
+    intent = Intent(op="cut", target=TopicTarget(query="pricing"))
+    question = clar(run(intent, scores={"s_0005": 0.6}, scored_by="embed"))
+    assert len(question.options) == 3
 
 
 def test_topic_speaker_filter() -> None:

@@ -602,3 +602,29 @@ def test_an_rq_timeout_is_a_retryable_failure_and_the_video_can_be_tried_again(
     assert load(sessions, Video, video_id).status == "pending"
     assert [r.levelno for r in caplog.records] == [logging.WARNING]  # expected: no traceback
     assert list(tmp_path.iterdir()) == []
+
+
+def test_intake_stores_one_vector_per_sentence_for_topic_search(
+    db: Session,
+    sessions: sessionmaker[Session],
+    store: InMemoryObjectStore,
+    queue: FakeQueue,
+    upload: bytes,
+    tmp_path: Path,
+) -> None:
+    """A2c: sentences are embedded once, at intake, so a topic search needs only the query."""
+    from app.media.embed import MockEmbedder
+    from app.media.sentences import segment_sentences
+
+    video_id, job_id = submit_upload(db, upload, queue)
+    run(job_id, sessions, store, tmp_path)
+
+    record = load(sessions, TranscriptRecord, video_id)
+    stored = record.json["embeddings"]
+    assert stored["model"] == MockEmbedder.model
+    words = MockSTT(FIXTURE).transcribe(tmp_path / "unused.wav").words
+    expected = segment_sentences(words, MediaSettings().sentence_rules()).sentences
+    assert [s["id"] for s in stored["sentences"]] == [s.id for s in expected]
+    assert all(
+        len(s["vector"]) == len(stored["sentences"][0]["vector"]) for s in stored["sentences"]
+    )

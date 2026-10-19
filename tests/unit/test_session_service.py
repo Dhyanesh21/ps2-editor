@@ -368,3 +368,100 @@ def test_the_render_request_carries_the_session_s_tokens_and_the_speech_model(
         request = render_request_for(db, session_id, "podcast", False, RenderRights())
     assert request.llm_usage == {}
     assert request.stt_used is None  # seed_ready_video stores no stt entry: an older intake
+
+
+# ---------------- topic search wiring (A2c) ----------------
+def _store_embeddings(sessions: sessionmaker[Session], video_id: str, model: str) -> None:
+    from app.db import TranscriptRecord
+    from app.media.embed import MockEmbedder, embed_sentences
+
+    with sessions() as db:
+        record = db.get(TranscriptRecord, video_id)
+        assert record is not None
+        state = load_state(sessions, new_session(sessions, video_id))
+        document = embed_sentences(
+            MockEmbedder(), [(s.sentence_id, s.text) for s in state.view.sentences]
+        )
+        record.json = {**record.json, "embeddings": {**document, "model": model}}
+        db.commit()
+
+
+def _deps_seen(
+    sessions: sessionmaker[Session], video_id: str, monkeypatch: pytest.MonkeyPatch
+) -> list[object]:
+    import app.jobs.sessions as service
+    from app.media.embed import MockEmbedder
+
+    seen: list[object] = []
+    real = service.apply_instruction
+
+    def spy(state: SessionState, instruction: str, deps: object) -> object:
+        seen.append(deps)
+        return real(state, instruction, deps)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(service, "apply_instruction", spy)
+    session_id = new_session(sessions, video_id)
+    run_instruction(sessions, session_id, "undo", mock_deps(), embedder=MockEmbedder())
+    return seen
+
+
+def test_stored_embeddings_give_the_engine_topic_scores(
+    sessions: sessionmaker[Session], video_id: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.media.embed import MockEmbedder
+
+    _store_embeddings(sessions, video_id, MockEmbedder.model)
+    (deps,) = _deps_seen(sessions, video_id, monkeypatch)
+    scores = deps.topic_scores("hello")  # type: ignore[attr-defined]
+    assert scores and all(sid.startswith("s_") for sid in scores)
+
+
+def _stored_model(sessions: sessionmaker[Session], video_id: str) -> object:
+    from app.db import TranscriptRecord
+
+    with sessions() as db:
+        record = db.get(TranscriptRecord, video_id)
+        assert record is not None
+        return (record.json.get("embeddings") or {}).get("model")
+
+
+def test_embeddings_from_another_model_are_made_again(
+    sessions: sessionmaker[Session], video_id: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Vectors from two models are never mixed: the stored ones are replaced, once."""
+    from app.media.embed import MockEmbedder
+
+    _store_embeddings(sessions, video_id, "some-other-model")
+    (deps,) = _deps_seen(sessions, video_id, monkeypatch)
+    assert deps.topic_scores is not None  # type: ignore[attr-defined]
+    assert _stored_model(sessions, video_id) == MockEmbedder.model
+
+
+def test_an_older_intake_without_embeddings_is_backfilled_without_speech_to_text(
+    sessions: sessionmaker[Session], video_id: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A video ingested before ADR-0011 gets its vectors from the words it already has."""
+    from app.media.embed import MockEmbedder
+
+    assert _stored_model(sessions, video_id) is None
+    (deps,) = _deps_seen(sessions, video_id, monkeypatch)
+    assert deps.topic_scores is not None  # type: ignore[attr-defined]
+    assert _stored_model(sessions, video_id) == MockEmbedder.model
+
+
+def test_without_an_embedder_the_decider_still_scores(
+    sessions: sessionmaker[Session], video_id: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import app.jobs.sessions as service
+
+    seen: list[object] = []
+    real = service.apply_instruction
+
+    def spy(state: SessionState, instruction: str, deps: object) -> object:
+        seen.append(deps)
+        return real(state, instruction, deps)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(service, "apply_instruction", spy)
+    run_instruction(sessions, new_session(sessions, video_id), "undo", mock_deps())
+    assert seen[0].topic_scores is None  # type: ignore[attr-defined]
+    assert _stored_model(sessions, video_id) is None

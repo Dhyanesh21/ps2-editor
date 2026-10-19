@@ -190,6 +190,35 @@ def test_a_question_that_was_expected_passes(tmp_path: Path) -> None:
     assert result["passed"] is True
 
 
+def _pricing_question() -> dict[str, Any]:
+    options = [
+        {"option_id": "o_1", "label": "1:53 'People always ask me about pricing.'"},
+        {"option_id": "o_2", "label": "2:04 'So the cost model changed last year.'"},
+    ]
+    return answer("needs_clarification", question={"question": "Which?", "options": options})
+
+
+@pytest.mark.parametrize(
+    ("expect", "passed"),
+    [
+        ({"options": 2, "options_contain": ["cost model", "pricing"]}, True),
+        ({"options": 3}, False),
+        ({"options_contain": ["costs you per month"]}, False),
+    ],
+)
+def test_the_options_of_a_question_are_checked(
+    tmp_path: Path, expect: dict[str, Any], passed: bool
+) -> None:
+    """A2c: a topic question is checked for what it shows before anything is cut."""
+    step = {
+        "instruction": "Remove the part about pricing",
+        "expect": {"status": "needs_clarification", **expect},
+    }
+    path = write_session(tmp_path, "s", [step])
+    result, _ = go(path, opening() + [reply(200, _pricing_question()), reply(200, timeline(600))])
+    assert result["passed"] is passed
+
+
 def test_a_rejection_is_checked_by_status_and_code(tmp_path: Path) -> None:
     path = write_session(
         tmp_path,

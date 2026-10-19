@@ -14,3 +14,9 @@ def upload_spool(
     spool = tmp_path_factory.mktemp("spool")
     monkeypatch.setenv("UPLOAD_SPOOL_DIR", str(spool))
     yield spool
+
+
+@pytest.fixture(autouse=True)
+def mock_embedder(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The image bakes in the real model (ADR-0011); tests use the mock unless they ask."""
+    monkeypatch.setenv("EMBEDDER", "mock")
