@@ -34,6 +34,8 @@ dev = [
     "mypy",
     "pre-commit",
 ]
+# scripts/make_two_voice_clip.py only (offline TTS for the synthetic sample; licences in SOURCES.md)
+samples = ["kokoro-onnx==0.6.1"]
 
 [tool.setuptools.packages.find]
 include = ["app*"]
