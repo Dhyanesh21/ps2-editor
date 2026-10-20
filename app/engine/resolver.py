@@ -1129,7 +1129,11 @@ def _style_caption_ops(ctx: _Ctx, intent: Intent) -> list[Operation] | Clarifica
     if intent.style is None:
         raise _fail("UNSUPPORTED", "Say what to change about the caption: size, colour or position")
     if intent.target is not None and not isinstance(intent.target, CaptionRef):
-        raise _fail("UNSUPPORTED", "Captions can only be changed by saying 'that caption'")
+        raise _fail(
+            "UNSUPPORTED",
+            "Say which caption without a time or its words, for example 'make the caption "
+            "bigger': if there are several, I will ask which one",
+        )
     candidates = _caption_candidates(ctx)
     if not candidates:
         raise _fail("NOTHING_TO_TARGET", "There is no caption to change")

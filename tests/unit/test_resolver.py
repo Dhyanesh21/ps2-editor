@@ -625,6 +625,20 @@ def test_styling_without_a_style_is_unsupported() -> None:
     assert code_of(style_intent(None), history=history) == "UNSUPPORTED"
 
 
+def test_styling_a_time_instead_of_a_caption_says_how_to_point_at_one() -> None:
+    """A2a: the target must be a caption reference; the message gives an example that works,
+    and asks for no exact phrase."""
+    history = history_of([caption(1, 1, 5, "Welcome!")])
+    intent = Intent(
+        op="style_caption", target=TimeTarget(time_text="0:42"), style=Style(size="bigger")
+    )
+    with pytest.raises(LanguageError) as raised:
+        run(intent, history=history)
+    assert raised.value.code == "UNSUPPORTED"
+    assert "make the caption bigger" in raised.value.message
+    assert "can only" not in raised.value.message
+
+
 # ---------------- edit_ref ----------------
 def three_edits() -> History:
     return named_history(
