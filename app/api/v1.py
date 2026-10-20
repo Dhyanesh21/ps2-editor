@@ -106,8 +106,9 @@ async def _read_input(
     if kind.startswith("multipart/form-data"):
         received = await upload_of(request)  # may already be read by the idempotency layer
         data = received.file
-        url = received.fields.get("url")
-        callback_url = received.fields.get("callback_url")
+        # An empty box is no value: forms (the /docs page too) send every field, empty or not.
+        url = received.fields.get("url") or None
+        callback_url = received.fields.get("callback_url") or None
     else:
         try:
             body: Any = await request.json()

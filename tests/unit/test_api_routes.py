@@ -267,6 +267,19 @@ def test_a_post_with_both_a_file_and_a_url_is_refused(api: Api) -> None:
     assert error_of(response)["code"] == "VALIDATION_FAILED"
 
 
+def test_empty_url_and_callback_form_fields_count_as_absent(api: Api) -> None:
+    # The /docs form sends every box, empty ones too: -F 'url=' -F 'callback_url='.
+    response = api.client.post(
+        f"{V1}/videos",
+        files={"file": ("a.mp4", VIDEO_BYTES, "video/mp4")},
+        data={"url": "", "callback_url": ""},
+    )
+
+    assert response.status_code == 202
+    [(func, _, _)] = api.queue.calls
+    assert func.__name__ == "intake_job"
+
+
 def test_an_empty_upload_is_refused(api: Api) -> None:
     response = api.client.post(f"{V1}/videos", files={"file": ("a.mp4", b"", "video/mp4")})
 
