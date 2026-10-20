@@ -1,17 +1,102 @@
 # IncuBrix PS2: prompt-based video editing engine
 
-Turns typed instructions into exact, reversible edits on a talking-head video. This README is a
-stub: the architecture diagram comes in Phase 9. See `CLAUDE.md` for the rules.
+## What it does
+
+You upload a talking-head video (MP4 or MOV) and edit it by typing: "add a caption 'Welcome!' when I say welcome
+to the channel", "cut the first 30 seconds", "remove the part about pricing", "undo". Every instruction gets
+exactly one of three answers:
+
+- **applied**: the operations performed and a before/after summary (new length, what moved);
+- **needs_clarification**: a question with options ("I found 6 parts about 'pricing'. Which one do you mean?"),
+  so nothing destructive is ever guessed;
+- **rejected**: the reason, as an error code (impossible, out of range, or in conflict with an earlier edit).
+
+The main rule is that **edits belong to words, not to clock positions.** A caption stores the IDs of its first and
+last word, and every edit is an EditGroup in a history over the untouched original. The timeline is computed again
+by replaying that history, so captions, mutes and bleeps stay on their words through cuts, speed changes, reorders,
+undo, redo and restore. The same session always gives the same timeline hash. A language model only turns words
+into a structured Intent; resolving, validating and applying it is ordinary deterministic code in `app/engine/`.
+Rendering is a separate job that produces the video, captions (burned in, plus SRT/VTT) and a manifest.
+
+Operations: cut, keep only, reorder, speed up or slow down (0.25x-4x), mute, bleep, captions (text overlays) and
+their style, filler-word removal, silence shortening (to 250 ms, with protected pauses), generated background music
+ducked under speech, undo, redo, and restoring one earlier edit. **Not built yet:** auto-captioning the whole video
+(answered `UNSUPPORTED`), uploaded music, and music on only part of the video. Times are **current edited time**
+unless the user says "original" (ADR-0009), and every answer states its `time_policy`.
+
+Live demo: `https://13.236.157.35.sslip.io` (`/docs` for the API, token in the Submission Form). The report,
+with measured numbers and what does not work, is [REPORT.md](REPORT.md).
+
+## Architecture
+
+```mermaid
+flowchart LR
+  client["Client or session runner"] -->|"HTTPS, Bearer token,<br/>Idempotency-Key"| api["api (FastAPI)<br/>/api/v1, /health, /ready"]
+  api --> pg[("Postgres<br/>videos, transcripts, sessions,<br/>jobs, idempotency keys")]
+  api -->|"queue a job"| redis[("Redis 7.2<br/>RQ queue, rate limit")]
+  redis --> worker["worker (RQ)<br/>intake, instruction, render,<br/>callback jobs"]
+  worker --> pg
+  api --> s3[("S3 storage<br/>SeaweedFS locally, AWS S3 in production")]
+  worker --> s3
+  worker -->|adapter| stt["Speech to text<br/>Deepgram nova-2 or mock"]
+  worker -->|adapter| llm["Language model<br/>Groq, any OpenAI-compatible, or mock"]
+  worker --> ff["ffmpeg / ffprobe"]
+```
+
+What happens to one instruction (`app/jobs/instructions.py` → `app/engine/apply.py`):
+
+```mermaid
+flowchart LR
+  text["typed instruction"] --> router{"app/parser/router.py<br/>rules, no model"}
+  router -->|"undo, redo, roles"| intent["Intent"]
+  router -->|"anything else"| parser["app/parser/llm.py<br/>language model, cached"] --> intent
+  subgraph engine ["app/engine/ (pure: no network, disk, clock or randomness)"]
+    resolver["resolver.py<br/>words, times, topics<br/>→ word IDs, original ms"] --> validator["validator.py<br/>limits, conflicts,<br/>whole-video cuts"]
+    validator --> history["history.py<br/>EditGroups, toggled,<br/>never deleted"]
+    history --> replay["replay.py + timemap.py<br/>exact Fraction frames"]
+  end
+  intent --> resolver
+  resolver -.->|ambiguous| q["needs_clarification"]
+  validator -.->|impossible| rej["rejected + code"]
+  replay --> tl["Timeline + sha256 hash"] --> ans["applied + templated summary"]
+  tl --> render["render job (app/jobs/render.py)<br/>one ffmpeg graph, sync check, manifest"]
+```
+
+Intake (`app/jobs/intake.py`): the original is stored once under its sha256 and never rewritten; it is probed, given
+a constant-frame-rate working copy if its frame rate is variable, transcribed word by word (start, end, speaker,
+confidence), split into sentences, embedded for meaning search (MiniLM on onnxruntime), and scanned for data warnings
+(low confidence, overlapping speech, possible speaker-label swaps). Design records: `docs/decisions/` (ADR-0001 to
+0015). Timeline format: `schemas/timeline.schema.json`.
+
+| Folder | What is in it |
+|---|---|
+| `app/engine/` | Pure editing logic: models, history, resolver, validator, replay, time map, hashing |
+| `app/parser/` | Time phrases, the rule router, the language-model parser and its cache |
+| `app/decider/` | Yes/no and scoring decisions behind an adapter (model or mock) |
+| `app/media/` | Probe, normalise, speech to text, sentences, embeddings, data warnings, render, captions, audio effects, music, sync check |
+| `app/jobs/` | Intake, instruction, render and callback jobs; sessions; URL fetch |
+| `app/api/` | Routes, auth, rate limit, idempotency, error registry, logs with correlation ids, readiness, OpenAPI |
+| `app/storage/` | S3 object store (write-once originals) and an in-memory fake |
+| `runner/` | The session runner and the determinism check |
+| `sessions/` | Scripted sessions (YAML) |
+| `tests/` | `unit/`, `integration/` (real Postgres, Redis, SeaweedFS), `media/` (real ffmpeg), `live/` (real providers, off by default) |
+| `testpack/` | Evidence: live results, determinism logs, `index.md` (each claim linked to a file) |
+| `deploy/` | The EC2 deploy guide and `docker-compose.prod.yml` notes |
 
 ## Quick start
 
+Setup, from nothing to a tested stack (Docker with Compose 2.24+ and git):
+
 ```
+git clone https://github.com/Dhyanesh21/incubrix-ps2-editor.git
+cd incubrix-ps2-editor
 docker compose up -d        # api, worker, postgres, redis and seaweedfs (S3-compatible storage);
                             # no .env needed: .env.example is the baseline
-cp .env.example .env        # only to change a setting or add a key; .env overrides the example
-                            # (`make up` does the copy for you when there is no .env)
 curl localhost:8000/ready   # 200 once the database, Redis and storage all answer
 make test                   # every test (unit, integration, end to end) in the container; no API keys
+cp .env.example .env        # only to change a setting or add a key; .env overrides the example
+                            # (`make up` does the copy for you when there is no .env)
+make up                     # rebuild and restart after changing .env or the code
 make openapi                # rewrite openapi.yaml after changing a route
 ```
 
@@ -19,6 +104,110 @@ Every `/api/v1` request needs `Authorization: Bearer <API_TOKEN>` (the value in 
 placeholder in `.env.example`, which is public: set your own in `.env` for anything but a local
 try-out; an empty token refuses everyone). `/health` and `/ready` are open. `make test` blanks the provider keys, so
 it never calls a paid service, and it fails (instead of skipping) when storage or ffmpeg is missing.
+
+Without keys, the mock adapters replay saved transcripts and parses, so only the saved instructions work. To edit
+your own videos, put `DEEPGRAM_API_KEY` and `GROQ_API_KEY` (or another provider, below) in `.env` and run `make up`.
+API docs for the running stack: `http://localhost:8000/docs`. Deploying to a server: `deploy/README.md`.
+
+## Running the tests
+
+| Command | What it runs |
+|---|---|
+| `make test` | Every test in the api container with the provider keys blanked: unit, integration (real Postgres, Redis and SeaweedFS; a missing service fails, never skips), media (real ffmpeg) and end-to-end (upload, intake, edit, render, download through the HTTP API) |
+| `pytest` | The same suite on the host (needs ffmpeg; the integration tests skip without the stack) |
+| `pytest tests/unit/test_worked_example.py` | One file; add `-k name` for one test |
+| `make lint` | `ruff check`, `ruff format --check` and `mypy --strict` on `app/engine/` |
+| `LIVE=1 pytest tests/live` | Real-provider checks; skipped unless `LIVE=1` and `GROQ_API_KEY` are set. They spend the provider's quota |
+
+`make test` runs in the container, which holds a copy of the code from build time: run `make up` after a change.
+CI (`.github/workflows/ci.yml`) runs lint and pytest on every push.
+
+## API
+
+| Route | What it does |
+|---|---|
+| `POST /api/v1/videos` | Upload a file (multipart) or give `{"url": ...}`. 202 with an intake `job_id` |
+| `GET /api/v1/jobs/{job_id}` | Status (`queued`, `running`, `succeeded`, `failed`), progress 0-100, result and download links |
+| `POST /api/v1/sessions` | Start an editing session on a ready video |
+| `POST /api/v1/sessions/{session_id}/instructions` | One instruction (or the answer to a question). 200 with the answer, or 202 and a job (see "Instructions are jobs") |
+| `GET /api/v1/sessions/{session_id}/timeline` | The current timeline, replayed from the history |
+| `GET /api/v1/sessions/{session_id}/history` | Every EditGroup and whether it is on |
+| `POST /api/v1/sessions/{session_id}/render` | Render the current timeline. 202 with a render `job_id` |
+| `GET /health`, `GET /ready` | Liveness; readiness of the database, Redis and storage |
+
+The contract is `openapi.yaml` (OpenAPI 3.1); `tests/unit/test_openapi_contract.py` fails if it drifts from the code.
+Every POST takes an `Idempotency-Key` and an optional `X-Correlation-Id`; logs are JSON lines with both.
+
+## Settings
+
+Every setting is an environment variable. `.env.example` lists them all with their defaults and is the baseline;
+`.env` (git-ignored) overrides it. `tests/unit/test_settings_from_env.py` fails if the code reads a setting that is
+not listed there, or the example lists one the code never reads. Product rules the brief fixes (speed limits 0.25x-4x,
+silences shortened to 250 ms, the 0.7 s caption minimum) are constants in code, not settings.
+
+| Setting | Default | What it does |
+|---|---|---|
+| **Database and queue** | | |
+| POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB | incubrix, a dev placeholder, incubrix | The Postgres container's user, password and database |
+| DATABASE_URL | postgresql://...@postgres:5432/incubrix | Where the api and worker find Postgres |
+| REDIS_URL | redis://redis:6379/0 | The RQ queue and the rate-limit counters |
+| **Storage** | | |
+| S3_ENDPOINT_URL | http://seaweedfs:8333 | S3 address; empty = real AWS S3 |
+| S3_ACCESS_KEY, S3_SECRET_KEY | dev placeholders | S3 keys; empty = boto3's own credentials (an EC2 instance role) |
+| S3_BUCKET | incubrix | Bucket for originals, transcripts and renders (created at startup if missing) |
+| S3_PUBLIC_ENDPOINT_URL | http://localhost:8333 | Address used in download links for clients outside Docker; empty = S3_ENDPOINT_URL |
+| RESULT_LINK_EXPIRES_S | 3600 | How long a signed download link works |
+| AWS_DEFAULT_REGION | not set | Production only: the bucket's region, so links are signed for it (`deploy/README.md`) |
+| **API** | | |
+| API_PORT | 8000 | Port the api publishes |
+| API_TOKEN | dev-token-change-me | Bearer token for every /api/v1 request; empty = nobody gets in. Set your own |
+| RATE_LIMIT_REQUESTS, RATE_LIMIT_WINDOW_S | 120, 60 | Requests allowed per caller per window (seconds) |
+| MAX_UPLOAD_BYTES | 536870912 (512 MiB) | Largest upload |
+| MAX_JSON_BYTES | 1048576 (1 MiB) | Largest body of any other POST |
+| MAX_INSTRUCTION_CHARS | 2000 | Longest instruction |
+| INSTRUCTION_WAIT_S | 1.8 | How long POST .../instructions waits for its job before answering 202 |
+| INSTRUCTION_JOB_TIMEOUT_S | 300 | RQ stops an instruction job after this |
+| IDEMPOTENCY_TTL_S, IDEMPOTENCY_LOCK_S | 86400, 300 | How long a finished request replays its answer; how long an unfinished one blocks a duplicate |
+| READY_TIMEOUT_S | 3.0 | Time each /ready check may take |
+| UPLOAD_SPOOL_DIR | /tmp/incubrix-uploads (compose: /uploads) | Where an upload waits for its intake job (ADR-0010) |
+| SITE_ADDRESS | not set | Production only: the HTTPS site name Caddy serves (`docker-compose.prod.yml`) |
+| **Callbacks** | | |
+| CALLBACK_HMAC_KEY | dev placeholder | HMAC-SHA256 key for X-IncuBrix-Signature; empty = callbacks off |
+| CALLBACK_MAX_ATTEMPTS, CALLBACK_BACKOFF_S, CALLBACK_TIMEOUT_S | 4, 2.0, 10 | Delivery attempts, first wait (doubles each time), timeout per attempt |
+| **Files in by URL** | | |
+| URL_MAX_BYTES, URL_TIMEOUT_S, URL_MAX_REDIRECTS | 512 MiB, 60, 3 | Largest download, timeout and redirects for a video given by URL |
+| **Logs** | | |
+| LOG_LEVEL | INFO | JSON log level |
+| **Language model** (ADR-0015) | | |
+| LLM_PROVIDER | empty | groq, openai_compat or mock; empty = mock without a key |
+| LLM_BASE_URL | empty | Chat-completions URL; empty = Groq's |
+| LLM_API_KEY, GROQ_API_KEY | empty | The provider's key (LLM_API_KEY falls back to GROQ_API_KEY) |
+| LLM_MODEL, LLM_FALLBACK_MODEL | empty (= openai/gpt-oss-120b, openai/gpt-oss-20b) | Main model; model tried once when the main one returns unusable output |
+| LLM_LICENCE | empty | The provider's terms, written into every manifest |
+| LLM_USD_PER_MTOK | gpt-oss-120b 0.15/0.60, 20b 0.075/0.30 | USD per million input/output tokens, for the manifest's cost estimate only |
+| LLM_TIMEOUT_S, LLM_BACKOFF_S | 30, 1.0 | Timeout per call; the one wait after an HTTP 429 |
+| LLM_MOCK_DIR | tests/fixtures/parses | Saved parses the mock replays |
+| **Speech to text** | | |
+| STT_PROVIDER | empty | deepgram or mock; empty = deepgram with a key, else mock |
+| STT_MODEL | nova-2 | Deepgram model (ADR-0002 before changing) |
+| STT_BASE_URL | empty | Where the audio is sent; empty = Deepgram's own address |
+| DEEPGRAM_API_KEY | empty | Deepgram key |
+| DEEPGRAM_MIP_OPT_OUT | true | Tell Deepgram not to keep the audio for training |
+| STT_MOCK_FIXTURE | tests/fixtures/deepgram_sample.json | Transcript the mock returns |
+| STT_TIMEOUT_S | 600 | Timeout of one transcription call |
+| STT_USD_PER_MINUTE | 0.0043 | USD per audio minute, for the manifest's cost estimate only |
+| **Media and jobs** | | |
+| SILENCE_NOISE_DB, SILENCE_MIN_MS | -30, 300 | Silence detection at intake |
+| MEDIA_TOOL_TIMEOUT_S | 600 | Longest one ffmpeg/ffprobe run |
+| INTAKE_JOB_TIMEOUT_S, RENDER_JOB_TIMEOUT_S | 3600, 3600 | RQ stops an intake or render job after this |
+| **Topic search** (ADR-0011) | | |
+| EMBEDDER | empty | onnx or mock; empty = onnx when the model file is in EMBED_MODEL_DIR |
+| EMBED_MODEL_DIR | /models/all-MiniLM-L6-v2 | The ONNX model (baked into the image) |
+| **Sentences** | | |
+| SENTENCE_MAX_WORDS, SENTENCE_MAX_MS, SENTENCE_MIN_WORDS | 40, 15000, 3 | Bounds for splitting the transcript into sentences |
+| **Transcript data warnings** (ADR-0014) | | |
+| LOW_CONFIDENCE_THRESHOLD | 0.5 | Words under this confidence are flagged LOW_CONFIDENCE_WORD |
+| LABEL_SWAP_MAX_WORDS, LABEL_SWAP_MAX_GAP_MS | 2, 250 | How short a run of one speaker inside another's sentence counts as a possible label swap |
 
 ## Using another language-model provider
 
