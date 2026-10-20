@@ -1,12 +1,19 @@
-# Deploy: one EC2 host in ap-south-1 [I1]
+# Deploy: one EC2 host in ap-southeast-2 [I1]
 
-Runs the whole compose stack on one Ubuntu 24.04 `m7i-flex.large` (2 vCPU, 8 GiB) in Mumbai, with real S3 instead
+Runs the whole compose stack on one Ubuntu 24.04 `m7i-flex.large` (2 vCPU, 8 GiB) in Sydney, with real S3 instead
 of SeaweedFS and HTTPS from Caddy on `<eip>.sslip.io`. Every command is meant to be copied as is, once
 the placeholders below are replaced.
 
+**Why Sydney, not Mumbai.** The account sits in an AWS Organization whose root carries an AWS-created SCP,
+`AdvancedModeRegionRestrictionSecurityControlPolicy`. It denies every action outside `ap-southeast-2`, `us-east-1` and
+`us-west-2`, and in the last two allows only global services (IAM, billing, Route 53), so no EC2. Only
+`ap-southeast-2` allows everything. The delegated admin account cannot edit the policy, and it is 11 characters
+short of the 5,120-character SCP limit, so even adding one region means removing an entry. Expect about
+130-150 ms per request from India.
+
 | Placeholder | Meaning | Example |
 |---|---|---|
-| `<eip>` | the Elastic IP | `13.233.10.20` |
+| `<eip>` | the Elastic IP | `3.105.10.20` |
 | `<bucket>` | the S3 bucket, globally unique, no dots | `incubrix-ps2-dhyanesh` |
 | `<key.pem>` | the EC2 key pair file on the laptop | `~/.ssh/incubrix-ec2.pem` |
 
@@ -21,13 +28,13 @@ server. Check that a variable is set with the `awk` line in step 2.4, which prin
 
 ---
 
-## 1. AWS console (region: Asia Pacific (Mumbai) ap-south-1)
+## 1. AWS console (region: Asia Pacific (Sydney) ap-southeast-2)
 
 Do these in this order. The role must exist before the instance launches.
 
 ### 1.1 S3 bucket
 S3 -> Create bucket:
-- Name `<bucket>`, region **ap-south-1**. Do not use dots in the name, because download links are `https://<bucket>.s3.ap-south-1.amazonaws.com/...`
+- Name `<bucket>`, region **ap-southeast-2**. Do not use dots in the name, because download links are `https://<bucket>.s3.ap-southeast-2.amazonaws.com/...`
   and dots break their TLS certificate.
 - Object Ownership: ACLs disabled. **Block all public access: ON** (all four boxes).
 - Versioning off. Default encryption SSE-S3.
@@ -73,7 +80,7 @@ EC2 -> Security Groups -> Create, name `incubrix-sg`, inbound rules:
 | Custom UDP | 443 | 0.0.0.0/0 (HTTP/3, optional) |
 
 If your home IP changes, SSH stops answering. Edit the SSH rule and pick "My IP" again. Or connect from the console with
-**EC2 Instance Connect**, which needs one more SSH rule whose source is the prefix list `com.amazonaws.ap-south-1.ec2-instance-connect`.
+**EC2 Instance Connect**, which needs one more SSH rule whose source is the prefix list `com.amazonaws.ap-southeast-2.ec2-instance-connect`.
 
 ### 1.4 Instance
 EC2 -> Launch instance:
@@ -206,8 +213,8 @@ S3_ACCESS_KEY=
 S3_SECRET_KEY=
 S3_BUCKET=__BUCKET__
 S3_PUBLIC_ENDPOINT_URL=
-# Not in .env.example: without it boto3 signs for us-east-1 and download links to a Mumbai bucket fail.
-AWS_DEFAULT_REGION=ap-south-1
+# Not in .env.example: without it boto3 signs for us-east-1 and download links to a Sydney bucket fail.
+AWS_DEFAULT_REGION=ap-southeast-2
 
 # HTTPS (not in .env.example): Caddy's site address, read by docker-compose.prod.yml
 SITE_ADDRESS=__EIP__.sslip.io
@@ -584,23 +591,26 @@ with the new instance, so `<eip>` and the certificate name stay the same). Then 
 
 ---
 
-## 8. Cost (approximate, ap-south-1, on-demand)
+## 8. Cost (ap-southeast-2, on-demand)
 
-Check the live figures on the AWS pricing pages (EC2 On-Demand, EBS, VPC public IPv4, S3) before relying on them.
+Instance and disk rates are from the AWS Pricing API on 2026-10-20; the rest are approximate. Check the AWS pricing
+pages (EC2 On-Demand, EBS, VPC public IPv4, S3) before relying on them.
 
-| Item | Rate (approx.) | Per day | Per month (730 h) |
-|---|---|---|---|
-| m7i-flex.large, Linux | ~$0.10 / h | ~$2.40 | ~$73 |
-| 30 GiB gp3 | ~$0.091 / GiB-month | ~$0.09 | ~$2.75 |
-| Public IPv4 (the Elastic IP, attached) | $0.005 / h | $0.12 | $3.65 |
-| S3 Standard, ~10 GB stored | ~$0.025 / GB-month | <$0.01 | ~$0.25 |
-| S3 requests (PUT/GET at review volume) | ~$0.005 / 1k PUT | ~$0 | <$0.50 |
-| Data out to the internet (download links) | first 100 GB/month free, then ~$0.11 / GB | | usually $0 |
-| **Total** | | **~$2.60** | **~$80** |
+| Item | Rate | Per day | Per week | Per month (730 h) |
+|---|---|---|---|---|
+| m7i-flex.large, Linux | $0.1197 / h | $2.87 | $20.11 | $87.38 |
+| 30 GiB gp3 | $0.096 / GiB-month | $0.09 | $0.66 | $2.88 |
+| Public IPv4 (the Elastic IP, attached) | $0.005 / h | $0.12 | $0.84 | $3.65 |
+| S3 Standard, ~10 GB stored | ~$0.025 / GB-month | <$0.01 | <$0.10 | ~$0.25 |
+| S3 requests (PUT/GET at review volume) | ~$0.0055 / 1k PUT | ~$0 | ~$0 | <$0.50 |
+| Data out to the internet (download links) | first 100 GB/month free, then ~$0.114 / GB | | | usually $0 |
+| **Total** | | **~$3.10** | **~$21.70** | **~$94** |
 
-A new AWS account may cover the instance under the free plan's credits. Check your account. Stopping the instance
-stops the instance charge only. The disk and the Elastic IP are still billed while it is stopped.
-The $60 budget warns you mid-month, and the $85 one is the ceiling.
+Mumbai would be about $18.40 a week; Sydney is the price of the region lock (see the top of this guide).
+Check under Billing -> Credits, in the organization's management account, that the free-plan credit still applies:
+in an organization, billing and credits move to the management account. Stopping the instance stops the instance
+charge only. The disk and the Elastic IP are still billed while it is stopped.
+The $60 budget warns you mid-month. A full month 24/7 (~$94) passes the $85 alert, so stop or downsize before then.
 
 ---
 
