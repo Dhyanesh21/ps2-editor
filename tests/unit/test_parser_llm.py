@@ -160,6 +160,92 @@ def test_outages_and_rejections_are_provider_unavailable(response: tuple[int, by
     assert SECRET not in error.value.message
 
 
+# Groq's real 400 on 2026-10-20 (7.6): our strict schema had two string enums in one union
+SCHEMA_REFUSED = json.dumps(
+    {
+        "error": {
+            "message": "invalid JSON schema for response_format: 'parse': /$defs/TopicTarget/"
+            "properties/speaker/anyOf: duplicate primitive types across branches are ambiguous",
+            "type": "invalid_request_error",
+            "param": "response_format",
+            "schema_path": "/$defs/TopicTarget/properties/speaker/anyOf",
+            "schema_code": "duplicate_primitive_types",
+        }
+    }
+).encode()
+# a 400 that has nothing to do with the schema
+OTHER_400 = json.dumps(
+    {
+        "error": {
+            "message": "Please reduce the length of the messages or completion. 'Cut the...'",
+            "type": "invalid_request_error",
+            "code": "context_length_exceeded",
+            "param": "messages",
+        }
+    }
+).encode()
+
+
+def rejected(response: tuple[int, bytes]) -> tuple[LanguageError, FakePost, FakeSleep]:
+    sleep = FakeSleep()
+    post = FakePost(response, chat_reply(GOOD))
+    with pytest.raises(LanguageError) as error:
+        parser(post, sleep).parse("cut", ctx())
+    return error.value, post, sleep
+
+
+def test_a_400_is_llm_request_rejected_and_never_retried() -> None:
+    """Live 2026-10-20: Groq refused our schema with a 400 and every parse came back as
+    PROVIDER_UNAVAILABLE ("busy or down"), so the runner waited it out and sent it 4 times."""
+    error, post, sleep = rejected((400, SCHEMA_REFUSED))
+    assert error.code == "LLM_REQUEST_REJECTED"
+    assert len(post.calls) == 1  # no retry on the fallback model
+    assert sleep.calls == []  # no backoff: it is not a rate limit
+
+
+def test_a_400_says_what_groq_objected_to() -> None:
+    error, _, _ = rejected((400, SCHEMA_REFUSED))
+    for detail in (
+        "HTTP 400",
+        "invalid_request_error",
+        "duplicate_primitive_types",
+        "response_format",
+        "/$defs/TopicTarget/properties/speaker/anyOf",
+    ):
+        assert detail in error.message
+    assert "ambiguous" not in error.message  # Groq's free text stays out of the answer
+    assert SECRET not in error.message
+
+
+def test_a_400_that_is_not_about_the_schema_makes_no_schema_claim() -> None:
+    error, post, _ = rejected((400, OTHER_400))
+    assert error.code == "LLM_REQUEST_REJECTED"
+    assert "context_length_exceeded" in error.message and "messages" in error.message
+    assert "schema" not in error.message.lower()
+    assert "Cut the" not in error.message  # the echoed request is not passed on
+    assert len(post.calls) == 1
+
+
+def test_a_400_without_a_json_body_still_says_it_was_refused() -> None:
+    error, _, _ = rejected((400, b"<html>bad request</html>"))
+    assert error.code == "LLM_REQUEST_REJECTED"
+    assert "HTTP 400" in error.message and "no details given" in error.message
+
+
+def test_only_plain_machine_values_are_quoted() -> None:
+    odd = json.dumps({"error": {"code": "<script>alert(1)</script>", "param": "a b"}}).encode()
+    error, _, _ = rejected((400, odd))
+    assert "<" not in error.message and "a b" not in error.message
+
+
+def test_groqs_free_text_goes_to_the_log_not_the_answer(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level("WARNING", logger="app.parser.llm"):
+        rejected((400, SCHEMA_REFUSED))
+    (record,) = [r for r in caplog.records if r.name == "app.parser.llm"]
+    assert "duplicate primitive types across branches" in record.getMessage()
+    assert SECRET not in record.getMessage()
+
+
 # ---------------- mock ----------------
 def write_fixture(folder: Path, name: str, instruction: str, result: dict[str, object]) -> None:
     (folder / f"{name}.json").write_text(json.dumps({"instruction": instruction, "result": result}))

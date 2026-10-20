@@ -63,6 +63,11 @@ ERRORS: dict[str, ErrorSpec] = {
     "PROVIDER_UNAVAILABLE": ErrorSpec(
         503, True, "The language service is not available right now."
     ),
+    "LLM_REQUEST_REJECTED": ErrorSpec(
+        502,
+        False,
+        "The language service refused our request: a problem on our side, not an outage.",
+    ),
     # media and speech to text
     "NO_AUDIO_TRACK": ErrorSpec(422, False, "The video has no sound to transcribe."),
     "UNREADABLE_MEDIA": ErrorSpec(422, False, "The file could not be read as a video."),

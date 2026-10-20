@@ -10,6 +10,8 @@ urllib like app/media/stt.py (no client library, see SOURCES.md), using strict s
 """
 
 import json
+import logging
+import re
 import time
 import urllib.error
 import urllib.request
@@ -23,6 +25,8 @@ from app.engine.models import ParseContext, ParseResult
 from app.engine.validator import LanguageError
 from app.parser.cache import ParseCache, cache_key
 from app.parser.config import LlmSettings
+
+log = logging.getLogger(__name__)
 
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 
@@ -211,6 +215,15 @@ class GroqClient:
             raise LanguageError(
                 "PROVIDER_UNAVAILABLE", "The language model service rejected the API key"
             )
+        if status == 400:  # Groq refused the request itself: sending it again cannot help
+            details, said = _refusal(payload)
+            log.warning("Groq refused the request (HTTP 400; %s): %s", details, said)
+            raise LanguageError(
+                "LLM_REQUEST_REJECTED",
+                f"The language model service refused our request as invalid (HTTP 400; "
+                f"{details}). This is a problem on our side, not an outage: nothing was "
+                "changed, and sending it again will not help.",
+            )
         if status != 200:
             raise LanguageError(
                 "PROVIDER_UNAVAILABLE",
@@ -221,6 +234,36 @@ class GroqClient:
             return json.loads(content)
         except (ValueError, KeyError, IndexError, TypeError):
             raise BadOutput("the model's answer was not JSON") from None
+
+
+# Groq's error fields that are machine values, quoted in the answer when they look like one.
+# Its `message` is free text that can echo the request, so it only goes to the log.
+_FIELDS = (
+    ("type", re.compile(r"^[a-z0-9_]{1,64}$")),
+    ("code", re.compile(r"^[a-z0-9_]{1,64}$")),
+    ("schema_code", re.compile(r"^[a-z0-9_]{1,64}$")),
+    ("param", re.compile(r"^[A-Za-z0-9_.\[\]]{1,64}$")),
+    ("schema_path", re.compile(r"^[A-Za-z0-9_/$.\-]{1,200}$")),
+)
+_LOGGED_CHARS = 300
+
+
+def _refusal(payload: bytes) -> tuple[str, str]:
+    """A 400's details as ('type invalid_request_error, param response_format, ...', free text).
+    Not every 400 is a schema problem, so nothing here guesses: it repeats what Groq said."""
+    try:
+        error = json.loads(payload).get("error")
+    except (ValueError, AttributeError):
+        error = None
+    if not isinstance(error, dict):
+        return "no details given", payload[:_LOGGED_CHARS].decode("utf-8", "replace")
+    shown = [
+        f"{name} {value}"
+        for name, pattern in _FIELDS
+        if isinstance(value := error.get(name), str) and pattern.match(value)
+    ]
+    said = error.get("message")
+    return ", ".join(shown) or "no details given", str(said or "")[:_LOGGED_CHARS]
 
 
 # ---------------- schema ----------------
@@ -270,7 +313,8 @@ def strict_schema(model: type[BaseModel]) -> dict[str, Any]:
 
 # ---------------- parsers ----------------
 class Parser:
-    """What the pipeline calls. Raises LanguageError (PARSE_FAILED / PROVIDER_UNAVAILABLE)."""
+    """What the pipeline calls. Raises LanguageError (PARSE_FAILED / PROVIDER_UNAVAILABLE /
+    LLM_REQUEST_REJECTED)."""
 
     def parse(self, instruction: str, context: ParseContext) -> ParseResult:
         raise NotImplementedError
