@@ -1,0 +1,449 @@
+{
+  "data_warnings": [
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'on.' at 2:31.25 (original time): the transcript is unsure of this word (confidence 0.43, under 0.50).",
+      "word_ids": [
+        "w_0370"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'bus' at 2:35.22 (original time): the transcript is unsure of this word (confidence 0.48, under 0.50).",
+      "word_ids": [
+        "w_0379"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'late' at 2:35.78 (original time): the transcript is unsure of this word (confidence 0.50, under 0.50).",
+      "word_ids": [
+        "w_0381"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'and' at 2:36.74 (original time): the transcript is unsure of this word (confidence 0.43, under 0.50).",
+      "word_ids": [
+        "w_0383"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'so' at 2:38.82 (original time): the transcript is unsure of this word (confidence 0.43, under 0.50).",
+      "word_ids": [
+        "w_0391"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'you' at 2:56.14 (original time): the transcript is unsure of this word (confidence 0.49, under 0.50).",
+      "word_ids": [
+        "w_0442"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'Trishree' at 3:15.09 (original time): the transcript is unsure of this word (confidence 0.37, under 0.50).",
+      "word_ids": [
+        "w_0482"
+      ]
+    }
+  ],
+  "data_warnings_missing": [],
+  "error": null,
+  "file": "sessions/hard_04.yaml",
+  "final_timeline_hash": "fee79f3124a71a32d45e17d4a8f0755be1eca03d254c20a37a40ab6e610761df",
+  "passed": false,
+  "run_id": "20261020T064922Z-a833e8",
+  "seconds": 66.442,
+  "session": "hard_04",
+  "session_id": "58da1789-d10c-42b0-a8d1-ab784b153f9b",
+  "steps": [
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected rejected, got rejected",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "got NOT_AN_EDIT",
+          "name": "code",
+          "passed": false
+        },
+        {
+          "detail": "222.800 s, expected 3:42.8 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "code": "NOTHING_TO_TARGET",
+        "length": "3:42.8",
+        "status": "rejected"
+      },
+      "instruction": "Make it bigger",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6684,
+        "actual_s": 222.8,
+        "expected": "3:42.8",
+        "fps": "30/1"
+      },
+      "n": 1,
+      "passed": false,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": "NOT_AN_EDIT",
+            "ops": [],
+            "parts": [
+              {
+                "code": "NOT_AN_EDIT",
+                "index": 0,
+                "message": "That is not an edit I can make: User request is vague and does not specify what to make bigger",
+                "status": "failed"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "That is not an edit I can make: User request is vague and does not specify what to make bigger",
+            "time_policy": "current_output",
+            "timeline_hash": "edd7355ab8befc976b66d2b0b1caaa10f68fece8b2ab70c91adb7c5a73408c8e",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 5,
+          "sent": "Make it bigger",
+          "status": "rejected"
+        }
+      ],
+      "status": "rejected",
+      "timeline_hash": "edd7355ab8befc976b66d2b0b1caaa10f68fece8b2ab70c91adb7c5a73408c8e",
+      "warnings": []
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "212.867 s, expected 3:32.867 (0.01 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:32.867",
+        "status": "applied"
+      },
+      "instruction": "Remove 2:00-2:10",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6386,
+        "actual_s": 212.867,
+        "expected": "3:32.867",
+        "fps": "30/1"
+      },
+      "n": 2,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "op": "cut",
+                "src_ms": [
+                  120000,
+                  129933
+                ],
+                "why": {
+                  "decided_by": "rule:quiet_snap",
+                  "instruction": "Remove 2:00-2:10",
+                  "matched": "2:00-2:10",
+                  "snapped_ms": 67,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Cut 2:00-2:09 (current time). New length 3:32.",
+            "time_policy": "current_output",
+            "timeline_hash": "9f14330971d25aaa6fb5e3ca6335f79c3c758eacb01c2784f2afe1c9183aa454",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "Remove 2:00-2:10",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "9f14330971d25aaa6fb5e3ca6335f79c3c758eacb01c2784f2afe1c9183aa454",
+      "warnings": []
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got rejected",
+          "name": "status",
+          "passed": false
+        },
+        {
+          "detail": "Music can only go under the whole video for now",
+          "name": "summary",
+          "passed": false
+        },
+        {
+          "detail": "212.867 s, expected 3:32.867 (0.01 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:32.867",
+        "status": "applied",
+        "summary_contains": "background music"
+      },
+      "instruction": "Add background music",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6386,
+        "actual_s": 212.867,
+        "expected": "3:32.867",
+        "fps": "30/1"
+      },
+      "n": 3,
+      "passed": false,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": "PROVIDER_UNAVAILABLE",
+            "ops": [],
+            "parts": [],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "The language model service is busy, down or refused the request. Try again later.",
+            "time_policy": "current_output",
+            "timeline_hash": "9f14330971d25aaa6fb5e3ca6335f79c3c758eacb01c2784f2afe1c9183aa454",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 2,
+          "sent": "Add background music",
+          "status": "rejected"
+        },
+        {
+          "answer": {
+            "action": "edit",
+            "code": "UNSUPPORTED",
+            "ops": [],
+            "parts": [
+              {
+                "code": "UNSUPPORTED",
+                "index": 0,
+                "message": "Music can only go under the whole video for now",
+                "status": "failed"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "Music can only go under the whole video for now",
+            "time_policy": "current_output",
+            "timeline_hash": "9f14330971d25aaa6fb5e3ca6335f79c3c758eacb01c2784f2afe1c9183aa454",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 3,
+          "sent": "Add background music",
+          "status": "rejected"
+        }
+      ],
+      "status": "rejected",
+      "timeline_hash": "9f14330971d25aaa6fb5e3ca6335f79c3c758eacb01c2784f2afe1c9183aa454",
+      "warnings": []
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "202.800 s, expected 3:22.8 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:22.8",
+        "status": "applied"
+      },
+      "instruction": "Remove 0:10-0:20",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6084,
+        "actual_s": 202.8,
+        "expected": "3:22.8",
+        "fps": "30/1"
+      },
+      "n": 4,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "op": "cut",
+                "src_ms": [
+                  9933,
+                  20000
+                ],
+                "why": {
+                  "decided_by": "rule:quiet_snap",
+                  "instruction": "Remove 0:10-0:20",
+                  "matched": "0:10-0:20",
+                  "snapped_ms": 67,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Cut 0:09-0:20 (current time). New length 3:22.",
+            "time_policy": "current_output",
+            "timeline_hash": "fee79f3124a71a32d45e17d4a8f0755be1eca03d254c20a37a40ab6e610761df",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "Remove 0:10-0:20",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "fee79f3124a71a32d45e17d4a8f0755be1eca03d254c20a37a40ab6e610761df",
+      "warnings": []
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got rejected",
+          "name": "status",
+          "passed": false
+        },
+        {
+          "detail": "There is no music to keep ('the music')",
+          "name": "summary",
+          "passed": false
+        },
+        {
+          "detail": "202.800 s, expected 3:32.733 (297.99 frames off)",
+          "name": "length",
+          "passed": false
+        }
+      ],
+      "expect": {
+        "length": "3:32.733",
+        "status": "applied",
+        "summary_contains": "Undid: Remove 2:00-2:10. The music stays."
+      },
+      "instruction": "Undo the second-to-last cut but keep the music",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6084,
+        "actual_s": 202.8,
+        "expected": "3:32.733",
+        "fps": "30/1"
+      },
+      "n": 5,
+      "passed": false,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": "NOTHING_TO_TARGET",
+            "ops": [],
+            "parts": [],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "There is no music to keep ('the music')",
+            "time_policy": "current_output",
+            "timeline_hash": "fee79f3124a71a32d45e17d4a8f0755be1eca03d254c20a37a40ab6e610761df",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 2,
+          "sent": "Undo the second-to-last cut but keep the music",
+          "status": "rejected"
+        }
+      ],
+      "status": "rejected",
+      "timeline_hash": "fee79f3124a71a32d45e17d4a8f0755be1eca03d254c20a37a40ab6e610761df",
+      "warnings": []
+    }
+  ],
+  "video": "sessions/../samples/me_1speaker.mp4",
+  "video_id": "v_9d14d4a045afe32b"
+}

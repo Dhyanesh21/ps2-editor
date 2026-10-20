@@ -1,0 +1,1 @@
+[{"key" : "2b3698a5f566f9967f2ee4308f30c6f9fb0b915702237a3fbf49291d1defe9b4", "result" : {"intents": [{"op": "cut", "keep": null, "role": null, "text": null, "after": null, "style": null, "factor": null, "preset": null, "reason": null, "target": {"hint": "everything", "kind": "vague"}, "factor_mode": null, "music_source": null, "role_speaker": null, "min_silence_s": null}]}}]

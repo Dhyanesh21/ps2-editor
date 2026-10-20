@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "run_id": "20261020T134349Z-d4ff35",
+  "sessions": [
+    {
+      "error": null,
+      "failed_steps": [],
+      "file": "sessions/worked_example.yaml",
+      "final_timeline_hash": "b198ea1b98a5bef61e9d60577027b5258e61633d8b0a27e9dd221902b2e19837",
+      "passed": true,
+      "seconds": 874.901,
+      "session": "worked_example"
+    }
+  ]
+}

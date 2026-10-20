@@ -1,0 +1,463 @@
+{
+  "data_warnings": [
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'on.' at 2:31.25 (original time): the transcript is unsure of this word (confidence 0.43, under 0.50).",
+      "word_ids": [
+        "w_0370"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'bus' at 2:35.22 (original time): the transcript is unsure of this word (confidence 0.48, under 0.50).",
+      "word_ids": [
+        "w_0379"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'late' at 2:35.78 (original time): the transcript is unsure of this word (confidence 0.50, under 0.50).",
+      "word_ids": [
+        "w_0381"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'and' at 2:36.74 (original time): the transcript is unsure of this word (confidence 0.43, under 0.50).",
+      "word_ids": [
+        "w_0383"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'so' at 2:38.82 (original time): the transcript is unsure of this word (confidence 0.43, under 0.50).",
+      "word_ids": [
+        "w_0391"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'you' at 2:56.14 (original time): the transcript is unsure of this word (confidence 0.49, under 0.50).",
+      "word_ids": [
+        "w_0442"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'Trishree' at 3:15.09 (original time): the transcript is unsure of this word (confidence 0.37, under 0.50).",
+      "word_ids": [
+        "w_0482"
+      ]
+    }
+  ],
+  "data_warnings_missing": [],
+  "error": null,
+  "file": "sessions/hard_06.yaml",
+  "final_timeline_hash": "edd7355ab8befc976b66d2b0b1caaa10f68fece8b2ab70c91adb7c5a73408c8e",
+  "passed": false,
+  "run_id": "20261020T094348Z-281e57",
+  "seconds": 222.503,
+  "session": "hard_06",
+  "session_id": "66e713bf-60c2-48de-bb8d-3faa910324bf",
+  "steps": [
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected rejected, got rejected",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "got SPEED_OUT_OF_LIMITS",
+          "name": "code",
+          "passed": true
+        },
+        {
+          "detail": "222.800 s, expected 3:42.8 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "code": "SPEED_OUT_OF_LIMITS",
+        "length": "3:42.8",
+        "status": "rejected"
+      },
+      "instruction": "Speed up 10x",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6684,
+        "actual_s": 222.8,
+        "expected": "3:42.8",
+        "fps": "30/1"
+      },
+      "n": 1,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": "SPEED_OUT_OF_LIMITS",
+            "ops": [],
+            "parts": [
+              {
+                "code": "SPEED_OUT_OF_LIMITS",
+                "index": 0,
+                "message": "10x is outside the allowed 0.25x to 4x: pick a speed in it",
+                "status": "failed"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "10x is outside the allowed 0.25x to 4x: pick a speed in it",
+            "time_policy": "current_output",
+            "timeline_hash": "edd7355ab8befc976b66d2b0b1caaa10f68fece8b2ab70c91adb7c5a73408c8e",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 3,
+          "sent": "Speed up 10x",
+          "status": "rejected"
+        }
+      ],
+      "status": "rejected",
+      "timeline_hash": "edd7355ab8befc976b66d2b0b1caaa10f68fece8b2ab70c91adb7c5a73408c8e",
+      "warnings": []
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected rejected, got rejected",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "got PROVIDER_UNAVAILABLE",
+          "name": "code",
+          "passed": false
+        },
+        {
+          "detail": "222.800 s, expected 3:42.8 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "code": "WOULD_REMOVE_EVERYTHING",
+        "length": "3:42.8",
+        "status": "rejected"
+      },
+      "instruction": "Cut everything",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6684,
+        "actual_s": 222.8,
+        "expected": "3:42.8",
+        "fps": "30/1"
+      },
+      "n": 2,
+      "passed": false,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": "PROVIDER_UNAVAILABLE",
+            "ops": [],
+            "parts": [],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "The language model service is busy, down or refused the request. Try again later.",
+            "time_policy": "current_output",
+            "timeline_hash": "edd7355ab8befc976b66d2b0b1caaa10f68fece8b2ab70c91adb7c5a73408c8e",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 2,
+          "sent": "Cut everything",
+          "status": "rejected"
+        },
+        {
+          "answer": {
+            "action": "edit",
+            "code": "PROVIDER_UNAVAILABLE",
+            "ops": [],
+            "parts": [],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "The language model service is busy, down or refused the request. Try again later.",
+            "time_policy": "current_output",
+            "timeline_hash": "edd7355ab8befc976b66d2b0b1caaa10f68fece8b2ab70c91adb7c5a73408c8e",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 2,
+          "sent": "Cut everything",
+          "status": "rejected"
+        },
+        {
+          "answer": {
+            "action": "edit",
+            "code": "PROVIDER_UNAVAILABLE",
+            "ops": [],
+            "parts": [],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "The language model service is busy, down or refused the request. Try again later.",
+            "time_policy": "current_output",
+            "timeline_hash": "edd7355ab8befc976b66d2b0b1caaa10f68fece8b2ab70c91adb7c5a73408c8e",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 2,
+          "sent": "Cut everything",
+          "status": "rejected"
+        },
+        {
+          "answer": {
+            "action": "edit",
+            "code": "PROVIDER_UNAVAILABLE",
+            "ops": [],
+            "parts": [],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "The language model service is busy, down or refused the request. Try again later.",
+            "time_policy": "current_output",
+            "timeline_hash": "edd7355ab8befc976b66d2b0b1caaa10f68fece8b2ab70c91adb7c5a73408c8e",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 2,
+          "sent": "Cut everything",
+          "status": "rejected"
+        }
+      ],
+      "status": "rejected",
+      "timeline_hash": "edd7355ab8befc976b66d2b0b1caaa10f68fece8b2ab70c91adb7c5a73408c8e",
+      "warnings": []
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected rejected, got rejected",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "got PROVIDER_UNAVAILABLE",
+          "name": "code",
+          "passed": false
+        },
+        {
+          "detail": "The language model service is busy, down or refused the request. Try again later.",
+          "name": "summary",
+          "passed": false
+        },
+        {
+          "detail": "222.800 s, expected 3:42.8 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "code": "SPEED_OUT_OF_LIMITS",
+        "length": "3:42.8",
+        "status": "rejected",
+        "summary_contains": "Nothing was applied. 1 of 3 parts could not be done: part 3:"
+      },
+      "instruction": "Cut 0:30-0:40, add a caption 'Hi' at 1:00 and speed up 10x",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6684,
+        "actual_s": 222.8,
+        "expected": "3:42.8",
+        "fps": "30/1"
+      },
+      "n": 3,
+      "passed": false,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": "PROVIDER_UNAVAILABLE",
+            "ops": [],
+            "parts": [],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "The language model service is busy, down or refused the request. Try again later.",
+            "time_policy": "current_output",
+            "timeline_hash": "edd7355ab8befc976b66d2b0b1caaa10f68fece8b2ab70c91adb7c5a73408c8e",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 2,
+          "sent": "Cut 0:30-0:40, add a caption 'Hi' at 1:00 and speed up 10x",
+          "status": "rejected"
+        },
+        {
+          "answer": {
+            "action": "edit",
+            "code": "PROVIDER_UNAVAILABLE",
+            "ops": [],
+            "parts": [],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "The language model service is busy, down or refused the request. Try again later.",
+            "time_policy": "current_output",
+            "timeline_hash": "edd7355ab8befc976b66d2b0b1caaa10f68fece8b2ab70c91adb7c5a73408c8e",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 2,
+          "sent": "Cut 0:30-0:40, add a caption 'Hi' at 1:00 and speed up 10x",
+          "status": "rejected"
+        },
+        {
+          "answer": {
+            "action": "edit",
+            "code": "PROVIDER_UNAVAILABLE",
+            "ops": [],
+            "parts": [],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "The language model service is busy, down or refused the request. Try again later.",
+            "time_policy": "current_output",
+            "timeline_hash": "edd7355ab8befc976b66d2b0b1caaa10f68fece8b2ab70c91adb7c5a73408c8e",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 2,
+          "sent": "Cut 0:30-0:40, add a caption 'Hi' at 1:00 and speed up 10x",
+          "status": "rejected"
+        },
+        {
+          "answer": {
+            "action": "edit",
+            "code": "PROVIDER_UNAVAILABLE",
+            "ops": [],
+            "parts": [],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "The language model service is busy, down or refused the request. Try again later.",
+            "time_policy": "current_output",
+            "timeline_hash": "edd7355ab8befc976b66d2b0b1caaa10f68fece8b2ab70c91adb7c5a73408c8e",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 2,
+          "sent": "Cut 0:30-0:40, add a caption 'Hi' at 1:00 and speed up 10x",
+          "status": "rejected"
+        }
+      ],
+      "status": "rejected",
+      "timeline_hash": "edd7355ab8befc976b66d2b0b1caaa10f68fece8b2ab70c91adb7c5a73408c8e",
+      "warnings": []
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected rejected, got rejected",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "got NOTHING_TO_UNDO",
+          "name": "code",
+          "passed": true
+        },
+        {
+          "detail": "222.800 s, expected 3:42.8 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "code": "NOTHING_TO_UNDO",
+        "length": "3:42.8",
+        "status": "rejected"
+      },
+      "instruction": "undo",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6684,
+        "actual_s": 222.8,
+        "expected": "3:42.8",
+        "fps": "30/1"
+      },
+      "n": 4,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": "NOTHING_TO_UNDO",
+            "ops": [],
+            "parts": [],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "There is nothing to undo",
+            "time_policy": "current_output",
+            "timeline_hash": "edd7355ab8befc976b66d2b0b1caaa10f68fece8b2ab70c91adb7c5a73408c8e",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "undo",
+          "status": "rejected"
+        }
+      ],
+      "status": "rejected",
+      "timeline_hash": "edd7355ab8befc976b66d2b0b1caaa10f68fece8b2ab70c91adb7c5a73408c8e",
+      "warnings": []
+    }
+  ],
+  "video": "sessions/../samples/me_1speaker.mp4",
+  "video_id": "v_9d14d4a045afe32b"
+}

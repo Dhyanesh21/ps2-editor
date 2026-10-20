@@ -1,0 +1,561 @@
+{
+  "data_warnings": [
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'pricing' at 1:10.32 (original time): the transcript is unsure of this word (confidence 0.43, under 0.50).",
+      "word_ids": [
+        "w_0210"
+      ]
+    }
+  ],
+  "data_warnings_missing": [],
+  "error": null,
+  "file": "sessions/hard_07.yaml",
+  "final_timeline_hash": "da14e5b25f6f296b2240e1eb776d22c1562f03e7421f3b9259a2d9422a43347d",
+  "passed": false,
+  "run_id": "20261020T094731Z-3996ac",
+  "seconds": 155.179,
+  "session": "hard_07",
+  "session_id": "4b47dc4d-2516-474d-aaab-0455a849acef",
+  "steps": [
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "Speaker 1 is now the host. Speaker 2 is now the guest.",
+          "name": "summary",
+          "passed": true
+        },
+        {
+          "detail": "112.867 s, expected 1:52.867 (0.01 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "1:52.867",
+        "status": "applied",
+        "summary_contains": "Speaker 1 is now the host."
+      },
+      "instruction": "Speaker 1 is the host and speaker 2 is the guest",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 3386,
+        "actual_s": 112.867,
+        "expected": "1:52.867",
+        "fps": "30/1"
+      },
+      "n": 1,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "op": "assign_role",
+                "role": "host",
+                "speaker": "speaker_1",
+                "why": {
+                  "decided_by": null,
+                  "instruction": "Speaker 1 is the host and speaker 2 is the guest",
+                  "matched": "speaker_1 = host",
+                  "snapped_ms": null,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "assign_role",
+                "role": "guest",
+                "speaker": "speaker_2",
+                "why": {
+                  "decided_by": null,
+                  "instruction": "Speaker 1 is the host and speaker 2 is the guest",
+                  "matched": "speaker_2 = guest",
+                  "snapped_ms": null,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              },
+              {
+                "code": null,
+                "index": 1,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Speaker 1 is now the host. Speaker 2 is now the guest.",
+            "time_policy": "current_output",
+            "timeline_hash": "da14e5b25f6f296b2240e1eb776d22c1562f03e7421f3b9259a2d9422a43347d",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "Speaker 1 is the host and speaker 2 is the guest",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "da14e5b25f6f296b2240e1eb776d22c1562f03e7421f3b9259a2d9422a43347d",
+      "warnings": []
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected needs_clarification, got rejected",
+          "name": "status",
+          "passed": false
+        },
+        {
+          "detail": "0",
+          "name": "options",
+          "passed": false
+        },
+        {
+          "detail": "Only the guest's lines",
+          "name": "options_contain",
+          "passed": false
+        },
+        {
+          "detail": "Also the host's 2 lead-ins",
+          "name": "options_contain",
+          "passed": false
+        },
+        {
+          "detail": "112.867 s, expected 1:52.867 (0.01 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "1:52.867",
+        "options": 2,
+        "options_contain": [
+          "Only the guest's lines",
+          "Also the host's 2 lead-ins"
+        ],
+        "status": "needs_clarification"
+      },
+      "instruction": "Remove everything the guest says about their old job",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 3386,
+        "actual_s": 112.867,
+        "expected": "1:52.867",
+        "fps": "30/1"
+      },
+      "n": 2,
+      "options": [],
+      "passed": false,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": "PROVIDER_UNAVAILABLE",
+            "ops": [],
+            "parts": [],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "The language model service is busy, down or refused the request. Try again later.",
+            "time_policy": "current_output",
+            "timeline_hash": "da14e5b25f6f296b2240e1eb776d22c1562f03e7421f3b9259a2d9422a43347d",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 2,
+          "sent": "Remove everything the guest says about their old job",
+          "status": "rejected"
+        },
+        {
+          "answer": {
+            "action": "edit",
+            "code": "PROVIDER_UNAVAILABLE",
+            "ops": [],
+            "parts": [],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "The language model service is busy, down or refused the request. Try again later.",
+            "time_policy": "current_output",
+            "timeline_hash": "da14e5b25f6f296b2240e1eb776d22c1562f03e7421f3b9259a2d9422a43347d",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 2,
+          "sent": "Remove everything the guest says about their old job",
+          "status": "rejected"
+        },
+        {
+          "answer": {
+            "action": "edit",
+            "code": "PROVIDER_UNAVAILABLE",
+            "ops": [],
+            "parts": [],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "The language model service is busy, down or refused the request. Try again later.",
+            "time_policy": "current_output",
+            "timeline_hash": "da14e5b25f6f296b2240e1eb776d22c1562f03e7421f3b9259a2d9422a43347d",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 2,
+          "sent": "Remove everything the guest says about their old job",
+          "status": "rejected"
+        },
+        {
+          "answer": {
+            "action": "edit",
+            "code": "PROVIDER_UNAVAILABLE",
+            "ops": [],
+            "parts": [],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "The language model service is busy, down or refused the request. Try again later.",
+            "time_policy": "current_output",
+            "timeline_hash": "da14e5b25f6f296b2240e1eb776d22c1562f03e7421f3b9259a2d9422a43347d",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 2,
+          "sent": "Remove everything the guest says about their old job",
+          "status": "rejected"
+        }
+      ],
+      "status": "rejected",
+      "timeline_hash": "da14e5b25f6f296b2240e1eb776d22c1562f03e7421f3b9259a2d9422a43347d",
+      "warnings": []
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got rejected",
+          "name": "status",
+          "passed": false
+        },
+        {
+          "detail": "I could not find a part about 'lines'",
+          "name": "summary",
+          "passed": false
+        },
+        {
+          "detail": "112.867 s, expected 1:43.9 (269.00 frames off)",
+          "name": "length",
+          "passed": false
+        }
+      ],
+      "expect": {
+        "length": "1:43.9",
+        "status": "applied",
+        "summary_contains": "the guest's (speaker_2) sentences about"
+      },
+      "instruction": "Only the guest's lines",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 3386,
+        "actual_s": 112.867,
+        "expected": "1:43.9",
+        "fps": "30/1"
+      },
+      "n": 3,
+      "passed": false,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": "PROVIDER_UNAVAILABLE",
+            "ops": [],
+            "parts": [],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "The language model service is busy, down or refused the request. Try again later.",
+            "time_policy": "current_output",
+            "timeline_hash": "da14e5b25f6f296b2240e1eb776d22c1562f03e7421f3b9259a2d9422a43347d",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 2,
+          "sent": "Only the guest's lines",
+          "status": "rejected"
+        },
+        {
+          "answer": {
+            "action": "edit",
+            "code": "NOTHING_TO_TARGET",
+            "ops": [],
+            "parts": [
+              {
+                "code": "NOTHING_TO_TARGET",
+                "index": 0,
+                "message": "I could not find a part about 'lines'",
+                "status": "failed"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "I could not find a part about 'lines'",
+            "time_policy": "current_output",
+            "timeline_hash": "da14e5b25f6f296b2240e1eb776d22c1562f03e7421f3b9259a2d9422a43347d",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 3,
+          "sent": "Only the guest's lines",
+          "status": "rejected"
+        }
+      ],
+      "status": "rejected",
+      "timeline_hash": "da14e5b25f6f296b2240e1eb776d22c1562f03e7421f3b9259a2d9422a43347d",
+      "warnings": []
+    },
+    {
+      "attempts": 1,
+      "checks": [
+        {
+          "detail": "got succeeded",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "sync.ok=True, expected_frames=3386, video_frames=3386, timeline out_frames=3386",
+          "name": "sync",
+          "passed": true
+        }
+      ],
+      "error": null,
+      "expect": {
+        "status": "succeeded",
+        "sync": true
+      },
+      "http_status": 202,
+      "job_id": "f6bcf664-0160-4687-9264-fe67a80801f9",
+      "kind": "render",
+      "links": {
+        "captions_ass": "http://localhost:8333/incubrix/renders/f6bcf664-0160-4687-9264-fe67a80801f9/captions.ass?AWSAccessKeyId=incubrix_dev_access_key&Signature=p0uFEWDVyL5DZ2U2BQOWP63nidc%3D&Expires=1792493407",
+        "captions_srt": "http://localhost:8333/incubrix/renders/f6bcf664-0160-4687-9264-fe67a80801f9/captions.srt?AWSAccessKeyId=incubrix_dev_access_key&Signature=BgGV9lTB9i56My%2F9liqZHMHi11k%3D&Expires=1792493407",
+        "captions_vtt": "http://localhost:8333/incubrix/renders/f6bcf664-0160-4687-9264-fe67a80801f9/captions.vtt?AWSAccessKeyId=incubrix_dev_access_key&Signature=47XDdpEisekdz5j%2BQ2UXNc49Y4A%3D&Expires=1792493407",
+        "manifest": "http://localhost:8333/incubrix/renders/f6bcf664-0160-4687-9264-fe67a80801f9/manifest.json?AWSAccessKeyId=incubrix_dev_access_key&Signature=mABwMewUpir5CliGmGLcJFfOs6M%3D&Expires=1792493407",
+        "output": "http://localhost:8333/incubrix/renders/f6bcf664-0160-4687-9264-fe67a80801f9/output.mp4?AWSAccessKeyId=incubrix_dev_access_key&Signature=nWc0od70jhJPvQKXu3sEmnmmm7c%3D&Expires=1792493407"
+      },
+      "manifest": {
+        "applied_groups": [
+          "g_0001"
+        ],
+        "cost_estimate": {
+          "currency": "USD",
+          "estimated": true,
+          "items": [
+            {
+              "name": "stt",
+              "quantity": 1.881117,
+              "rate_usd": 0.0043,
+              "units": "audio minutes",
+              "usd": 0.008089
+            },
+            {
+              "name": "render",
+              "note": "runs on our own machine",
+              "usd": 0.0
+            },
+            {
+              "calls": 1,
+              "completion_tokens": 707,
+              "name": "llm",
+              "prompt_tokens": 3056,
+              "rates_usd_per_mtok": {
+                "openai/gpt-oss-120b": [
+                  0.15,
+                  0.6
+                ]
+              },
+              "units": "tokens",
+              "usd": 0.000883
+            }
+          ],
+          "note": "Estimate only. The speech-to-text rate is a setting (STT_USD_PER_MINUTE): the default is the per-minute charge our own nova-2 request was billed on 2026-10-18, which equals the pre-recorded Nova-3 monolingual rate on deepgram.com/pricing. Language-model tokens are the ones the provider reported for this session's instructions (cached and rule-answered ones cost nothing), priced per model with LLM_USD_PER_MTOK (where its defaults come from: .env.example).",
+          "total_usd": 0.008972
+        },
+        "files": {
+          "captions_ass": "renders/f6bcf664-0160-4687-9264-fe67a80801f9/captions.ass",
+          "captions_srt": "renders/f6bcf664-0160-4687-9264-fe67a80801f9/captions.srt",
+          "captions_vtt": "renders/f6bcf664-0160-4687-9264-fe67a80801f9/captions.vtt"
+        },
+        "job_id": "f6bcf664-0160-4687-9264-fe67a80801f9",
+        "models": {
+          "embeddings": {
+            "model": null,
+            "provider": null,
+            "reason": "not used before Task 7.1"
+          },
+          "ffmpeg": {
+            "version": "ffmpeg version 7.1.5-0+deb13u1"
+          },
+          "llm": {
+            "fallback_model": "openai/gpt-oss-20b",
+            "model": "openai/gpt-oss-120b",
+            "provider": "groq",
+            "used": {
+              "openai/gpt-oss-120b": {
+                "calls": 1,
+                "completion_tokens": 707,
+                "prompt_tokens": 3056
+              }
+            },
+            "version": "openai/gpt-oss-120b"
+          },
+          "stt": {
+            "model": "nova-2",
+            "provider": "deepgram",
+            "version": "2-general-nova 2024-01-06.5664"
+          }
+        },
+        "output": {
+          "bytes": 1266947,
+          "frames": 3386,
+          "key": "renders/f6bcf664-0160-4687-9264-fe67a80801f9/output.mp4",
+          "sha256": "378366f67f8eff91ea42d19ce38b2a2b06c64148acf3fafbc6d9cd427010919b"
+        },
+        "rights": {
+          "models": [
+            {
+              "kind": "speech-to-text",
+              "licence": "Commercial service, not open source (https://deepgram.com/terms): we keep ownership of our content and its output; training on submitted content is opted out per request",
+              "name": "nova-2",
+              "provider": "deepgram"
+            },
+            {
+              "kind": "language model (instruction parser)",
+              "licence": "Model weights: Apache-2.0 (openai/gpt-oss family). API use: Groq Services Agreement (https://console.groq.com/docs/legal/services-agreement)",
+              "name": "openai/gpt-oss-120b",
+              "provider": "groq"
+            },
+            {
+              "kind": "language model (fallback)",
+              "licence": "Model weights: Apache-2.0 (openai/gpt-oss family). API use: Groq Services Agreement (https://console.groq.com/docs/legal/services-agreement)",
+              "name": "openai/gpt-oss-20b",
+              "provider": "groq"
+            },
+            {
+              "kind": "media tool",
+              "licence": "LGPL-2.1+; GPL-2+ when built with GPL components (Debian's build)",
+              "name": "ffmpeg",
+              "provider": "local"
+            }
+          ],
+          "music": [],
+          "source_video": {
+            "consent": "n/a (synthetic voices, no real person)",
+            "declared": true,
+            "licence": "synthetic: Kokoro TTS voices (Apache-2.0) and seeded generated music, see SOURCES.md"
+          }
+        },
+        "schema": "render-manifest/1",
+        "settings": {
+          "audio": {
+            "codec": "aac",
+            "effects_sample_rate": 48000
+          },
+          "music_seeds": {},
+          "preset": "podcast",
+          "preview_720p": false,
+          "video": {
+            "codec": "libx264",
+            "crf": 18,
+            "pix_fmt": "yuv420p",
+            "preset": "veryfast"
+          }
+        },
+        "sync": {
+          "audio_length_diff_frames": -0.02,
+          "av_offset_frames": 0.0,
+          "expected_frames": 3386,
+          "length_diff_frames": 0.02,
+          "limit_frames": 1,
+          "ok": true,
+          "video_frames": 3386,
+          "video_length_diff_frames": 0
+        },
+        "timeline_hash": "da14e5b25f6f296b2240e1eb776d22c1562f03e7421f3b9259a2d9422a43347d",
+        "timings_ms": {
+          "fetch": 228,
+          "prepare": 1079,
+          "render": 8836,
+          "sync_check": 3123,
+          "total": 13425,
+          "upload": 133
+        },
+        "video_id": "v_1fd7ff875d68cb17",
+        "warnings": []
+      },
+      "n": 4,
+      "passed": true,
+      "path": "202",
+      "polls": 16,
+      "render": {
+        "preset": "podcast",
+        "source_consent": "n/a (synthetic voices, no real person)",
+        "source_licence": "synthetic: Kokoro TTS voices (Apache-2.0) and seeded generated music, see SOURCES.md"
+      },
+      "status": "succeeded",
+      "sync": {
+        "audio_length_diff_frames": -0.02,
+        "av_offset_frames": 0.0,
+        "expected_frames": 3386,
+        "length_diff_frames": 0.02,
+        "limit_frames": 1,
+        "ok": true,
+        "video_frames": 3386,
+        "video_length_diff_frames": 0
+      }
+    }
+  ],
+  "video": "sessions/../samples/two_voice_synthetic.mp4",
+  "video_id": "v_1fd7ff875d68cb17"
+}

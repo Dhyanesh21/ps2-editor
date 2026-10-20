@@ -1,0 +1,757 @@
+{
+  "data_warnings": [
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'on.' at 2:31.25 (original time): the transcript is unsure of this word (confidence 0.42, under 0.50).",
+      "word_ids": [
+        "w_0370"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'bus' at 2:35.22 (original time): the transcript is unsure of this word (confidence 0.47, under 0.50).",
+      "word_ids": [
+        "w_0379"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'late' at 2:35.78 (original time): the transcript is unsure of this word (confidence 0.49, under 0.50).",
+      "word_ids": [
+        "w_0381"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'and' at 2:36.74 (original time): the transcript is unsure of this word (confidence 0.42, under 0.50).",
+      "word_ids": [
+        "w_0383"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'so' at 2:38.82 (original time): the transcript is unsure of this word (confidence 0.44, under 0.50).",
+      "word_ids": [
+        "w_0391"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'you' at 2:56.14 (original time): the transcript is unsure of this word (confidence 0.47, under 0.50).",
+      "word_ids": [
+        "w_0442"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'Trishree' at 3:15.09 (original time): the transcript is unsure of this word (confidence 0.37, under 0.50).",
+      "word_ids": [
+        "w_0482"
+      ]
+    }
+  ],
+  "data_warnings_missing": [],
+  "error": null,
+  "file": "sessions/hard_03.yaml",
+  "final_timeline_hash": "a08f43483e1a08af683d1007b2bb8e918b6c1d5030615401654d798ae213f9e1",
+  "passed": false,
+  "run_id": "20261020T135905Z-624723",
+  "seconds": 155.906,
+  "session": "hard_03",
+  "session_id": "c5270a75-91a0-4998-ac9f-2aba8c4ba1a7",
+  "steps": [
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "Added caption 'Eighty' at 1:19 (current time).",
+          "name": "summary",
+          "passed": true
+        },
+        {
+          "detail": "222.800 s, expected 3:42.8 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:42.8",
+        "status": "applied",
+        "summary_contains": "Added caption 'Eighty' at 1:19"
+      },
+      "instruction": "Add a caption 'Eighty' at 80 seconds",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6684,
+        "actual_s": 222.8,
+        "expected": "3:42.8",
+        "fps": "30/1"
+      },
+      "n": 1,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "anchor": {
+                  "first_word": "w_0201",
+                  "last_word": "w_0205",
+                  "source_ref": "main"
+                },
+                "caption_id": "cap_0001",
+                "kind": "caption",
+                "op": "caption",
+                "style": {
+                  "color": null,
+                  "position": null,
+                  "size": null
+                },
+                "text": "Eighty",
+                "why": {
+                  "decided_by": null,
+                  "instruction": "Add a caption 'Eighty' at 80 seconds",
+                  "matched": "80 seconds",
+                  "snapped_ms": null,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Added caption 'Eighty' at 1:19 (current time).",
+            "time_policy": "current_output",
+            "timeline_hash": "b463bf46b687b4f91ded2d3d2b7ba2fa935cc95001cf010257eb6c6e1fcd10c5",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "Add a caption 'Eighty' at 80 seconds",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "b463bf46b687b4f91ded2d3d2b7ba2fa935cc95001cf010257eb6c6e1fcd10c5",
+      "warnings": []
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "Added caption 'Minute twenty' at 1:19 (current time).",
+          "name": "summary",
+          "passed": true
+        },
+        {
+          "detail": "222.800 s, expected 3:42.8 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:42.8",
+        "status": "applied",
+        "summary_contains": "Added caption 'Minute twenty' at 1:19"
+      },
+      "instruction": "Add a caption 'Minute twenty' at a minute twenty",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6684,
+        "actual_s": 222.8,
+        "expected": "3:42.8",
+        "fps": "30/1"
+      },
+      "n": 2,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "anchor": {
+                  "first_word": "w_0201",
+                  "last_word": "w_0205",
+                  "source_ref": "main"
+                },
+                "caption_id": "cap_0002",
+                "kind": "caption",
+                "op": "caption",
+                "style": {
+                  "color": null,
+                  "position": null,
+                  "size": null
+                },
+                "text": "Minute twenty",
+                "why": {
+                  "decided_by": null,
+                  "instruction": "Add a caption 'Minute twenty' at a minute twenty",
+                  "matched": "a minute twenty",
+                  "snapped_ms": null,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Added caption 'Minute twenty' at 1:19 (current time).",
+            "time_policy": "current_output",
+            "timeline_hash": "a7127f2b51ed25a8e54f7f55973595eed8e2e45003c9a17a527092e1b0272eb6",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "Add a caption 'Minute twenty' at a minute twenty",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "a7127f2b51ed25a8e54f7f55973595eed8e2e45003c9a17a527092e1b0272eb6",
+      "warnings": []
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "Cut 0:30-0:40 (current time). New length 3:32.",
+          "name": "summary",
+          "passed": true
+        },
+        {
+          "detail": "212.800 s, expected 3:32.8 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:32.8",
+        "status": "applied",
+        "summary_contains": "Cut 0:30-0:40"
+      },
+      "instruction": "Remove 0:30-0:40",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6384,
+        "actual_s": 212.8,
+        "expected": "3:32.8",
+        "fps": "30/1"
+      },
+      "n": 3,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "op": "cut",
+                "src_ms": [
+                  30000,
+                  40000
+                ],
+                "why": {
+                  "decided_by": null,
+                  "instruction": "Remove 0:30-0:40",
+                  "matched": "0:30-0:40",
+                  "snapped_ms": null,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Cut 0:30-0:40 (current time). New length 3:32.",
+            "time_policy": "current_output",
+            "timeline_hash": "758a2af23d2976513b3f5caf959586d236a8afaa6347cf8045e565dde44d378d",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "Remove 0:30-0:40",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "758a2af23d2976513b3f5caf959586d236a8afaa6347cf8045e565dde44d378d",
+      "warnings": []
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected needs_clarification, got needs_clarification",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "2",
+          "name": "options",
+          "passed": true
+        },
+        {
+          "detail": "Yes",
+          "name": "options_contain",
+          "passed": true
+        },
+        {
+          "detail": "No",
+          "name": "options_contain",
+          "passed": true
+        },
+        {
+          "detail": "212.800 s, expected 3:32.8 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:32.8",
+        "options": 2,
+        "options_contain": [
+          "Yes",
+          "No"
+        ],
+        "status": "needs_clarification"
+      },
+      "instruction": "Remove 0:30-0:40",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6384,
+        "actual_s": 212.8,
+        "expected": "3:32.8",
+        "fps": "30/1"
+      },
+      "n": 4,
+      "options": [
+        "Yes",
+        "No"
+      ],
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": {
+              "options": [
+                {
+                  "label": "Yes",
+                  "option_id": "yes"
+                },
+                {
+                  "label": "No",
+                  "option_id": "no"
+                }
+              ],
+              "part_index": 0,
+              "question": "You just cut 'Remove 0:30-0:40' (current time). Sending it again would cut the next 10 s too (original 0:40-0:50). Cut it too?"
+            },
+            "render_job_id": null,
+            "status": "needs_clarification",
+            "summary": "You just cut 'Remove 0:30-0:40' (current time). Sending it again would cut the next 10 s too (original 0:40-0:50). Cut it too?",
+            "time_policy": "current_output",
+            "timeline_hash": "758a2af23d2976513b3f5caf959586d236a8afaa6347cf8045e565dde44d378d",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "Remove 0:30-0:40",
+          "status": "needs_clarification"
+        }
+      ],
+      "status": "needs_clarification",
+      "timeline_hash": "758a2af23d2976513b3f5caf959586d236a8afaa6347cf8045e565dde44d378d",
+      "warnings": []
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected rejected, got rejected",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "got CANCELLED",
+          "name": "code",
+          "passed": true
+        },
+        {
+          "detail": "212.800 s, expected 3:32.8 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "code": "CANCELLED",
+        "length": "3:32.8",
+        "status": "rejected"
+      },
+      "instruction": "no",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6384,
+        "actual_s": 212.8,
+        "expected": "3:32.8",
+        "fps": "30/1"
+      },
+      "n": 5,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": "CANCELLED",
+            "ops": [],
+            "parts": [],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "OK, nothing was changed",
+            "time_policy": "current_output",
+            "timeline_hash": "758a2af23d2976513b3f5caf959586d236a8afaa6347cf8045e565dde44d378d",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "no",
+          "status": "rejected"
+        }
+      ],
+      "status": "rejected",
+      "timeline_hash": "758a2af23d2976513b3f5caf959586d236a8afaa6347cf8045e565dde44d378d",
+      "warnings": []
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "Cut 3:22-3:32 (current time). New length 3:22.",
+          "name": "summary",
+          "passed": true
+        },
+        {
+          "detail": "202.800 s, expected 3:22.8 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:22.8",
+        "status": "applied",
+        "summary_contains": "Cut 3:22-3:32"
+      },
+      "instruction": "Remove the last 10 seconds",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6084,
+        "actual_s": 202.8,
+        "expected": "3:22.8",
+        "fps": "30/1"
+      },
+      "n": 6,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "op": "cut",
+                "src_ms": [
+                  212800,
+                  222800
+                ],
+                "why": {
+                  "decided_by": null,
+                  "instruction": "Remove the last 10 seconds",
+                  "matched": "the last 10 seconds",
+                  "snapped_ms": 10,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Cut 3:22-3:32 (current time). New length 3:22.",
+            "time_policy": "current_output",
+            "timeline_hash": "a08f43483e1a08af683d1007b2bb8e918b6c1d5030615401654d798ae213f9e1",
+            "warnings": [
+              {
+                "code": "SUB_FRAME_SEGMENT_DROPPED",
+                "message": "original 222800-222810 ms is under one frame"
+              }
+            ]
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "Remove the last 10 seconds",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "a08f43483e1a08af683d1007b2bb8e918b6c1d5030615401654d798ae213f9e1",
+      "warnings": [
+        "SUB_FRAME_SEGMENT_DROPPED"
+      ]
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected rejected, got rejected",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "got NOT_AN_EDIT",
+          "name": "code",
+          "passed": false
+        },
+        {
+          "detail": "202.800 s, expected 3:22.8 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "code": "OUT_OF_RANGE",
+        "length": "3:22.8",
+        "status": "rejected"
+      },
+      "instruction": "Add a caption at 5:00",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6084,
+        "actual_s": 202.8,
+        "expected": "3:22.8",
+        "fps": "30/1"
+      },
+      "n": 7,
+      "passed": false,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": "PROVIDER_UNAVAILABLE",
+            "ops": [],
+            "parts": [],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "The language model service is busy, down or refused the request. Try again later.",
+            "time_policy": "current_output",
+            "timeline_hash": "a08f43483e1a08af683d1007b2bb8e918b6c1d5030615401654d798ae213f9e1",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "Add a caption at 5:00",
+          "status": "rejected"
+        },
+        {
+          "answer": {
+            "action": "edit",
+            "code": "NOT_AN_EDIT",
+            "ops": [],
+            "parts": [
+              {
+                "code": "NOT_AN_EDIT",
+                "index": 0,
+                "message": "That is not an edit I can make: Missing caption text",
+                "status": "failed"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "That is not an edit I can make: Missing caption text",
+            "time_policy": "current_output",
+            "timeline_hash": "a08f43483e1a08af683d1007b2bb8e918b6c1d5030615401654d798ae213f9e1",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "Add a caption at 5:00",
+          "status": "rejected"
+        }
+      ],
+      "status": "rejected",
+      "timeline_hash": "a08f43483e1a08af683d1007b2bb8e918b6c1d5030615401654d798ae213f9e1",
+      "warnings": []
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected rejected, got rejected",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "got OUT_OF_RANGE",
+          "name": "code",
+          "passed": true
+        },
+        {
+          "detail": "202.800 s, expected 3:22.8 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "code": "OUT_OF_RANGE",
+        "length": "3:22.8",
+        "status": "rejected"
+      },
+      "instruction": "Add a caption 'Late' at 5:00",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6084,
+        "actual_s": 202.8,
+        "expected": "3:22.8",
+        "fps": "30/1"
+      },
+      "n": 8,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": "OUT_OF_RANGE",
+            "ops": [],
+            "parts": [
+              {
+                "code": "OUT_OF_RANGE",
+                "index": 0,
+                "message": "5:00 is after the end (3:22)",
+                "status": "failed"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "5:00 is after the end (3:22)",
+            "time_policy": "current_output",
+            "timeline_hash": "a08f43483e1a08af683d1007b2bb8e918b6c1d5030615401654d798ae213f9e1",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "Add a caption 'Late' at 5:00",
+          "status": "rejected"
+        }
+      ],
+      "status": "rejected",
+      "timeline_hash": "a08f43483e1a08af683d1007b2bb8e918b6c1d5030615401654d798ae213f9e1",
+      "warnings": []
+    }
+  ],
+  "video": "sessions/../samples/me_1speaker.mp4",
+  "video_id": "v_9d14d4a045afe32b"
+}

@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "run_id": "20261020T093604Z-42eac8",
+  "sessions": [
+    {
+      "error": null,
+      "failed_steps": [],
+      "file": "sessions/hard_05.yaml",
+      "final_timeline_hash": "9e30213c8195852e112a5cea880126a725348e9c8cc104d4d8e9e04057d9fc10",
+      "passed": true,
+      "seconds": 38.351,
+      "session": "hard_05"
+    }
+  ]
+}

@@ -1,0 +1,652 @@
+{
+  "data_warnings": [
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'on.' at 2:31.25 (original time): the transcript is unsure of this word (confidence 0.43, under 0.50).",
+      "word_ids": [
+        "w_0370"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'bus' at 2:35.22 (original time): the transcript is unsure of this word (confidence 0.48, under 0.50).",
+      "word_ids": [
+        "w_0379"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'late' at 2:35.78 (original time): the transcript is unsure of this word (confidence 0.50, under 0.50).",
+      "word_ids": [
+        "w_0381"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'and' at 2:36.74 (original time): the transcript is unsure of this word (confidence 0.43, under 0.50).",
+      "word_ids": [
+        "w_0383"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'so' at 2:38.82 (original time): the transcript is unsure of this word (confidence 0.43, under 0.50).",
+      "word_ids": [
+        "w_0391"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'you' at 2:56.14 (original time): the transcript is unsure of this word (confidence 0.49, under 0.50).",
+      "word_ids": [
+        "w_0442"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'Trishree' at 3:15.09 (original time): the transcript is unsure of this word (confidence 0.37, under 0.50).",
+      "word_ids": [
+        "w_0482"
+      ]
+    }
+  ],
+  "data_warnings_missing": [],
+  "error": null,
+  "file": "sessions/hard_02.yaml",
+  "final_timeline_hash": "ec3c8c460ec6ab8f52df3477c3f29aa2b0bd40418ac98f9bd1f21830708bb82a",
+  "passed": true,
+  "run_id": "20261020T064611Z-c2b5cb",
+  "seconds": 89.393,
+  "session": "hard_02",
+  "session_id": "d0a9ad3b-5517-44fe-85f8-2a06dbd93557",
+  "steps": [
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "Moved 'Here is the checklist for every video. Step one, input the \u2026' to the start.",
+          "name": "summary",
+          "passed": true
+        },
+        {
+          "detail": "222.800 s, expected 3:42.8 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:42.8",
+        "status": "applied",
+        "summary_contains": "to the start."
+      },
+      "instruction": "Move 1:16-1:38 to the start",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6684,
+        "actual_s": 222.8,
+        "expected": "3:42.8",
+        "fps": "30/1"
+      },
+      "n": 1,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": "PROVIDER_UNAVAILABLE",
+            "ops": [],
+            "parts": [],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "The language model service is busy, down or refused the request. Try again later.",
+            "time_policy": "current_output",
+            "timeline_hash": "edd7355ab8befc976b66d2b0b1caaa10f68fece8b2ab70c91adb7c5a73408c8e",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 2,
+          "sent": "Move 1:16-1:38 to the start",
+          "status": "rejected"
+        },
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "after_word": null,
+                "block": {
+                  "first_word": "w_0194",
+                  "last_word": "w_0241",
+                  "source_ref": "main"
+                },
+                "op": "reorder",
+                "why": {
+                  "decided_by": null,
+                  "instruction": "Move 1:16-1:38 to the start",
+                  "matched": "1:16-1:38 -> the start",
+                  "snapped_ms": null,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Moved 'Here is the checklist for every video. Step one, input the \u2026' to the start.",
+            "time_policy": "current_output",
+            "timeline_hash": "edfaa373e25a091ec698193ca14661b7d8d682c645f1140280526fedbc99a05c",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 3,
+          "sent": "Move 1:16-1:38 to the start",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "edfaa373e25a091ec698193ca14661b7d8d682c645f1140280526fedbc99a05c",
+      "warnings": []
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "Muted 0:14-0:15 (current time).",
+          "name": "summary",
+          "passed": true
+        },
+        {
+          "detail": "222.800 s, expected 3:42.8 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:42.8",
+        "status": "applied",
+        "summary_contains": "Muted 0:14-0:15"
+      },
+      "instruction": "Mute the word colors",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6684,
+        "actual_s": 222.8,
+        "expected": "3:42.8",
+        "fps": "30/1"
+      },
+      "n": 2,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "anchor": {
+                  "first_word": "w_0225",
+                  "last_word": "w_0225",
+                  "source_ref": "main"
+                },
+                "op": "mute",
+                "why": {
+                  "decided_by": null,
+                  "instruction": "Mute the word colors",
+                  "matched": "colors.",
+                  "snapped_ms": null,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Muted 0:14-0:15 (current time).",
+            "time_policy": "current_output",
+            "timeline_hash": "5416e526a0bb6c3eb0bc405e11ca206f83b03a76cd4d2d66b3487510dd956c43",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 3,
+          "sent": "Mute the word colors",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "5416e526a0bb6c3eb0bc405e11ca206f83b03a76cd4d2d66b3487510dd956c43",
+      "warnings": []
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "222.800 s, expected 3:42.8 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:42.8",
+        "status": "applied"
+      },
+      "instruction": "Bleep the word damn",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6684,
+        "actual_s": 222.8,
+        "expected": "3:42.8",
+        "fps": "30/1"
+      },
+      "n": 3,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": "PROVIDER_UNAVAILABLE",
+            "ops": [],
+            "parts": [],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "The language model service is busy, down or refused the request. Try again later.",
+            "time_policy": "current_output",
+            "timeline_hash": "5416e526a0bb6c3eb0bc405e11ca206f83b03a76cd4d2d66b3487510dd956c43",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 2,
+          "sent": "Bleep the word damn",
+          "status": "rejected"
+        },
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "anchor": {
+                  "first_word": "w_0251",
+                  "last_word": "w_0251",
+                  "source_ref": "main"
+                },
+                "op": "bleep",
+                "why": {
+                  "decided_by": null,
+                  "instruction": "Bleep the word damn",
+                  "matched": "damn.",
+                  "snapped_ms": null,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Bleeped 1:50-1:50 (current time).",
+            "time_policy": "current_output",
+            "timeline_hash": "d2120521a0ac1ec3ca3b8e922d3c606a3d591a59b433b43cfc85a4eeb45ccf38",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 3,
+          "sent": "Bleep the word damn",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "d2120521a0ac1ec3ca3b8e922d3c606a3d591a59b433b43cfc85a4eeb45ccf38",
+      "warnings": []
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected needs_clarification, got needs_clarification",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "2",
+          "name": "options",
+          "passed": true
+        },
+        {
+          "detail": "Only the 8 um/uh/er",
+          "name": "options_contain",
+          "passed": true
+        },
+        {
+          "detail": "222.800 s, expected 3:42.8 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:42.8",
+        "options": 2,
+        "options_contain": [
+          "Only the 8 um/uh/er"
+        ],
+        "status": "needs_clarification"
+      },
+      "instruction": "Remove the filler words",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6684,
+        "actual_s": 222.8,
+        "expected": "3:42.8",
+        "fps": "30/1"
+      },
+      "n": 4,
+      "options": [
+        "Remove all 11",
+        "Only the 8 um/uh/er"
+      ],
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "asking"
+              }
+            ],
+            "question": {
+              "options": [
+                {
+                  "label": "Remove all 11",
+                  "option_id": "o_fillers_w_0148_w_0415_w_0417"
+                },
+                {
+                  "label": "Only the 8 um/uh/er",
+                  "option_id": "o_fillers_sure"
+                }
+              ],
+              "part_index": 0,
+              "question": "I found 8 um/uh/er to remove. These may also be fillers: 1:20 'I really like this part of the work honestly, but it was li\u2026', 2:45 'Yeah, it was just one of those days, you know.', 2:47 'Like, uh, yeah.'. Remove them too?"
+            },
+            "render_job_id": null,
+            "status": "needs_clarification",
+            "summary": "I found 8 um/uh/er to remove. These may also be fillers: 1:20 'I really like this part of the work honestly, but it was li\u2026', 2:45 'Yeah, it was just one of those days, you know.', 2:47 'Like, uh, yeah.'. Remove them too?",
+            "time_policy": "current_output",
+            "timeline_hash": "d2120521a0ac1ec3ca3b8e922d3c606a3d591a59b433b43cfc85a4eeb45ccf38",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 3,
+          "sent": "Remove the filler words",
+          "status": "needs_clarification"
+        }
+      ],
+      "status": "needs_clarification",
+      "timeline_hash": "d2120521a0ac1ec3ca3b8e922d3c606a3d591a59b433b43cfc85a4eeb45ccf38",
+      "warnings": []
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "Removed 8 filler words (uh, um). New length 3:40. Kept 'Uh' at 1:49: it touches a bleeped word.",
+          "name": "summary",
+          "passed": true
+        },
+        {
+          "detail": "220.300 s, expected 3:40.3 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:40.3",
+        "status": "applied",
+        "summary_contains": "Kept 'Uh' at 1:49: it touches a bleeped word."
+      },
+      "instruction": "the second one",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6609,
+        "actual_s": 220.3,
+        "expected": "3:40.3",
+        "fps": "30/1"
+      },
+      "n": 5,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "op": "cut",
+                "src_ms": [
+                  9933,
+                  10233
+                ],
+                "why": {
+                  "decided_by": "rule:filler_list",
+                  "instruction": "Remove the filler words",
+                  "matched": "Um",
+                  "snapped_ms": 13,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  32900,
+                  33167
+                ],
+                "why": {
+                  "decided_by": "rule:filler_list",
+                  "instruction": "Remove the filler words",
+                  "matched": "Um",
+                  "snapped_ms": 17,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  40767,
+                  41067
+                ],
+                "why": {
+                  "decided_by": "rule:filler_list",
+                  "instruction": "Remove the filler words",
+                  "matched": "Uh",
+                  "snapped_ms": 17,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  86367,
+                  86600
+                ],
+                "why": {
+                  "decided_by": "rule:filler_list",
+                  "instruction": "Remove the filler words",
+                  "matched": "Uh",
+                  "snapped_ms": 10,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  94067,
+                  94300
+                ],
+                "why": {
+                  "decided_by": "rule:filler_list",
+                  "instruction": "Remove the filler words",
+                  "matched": "Uh",
+                  "snapped_ms": 17,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  139967,
+                  140133
+                ],
+                "why": {
+                  "decided_by": "rule:filler_list",
+                  "instruction": "Remove the filler words",
+                  "matched": "um",
+                  "snapped_ms": 3,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  142200,
+                  142700
+                ],
+                "why": {
+                  "decided_by": "rule:filler_list",
+                  "instruction": "Remove the filler words",
+                  "matched": "Uh",
+                  "snapped_ms": 10,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  167433,
+                  167933
+                ],
+                "why": {
+                  "decided_by": "rule:filler_list",
+                  "instruction": "Remove the filler words",
+                  "matched": "uh",
+                  "snapped_ms": 13,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Removed 8 filler words (uh, um). New length 3:40. Kept 'Uh' at 1:49: it touches a bleeped word.",
+            "time_policy": "current_output",
+            "timeline_hash": "ec3c8c460ec6ab8f52df3477c3f29aa2b0bd40418ac98f9bd1f21830708bb82a",
+            "warnings": [
+              {
+                "code": "FILLER_NEXT_TO_BLEEP",
+                "group_id": "g_0004",
+                "message": "Kept 'Uh' at 1:49: it touches a bleeped word.",
+                "word_ids": [
+                  "w_0250"
+                ]
+              }
+            ]
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "the second one",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "ec3c8c460ec6ab8f52df3477c3f29aa2b0bd40418ac98f9bd1f21830708bb82a",
+      "warnings": [
+        "FILLER_NEXT_TO_BLEEP"
+      ]
+    }
+  ],
+  "video": "sessions/../samples/me_1speaker.mp4",
+  "video_id": "v_9d14d4a045afe32b"
+}

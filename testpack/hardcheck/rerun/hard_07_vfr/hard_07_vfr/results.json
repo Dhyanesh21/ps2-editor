@@ -1,0 +1,346 @@
+{
+  "data_warnings": [
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'your' at 0:06.80 (original time): the transcript is unsure of this word (confidence 0.37, under 0.50).",
+      "word_ids": [
+        "w_0004"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'the' at 0:08.64 (original time): the transcript is unsure of this word (confidence 0.26, under 0.50).",
+      "word_ids": [
+        "w_0010"
+      ]
+    }
+  ],
+  "data_warnings_missing": [],
+  "error": null,
+  "file": "sessions/hard_07_vfr.yaml",
+  "final_timeline_hash": "592bdd1c043e8f8864a21dcdb465b19ce004b452489b2ac0454562a8cfc9fd2a",
+  "passed": false,
+  "run_id": "20261020T095007Z-fdebe0",
+  "seconds": 153.905,
+  "session": "hard_07_vfr",
+  "session_id": "3288b0e4-3bfe-4ef1-a995-0ff90c7a48b9",
+  "steps": [
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got rejected",
+          "name": "status",
+          "passed": false
+        },
+        {
+          "detail": "23.533 s, expected 0:18.533 (150.01 frames off)",
+          "name": "length",
+          "passed": false
+        }
+      ],
+      "expect": {
+        "length": "0:18.533",
+        "status": "applied"
+      },
+      "instruction": "Cut the first 5 seconds",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 706,
+        "actual_s": 23.533,
+        "expected": "0:18.533",
+        "fps": "30/1"
+      },
+      "n": 1,
+      "passed": false,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": "PROVIDER_UNAVAILABLE",
+            "ops": [],
+            "parts": [],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "The language model service is busy, down or refused the request. Try again later.",
+            "time_policy": "current_output",
+            "timeline_hash": "592bdd1c043e8f8864a21dcdb465b19ce004b452489b2ac0454562a8cfc9fd2a",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 2,
+          "sent": "Cut the first 5 seconds",
+          "status": "rejected"
+        },
+        {
+          "answer": {
+            "action": "edit",
+            "code": "PROVIDER_UNAVAILABLE",
+            "ops": [],
+            "parts": [],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "The language model service is busy, down or refused the request. Try again later.",
+            "time_policy": "current_output",
+            "timeline_hash": "592bdd1c043e8f8864a21dcdb465b19ce004b452489b2ac0454562a8cfc9fd2a",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 2,
+          "sent": "Cut the first 5 seconds",
+          "status": "rejected"
+        },
+        {
+          "answer": {
+            "action": "edit",
+            "code": "PROVIDER_UNAVAILABLE",
+            "ops": [],
+            "parts": [],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "The language model service is busy, down or refused the request. Try again later.",
+            "time_policy": "current_output",
+            "timeline_hash": "592bdd1c043e8f8864a21dcdb465b19ce004b452489b2ac0454562a8cfc9fd2a",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 3,
+          "sent": "Cut the first 5 seconds",
+          "status": "rejected"
+        },
+        {
+          "answer": {
+            "action": "edit",
+            "code": "PROVIDER_UNAVAILABLE",
+            "ops": [],
+            "parts": [],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "The language model service is busy, down or refused the request. Try again later.",
+            "time_policy": "current_output",
+            "timeline_hash": "592bdd1c043e8f8864a21dcdb465b19ce004b452489b2ac0454562a8cfc9fd2a",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 2,
+          "sent": "Cut the first 5 seconds",
+          "status": "rejected"
+        }
+      ],
+      "status": "rejected",
+      "timeline_hash": "592bdd1c043e8f8864a21dcdb465b19ce004b452489b2ac0454562a8cfc9fd2a",
+      "warnings": []
+    },
+    {
+      "attempts": 1,
+      "checks": [
+        {
+          "detail": "got succeeded",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "sync.ok=True, expected_frames=706, video_frames=705, timeline out_frames=706",
+          "name": "sync",
+          "passed": true
+        }
+      ],
+      "error": null,
+      "expect": {
+        "status": "succeeded",
+        "sync": true
+      },
+      "http_status": 202,
+      "job_id": "b13bdf2c-0388-4a5a-a88d-6de6cfc8ab63",
+      "kind": "render",
+      "links": {
+        "captions_ass": "http://localhost:8333/incubrix/renders/b13bdf2c-0388-4a5a-a88d-6de6cfc8ab63/captions.ass?AWSAccessKeyId=incubrix_dev_access_key&Signature=oTz2%2BE6hvkzTCMApQDRTTxVhEcI%3D&Expires=1792493561",
+        "captions_srt": "http://localhost:8333/incubrix/renders/b13bdf2c-0388-4a5a-a88d-6de6cfc8ab63/captions.srt?AWSAccessKeyId=incubrix_dev_access_key&Signature=URnVJhedL0pH1%2Fi2Cz%2FdHieXShw%3D&Expires=1792493561",
+        "captions_vtt": "http://localhost:8333/incubrix/renders/b13bdf2c-0388-4a5a-a88d-6de6cfc8ab63/captions.vtt?AWSAccessKeyId=incubrix_dev_access_key&Signature=9GukGFdY8SfUBcWbJ8T4TTGwvRw%3D&Expires=1792493561",
+        "manifest": "http://localhost:8333/incubrix/renders/b13bdf2c-0388-4a5a-a88d-6de6cfc8ab63/manifest.json?AWSAccessKeyId=incubrix_dev_access_key&Signature=LPoNQ6U9IIJ51zFJgH8C2okOPWU%3D&Expires=1792493561",
+        "output": "http://localhost:8333/incubrix/renders/b13bdf2c-0388-4a5a-a88d-6de6cfc8ab63/output.mp4?AWSAccessKeyId=incubrix_dev_access_key&Signature=oGBtgIoM0HTJ%2Fk%2B8xlt8F8zbmco%3D&Expires=1792493561"
+      },
+      "manifest": {
+        "applied_groups": [],
+        "cost_estimate": {
+          "currency": "USD",
+          "estimated": true,
+          "items": [
+            {
+              "name": "stt",
+              "quantity": 0.39225,
+              "rate_usd": 0.0043,
+              "units": "audio minutes",
+              "usd": 0.001687
+            },
+            {
+              "name": "render",
+              "note": "runs on our own machine",
+              "usd": 0.0
+            },
+            {
+              "calls": 0,
+              "completion_tokens": 0,
+              "name": "llm",
+              "prompt_tokens": 0,
+              "rates_usd_per_mtok": {},
+              "units": "tokens",
+              "usd": 0
+            }
+          ],
+          "note": "Estimate only. The speech-to-text rate is a setting (STT_USD_PER_MINUTE): the default is the per-minute charge our own nova-2 request was billed on 2026-10-18, which equals the pre-recorded Nova-3 monolingual rate on deepgram.com/pricing. Language-model tokens are the ones the provider reported for this session's instructions (cached and rule-answered ones cost nothing), priced per model with LLM_USD_PER_MTOK (where its defaults come from: .env.example).",
+          "total_usd": 0.001687
+        },
+        "files": {
+          "captions_ass": "renders/b13bdf2c-0388-4a5a-a88d-6de6cfc8ab63/captions.ass",
+          "captions_srt": "renders/b13bdf2c-0388-4a5a-a88d-6de6cfc8ab63/captions.srt",
+          "captions_vtt": "renders/b13bdf2c-0388-4a5a-a88d-6de6cfc8ab63/captions.vtt"
+        },
+        "job_id": "b13bdf2c-0388-4a5a-a88d-6de6cfc8ab63",
+        "models": {
+          "embeddings": {
+            "model": null,
+            "provider": null,
+            "reason": "not used before Task 7.1"
+          },
+          "ffmpeg": {
+            "version": "ffmpeg version 7.1.5-0+deb13u1"
+          },
+          "llm": {
+            "fallback_model": "openai/gpt-oss-20b",
+            "model": "openai/gpt-oss-120b",
+            "provider": "groq",
+            "used": {},
+            "version": "openai/gpt-oss-120b"
+          },
+          "stt": {
+            "model": "nova-2",
+            "provider": "deepgram",
+            "version": "nova-2 (not recorded at intake: the worker's setting)"
+          }
+        },
+        "output": {
+          "bytes": 15157965,
+          "frames": 706,
+          "key": "renders/b13bdf2c-0388-4a5a-a88d-6de6cfc8ab63/output.mp4",
+          "sha256": "a3c7e8e38f38667f9f226ee1ed0e219f14a9059f6bcbf166d9724cb169049158"
+        },
+        "rights": {
+          "models": [
+            {
+              "kind": "speech-to-text",
+              "licence": "Commercial service, not open source (https://deepgram.com/terms): we keep ownership of our content and its output; training on submitted content is opted out per request",
+              "name": "nova-2",
+              "provider": "deepgram"
+            },
+            {
+              "kind": "language model (instruction parser)",
+              "licence": "Model weights: Apache-2.0 (openai/gpt-oss family). API use: Groq Services Agreement (https://console.groq.com/docs/legal/services-agreement)",
+              "name": "openai/gpt-oss-120b",
+              "provider": "groq"
+            },
+            {
+              "kind": "language model (fallback)",
+              "licence": "Model weights: Apache-2.0 (openai/gpt-oss family). API use: Groq Services Agreement (https://console.groq.com/docs/legal/services-agreement)",
+              "name": "openai/gpt-oss-20b",
+              "provider": "groq"
+            },
+            {
+              "kind": "media tool",
+              "licence": "LGPL-2.1+; GPL-2+ when built with GPL components (Debian's build)",
+              "name": "ffmpeg",
+              "provider": "local"
+            }
+          ],
+          "music": [],
+          "source_video": {
+            "consent": "n/a (me)",
+            "declared": true,
+            "licence": "own recording"
+          }
+        },
+        "schema": "render-manifest/1",
+        "settings": {
+          "audio": {
+            "codec": "aac",
+            "effects_sample_rate": 48000
+          },
+          "music_seeds": {},
+          "preset": "social",
+          "preview_720p": false,
+          "video": {
+            "codec": "libx264",
+            "crf": 18,
+            "pix_fmt": "yuv420p",
+            "preset": "veryfast"
+          }
+        },
+        "sync": {
+          "audio_length_diff_frames": -0.01,
+          "av_offset_frames": 0.0,
+          "expected_frames": 706,
+          "length_diff_frames": 1.0,
+          "limit_frames": 1,
+          "ok": true,
+          "video_frames": 705,
+          "video_length_diff_frames": -1
+        },
+        "timeline_hash": "592bdd1c043e8f8864a21dcdb465b19ce004b452489b2ac0454562a8cfc9fd2a",
+        "timings_ms": {
+          "fetch": 1368,
+          "prepare": 24362,
+          "render": 13969,
+          "sync_check": 8048,
+          "total": 48679,
+          "upload": 777
+        },
+        "video_id": "v_dfbb78f90e5e1b36",
+        "warnings": [
+          {
+            "code": "VFR_NORMALISED",
+            "message": "a constant-rate copy was rendered"
+          }
+        ]
+      },
+      "n": 2,
+      "passed": true,
+      "path": "202",
+      "polls": 49,
+      "render": {
+        "preset": "social",
+        "source_consent": "n/a (me)",
+        "source_licence": "own recording"
+      },
+      "status": "succeeded",
+      "sync": {
+        "audio_length_diff_frames": -0.01,
+        "av_offset_frames": 0.0,
+        "expected_frames": 706,
+        "length_diff_frames": 1.0,
+        "limit_frames": 1,
+        "ok": true,
+        "video_frames": 705,
+        "video_length_diff_frames": -1
+      }
+    }
+  ],
+  "video": "sessions/../samples/me_short.mp4",
+  "video_id": "v_dfbb78f90e5e1b36"
+}

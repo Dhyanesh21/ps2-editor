@@ -1,0 +1,324 @@
+{
+  "data_warnings": [
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'on.' at 2:31.25 (original time): the transcript is unsure of this word (confidence 0.43, under 0.50).",
+      "word_ids": [
+        "w_0370"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'bus' at 2:35.22 (original time): the transcript is unsure of this word (confidence 0.48, under 0.50).",
+      "word_ids": [
+        "w_0379"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'late' at 2:35.78 (original time): the transcript is unsure of this word (confidence 0.50, under 0.50).",
+      "word_ids": [
+        "w_0381"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'and' at 2:36.74 (original time): the transcript is unsure of this word (confidence 0.43, under 0.50).",
+      "word_ids": [
+        "w_0383"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'so' at 2:38.82 (original time): the transcript is unsure of this word (confidence 0.43, under 0.50).",
+      "word_ids": [
+        "w_0391"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'you' at 2:56.14 (original time): the transcript is unsure of this word (confidence 0.49, under 0.50).",
+      "word_ids": [
+        "w_0442"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'Trishree' at 3:15.09 (original time): the transcript is unsure of this word (confidence 0.37, under 0.50).",
+      "word_ids": [
+        "w_0482"
+      ]
+    }
+  ],
+  "data_warnings_missing": [],
+  "error": null,
+  "file": "sessions/hard_01.yaml",
+  "final_timeline_hash": "eddf84e2d9609c8421d2559b563bc8b90cd3eeed838a92f528a80e1783c154be",
+  "passed": true,
+  "run_id": "20261020T073929Z-9b8790",
+  "seconds": 25.914,
+  "session": "hard_01",
+  "session_id": "526d489e-d611-4818-9828-f621494f3381",
+  "steps": [
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "Added caption 'Welcome!' at 0:41 (current time).",
+          "name": "summary",
+          "passed": true
+        },
+        {
+          "detail": "222.800 s, expected 3:42.8 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:42.8",
+        "status": "applied",
+        "summary_contains": "'Welcome!'"
+      },
+      "instruction": "Add a caption 'Welcome!' when I say welcome to the channel",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6684,
+        "actual_s": 222.8,
+        "expected": "3:42.8",
+        "fps": "30/1"
+      },
+      "n": 1,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "anchor": {
+                  "first_word": "w_0091",
+                  "last_word": "w_0094",
+                  "source_ref": "main"
+                },
+                "caption_id": "cap_0001",
+                "kind": "caption",
+                "op": "caption",
+                "style": {
+                  "color": null,
+                  "position": null,
+                  "size": null
+                },
+                "text": "Welcome!",
+                "why": {
+                  "decided_by": null,
+                  "instruction": "Add a caption 'Welcome!' when I say welcome to the channel",
+                  "matched": "welcome to the channel.",
+                  "snapped_ms": null,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Added caption 'Welcome!' at 0:41 (current time).",
+            "time_policy": "current_output",
+            "timeline_hash": "eddf84e2d9609c8421d2559b563bc8b90cd3eeed838a92f528a80e1783c154be",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 4,
+          "sent": "Add a caption 'Welcome!' when I say welcome to the channel",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "eddf84e2d9609c8421d2559b563bc8b90cd3eeed838a92f528a80e1783c154be",
+      "warnings": []
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "Cut 0:40-0:42 (current time). New length 3:41. Caption 'Welcome!' removed: its words were cut.",
+          "name": "summary",
+          "passed": true
+        },
+        {
+          "detail": "CAPTION_HIDDEN",
+          "name": "warnings_contain",
+          "passed": true
+        },
+        {
+          "detail": "221.367 s, expected 3:41.367 (0.01 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:41.367",
+        "status": "applied",
+        "summary_contains": "Caption 'Welcome!' removed: its words were cut.",
+        "warnings_contain": [
+          "CAPTION_HIDDEN"
+        ]
+      },
+      "instruction": "Cut the sentence 'Uh, welcome to the channel'",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6641,
+        "actual_s": 221.367,
+        "expected": "3:41.367",
+        "fps": "30/1"
+      },
+      "n": 2,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "op": "cut",
+                "src_ms": [
+                  40767,
+                  42200
+                ],
+                "why": {
+                  "decided_by": null,
+                  "instruction": "Cut the sentence 'Uh, welcome to the channel'",
+                  "matched": "Uh, welcome to the channel.",
+                  "snapped_ms": 17,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Cut 0:40-0:42 (current time). New length 3:41. Caption 'Welcome!' removed: its words were cut.",
+            "time_policy": "current_output",
+            "timeline_hash": "7e10501cfd8f2a45fb8f468f54ac5e85b4c6dd81011ae4af91fec1876d50e035",
+            "warnings": [
+              {
+                "code": "CAPTION_HIDDEN",
+                "group_id": "g_0002",
+                "message": "Caption 'Welcome!' removed: its words were cut."
+              }
+            ]
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "Cut the sentence 'Uh, welcome to the channel'",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "7e10501cfd8f2a45fb8f468f54ac5e85b4c6dd81011ae4af91fec1876d50e035",
+      "warnings": [
+        "CAPTION_HIDDEN"
+      ]
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "Restored: Cut the sentence 'Uh, welcome to the channel'.",
+          "name": "summary",
+          "passed": true
+        },
+        {
+          "detail": "222.800 s, expected 3:42.8 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:42.8",
+        "status": "applied",
+        "summary_contains": "Restored: Cut the sentence"
+      },
+      "instruction": "Put back what I removed",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6684,
+        "actual_s": 222.8,
+        "expected": "3:42.8",
+        "fps": "30/1"
+      },
+      "n": 3,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "restore",
+            "code": null,
+            "ops": [],
+            "parts": [],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Restored: Cut the sentence 'Uh, welcome to the channel'.",
+            "time_policy": "current_output",
+            "timeline_hash": "eddf84e2d9609c8421d2559b563bc8b90cd3eeed838a92f528a80e1783c154be",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "Put back what I removed",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "eddf84e2d9609c8421d2559b563bc8b90cd3eeed838a92f528a80e1783c154be",
+      "warnings": []
+    }
+  ],
+  "video": "sessions/../samples/me_1speaker.mp4",
+  "video_id": "v_9d14d4a045afe32b"
+}

@@ -1,0 +1,64 @@
+{
+  "applied_groups": [
+    "g_0001",
+    "g_0002"
+  ],
+  "audio_effects": [],
+  "captions": [],
+  "duration": {
+    "ms": 202800,
+    "out_frames": 6084
+  },
+  "music": [],
+  "protected_ranges": [],
+  "schema_version": "1.0",
+  "segments": [
+    {
+      "out_in_frame": 0,
+      "out_out_frame": 900,
+      "seg_id": "s001",
+      "speed": {
+        "den": 1,
+        "num": 1
+      },
+      "src_in_frame": 0,
+      "src_in_ms": 0,
+      "src_out_frame": 900,
+      "src_out_ms": 30000
+    },
+    {
+      "out_in_frame": 900,
+      "out_out_frame": 6084,
+      "seg_id": "s002",
+      "speed": {
+        "den": 1,
+        "num": 1
+      },
+      "src_in_frame": 1200,
+      "src_in_ms": 40000,
+      "src_out_frame": 6384,
+      "src_out_ms": 212800
+    }
+  ],
+  "source": {
+    "duration_ms": 222810,
+    "fps": {
+      "den": 1,
+      "num": 30
+    },
+    "has_audio": true,
+    "height": 1080,
+    "sha256": "9d14d4a045afe32b5036ae24ea3656f94001431da37e597aca6bce2adfe492cd",
+    "source_id": "src_9d14d4a045afe32b",
+    "vfr_normalised": true,
+    "width": 1920
+  },
+  "time_policy": "current_output",
+  "transcript_sha256": "6e572eeac1b2ba244989f3d08cd6578f1c4d414f8a14a62f2b964a505e697b14",
+  "warnings": [
+    {
+      "code": "SUB_FRAME_SEGMENT_DROPPED",
+      "message": "original 222800-222810 ms is under one frame"
+    }
+  ]
+}

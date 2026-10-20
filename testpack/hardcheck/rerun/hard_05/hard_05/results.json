@@ -1,0 +1,248 @@
+{
+  "data_warnings": [
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'pricing' at 1:10.32 (original time): the transcript is unsure of this word (confidence 0.43, under 0.50).",
+      "word_ids": [
+        "w_0210"
+      ]
+    }
+  ],
+  "data_warnings_missing": [],
+  "error": null,
+  "file": "sessions/hard_05.yaml",
+  "final_timeline_hash": "9e30213c8195852e112a5cea880126a725348e9c8cc104d4d8e9e04057d9fc10",
+  "passed": true,
+  "run_id": "20261020T093604Z-42eac8",
+  "seconds": 38.351,
+  "session": "hard_05",
+  "session_id": "ddc503b2-04b6-4121-9f92-3e1cb7642920",
+  "steps": [
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected needs_clarification, got needs_clarification",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "4",
+          "name": "options",
+          "passed": true
+        },
+        {
+          "detail": "Thanks for joining us",
+          "name": "options_contain",
+          "passed": true
+        },
+        {
+          "detail": "'Thanks.'",
+          "name": "options_contain",
+          "passed": true
+        },
+        {
+          "detail": "Thanks for that",
+          "name": "options_contain",
+          "passed": true
+        },
+        {
+          "detail": "Thanks for coming",
+          "name": "options_contain",
+          "passed": true
+        },
+        {
+          "detail": "112.867 s, expected 1:52.867 (0.01 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "1:52.867",
+        "options": 4,
+        "options_contain": [
+          "Thanks for joining us",
+          "'Thanks.'",
+          "Thanks for that",
+          "Thanks for coming"
+        ],
+        "status": "needs_clarification"
+      },
+      "instruction": "Remove everything after I say thanks",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 3386,
+        "actual_s": 112.867,
+        "expected": "1:52.867",
+        "fps": "30/1"
+      },
+      "n": 1,
+      "options": [
+        "0:05 'Thanks for joining us, Arjun.'",
+        "0:32 'Thanks.'",
+        "1:08 'Thanks for that.'",
+        "1:45 'Thanks for coming, Arjun.'"
+      ],
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": "PROVIDER_UNAVAILABLE",
+            "ops": [],
+            "parts": [],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "The language model service is busy, down or refused the request. Try again later.",
+            "time_policy": "current_output",
+            "timeline_hash": "100e61cb22078b553332a7b0076637d62e6b308ac51702bdc45beb9b19a5e55e",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 2,
+          "sent": "Remove everything after I say thanks",
+          "status": "rejected"
+        },
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "asking"
+              }
+            ],
+            "question": {
+              "options": [
+                {
+                  "label": "0:05 'Thanks for joining us, Arjun.'",
+                  "option_id": "o_w_0014_w_0014"
+                },
+                {
+                  "label": "0:32 'Thanks.'",
+                  "option_id": "o_w_0102_w_0102"
+                },
+                {
+                  "label": "1:08 'Thanks for that.'",
+                  "option_id": "o_w_0205_w_0205"
+                },
+                {
+                  "label": "1:45 'Thanks for coming, Arjun.'",
+                  "option_id": "o_w_0301_w_0301"
+                }
+              ],
+              "part_index": 0,
+              "question": "'thanks' is said 4 times. Which one do you mean?"
+            },
+            "render_job_id": null,
+            "status": "needs_clarification",
+            "summary": "'thanks' is said 4 times. Which one do you mean?",
+            "time_policy": "current_output",
+            "timeline_hash": "100e61cb22078b553332a7b0076637d62e6b308ac51702bdc45beb9b19a5e55e",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 3,
+          "sent": "Remove everything after I say thanks",
+          "status": "needs_clarification"
+        }
+      ],
+      "status": "needs_clarification",
+      "timeline_hash": "100e61cb22078b553332a7b0076637d62e6b308ac51702bdc45beb9b19a5e55e",
+      "warnings": []
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "105.933 s, expected 1:45.933 (0.01 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "1:45.933",
+        "status": "applied"
+      },
+      "instruction": "the last one",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 3178,
+        "actual_s": 105.933,
+        "expected": "1:45.933",
+        "fps": "30/1"
+      },
+      "n": 2,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "op": "cut",
+                "src_ms": [
+                  105933,
+                  112867
+                ],
+                "why": {
+                  "decided_by": "answer=o_w_0301_w_0301",
+                  "instruction": "Remove everything after I say thanks",
+                  "matched": "everything after 'Thanks' at 1:45",
+                  "snapped_ms": 12,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Cut 1:45-1:52 (current time). New length 1:45.",
+            "time_policy": "current_output",
+            "timeline_hash": "9e30213c8195852e112a5cea880126a725348e9c8cc104d4d8e9e04057d9fc10",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "the last one",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "9e30213c8195852e112a5cea880126a725348e9c8cc104d4d8e9e04057d9fc10",
+      "warnings": []
+    }
+  ],
+  "video": "sessions/../samples/two_voice_synthetic.mp4",
+  "video_id": "v_1fd7ff875d68cb17"
+}

@@ -1,0 +1,43 @@
+{
+  "applied_groups": [],
+  "audio_effects": [],
+  "captions": [],
+  "duration": {
+    "ms": 222800,
+    "out_frames": 6684
+  },
+  "music": [],
+  "protected_ranges": [],
+  "schema_version": "1.0",
+  "segments": [
+    {
+      "out_in_frame": 0,
+      "out_out_frame": 6684,
+      "seg_id": "s001",
+      "speed": {
+        "den": 1,
+        "num": 1
+      },
+      "src_in_frame": 0,
+      "src_in_ms": 0,
+      "src_out_frame": 6684,
+      "src_out_ms": 222810
+    }
+  ],
+  "source": {
+    "duration_ms": 222810,
+    "fps": {
+      "den": 1,
+      "num": 30
+    },
+    "has_audio": true,
+    "height": 1080,
+    "sha256": "9d14d4a045afe32b5036ae24ea3656f94001431da37e597aca6bce2adfe492cd",
+    "source_id": "src_9d14d4a045afe32b",
+    "vfr_normalised": true,
+    "width": 1920
+  },
+  "time_policy": "current_output",
+  "transcript_sha256": "8050c70faf8daa13b1cac56b298a56396ca6c8dd8ae2a6bdf43a3d906cafac69",
+  "warnings": []
+}

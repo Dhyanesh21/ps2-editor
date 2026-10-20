@@ -1,0 +1,97 @@
+{
+  "applied_groups": [
+    "g_0001",
+    "g_0002",
+    "g_0003",
+    "g_0004"
+  ],
+  "audio_effects": [],
+  "captions": [
+    {
+      "anchor": {
+        "first_word": "w_0201",
+        "last_word": "w_0205"
+      },
+      "caption_id": "cap_0001",
+      "group_id": "g_0001",
+      "kind": "caption",
+      "min_display_extended": false,
+      "out_in_frame": 2087,
+      "out_out_frame": 2145,
+      "status": "shown",
+      "style": {},
+      "text": "Eighty"
+    },
+    {
+      "anchor": {
+        "first_word": "w_0201",
+        "last_word": "w_0205"
+      },
+      "caption_id": "cap_0002",
+      "group_id": "g_0002",
+      "kind": "caption",
+      "min_display_extended": false,
+      "out_in_frame": 2087,
+      "out_out_frame": 2145,
+      "status": "shown",
+      "style": {},
+      "text": "Minute twenty"
+    }
+  ],
+  "duration": {
+    "ms": 202800,
+    "out_frames": 6084
+  },
+  "music": [],
+  "protected_ranges": [],
+  "schema_version": "1.0",
+  "segments": [
+    {
+      "out_in_frame": 0,
+      "out_out_frame": 900,
+      "seg_id": "s001",
+      "speed": {
+        "den": 1,
+        "num": 1
+      },
+      "src_in_frame": 0,
+      "src_in_ms": 0,
+      "src_out_frame": 900,
+      "src_out_ms": 30000
+    },
+    {
+      "out_in_frame": 900,
+      "out_out_frame": 6084,
+      "seg_id": "s002",
+      "speed": {
+        "den": 1,
+        "num": 1
+      },
+      "src_in_frame": 1200,
+      "src_in_ms": 40000,
+      "src_out_frame": 6384,
+      "src_out_ms": 212800
+    }
+  ],
+  "source": {
+    "duration_ms": 222810,
+    "fps": {
+      "den": 1,
+      "num": 30
+    },
+    "has_audio": true,
+    "height": 1080,
+    "sha256": "9d14d4a045afe32b5036ae24ea3656f94001431da37e597aca6bce2adfe492cd",
+    "source_id": "src_9d14d4a045afe32b",
+    "vfr_normalised": true,
+    "width": 1920
+  },
+  "time_policy": "current_output",
+  "transcript_sha256": "8050c70faf8daa13b1cac56b298a56396ca6c8dd8ae2a6bdf43a3d906cafac69",
+  "warnings": [
+    {
+      "code": "SUB_FRAME_SEGMENT_DROPPED",
+      "message": "original 222800-222810 ms is under one frame"
+    }
+  ]
+}

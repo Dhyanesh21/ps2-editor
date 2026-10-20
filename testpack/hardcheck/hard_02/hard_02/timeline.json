@@ -1,0 +1,211 @@
+{
+  "applied_groups": [
+    "g_0001",
+    "g_0002",
+    "g_0003",
+    "g_0004"
+  ],
+  "audio_effects": [
+    {
+      "anchor": {
+        "first_word": "w_0225",
+        "last_word": "w_0225"
+      },
+      "effect_id": "fx_0002_1",
+      "group_id": "g_0002",
+      "kind": "mute",
+      "low_confidence": false,
+      "out_spans": [
+        {
+          "out_in_frame": 437,
+          "out_out_frame": 452
+        }
+      ]
+    },
+    {
+      "anchor": {
+        "first_word": "w_0251",
+        "last_word": "w_0251"
+      },
+      "effect_id": "fx_0003_1",
+      "group_id": "g_0003",
+      "kind": "bleep",
+      "low_confidence": false,
+      "out_spans": [
+        {
+          "out_in_frame": 3262,
+          "out_out_frame": 3277
+        }
+      ]
+    }
+  ],
+  "captions": [],
+  "duration": {
+    "ms": 220300,
+    "out_frames": 6609
+  },
+  "music": [],
+  "protected_ranges": [],
+  "schema_version": "1.0",
+  "segments": [
+    {
+      "out_in_frame": 0,
+      "out_out_frame": 295,
+      "seg_id": "s001",
+      "speed": {
+        "den": 1,
+        "num": 1
+      },
+      "src_in_frame": 2296,
+      "src_in_ms": 76535,
+      "src_out_frame": 2591,
+      "src_out_ms": 86367
+    },
+    {
+      "out_in_frame": 295,
+      "out_out_frame": 519,
+      "seg_id": "s002",
+      "speed": {
+        "den": 1,
+        "num": 1
+      },
+      "src_in_frame": 2598,
+      "src_in_ms": 86600,
+      "src_out_frame": 2822,
+      "src_out_ms": 94067
+    },
+    {
+      "out_in_frame": 519,
+      "out_out_frame": 623,
+      "seg_id": "s003",
+      "speed": {
+        "den": 1,
+        "num": 1
+      },
+      "src_in_frame": 2829,
+      "src_in_ms": 94300,
+      "src_out_frame": 2933,
+      "src_out_ms": 97750
+    },
+    {
+      "out_in_frame": 623,
+      "out_out_frame": 921,
+      "seg_id": "s004",
+      "speed": {
+        "den": 1,
+        "num": 1
+      },
+      "src_in_frame": 0,
+      "src_in_ms": 0,
+      "src_out_frame": 298,
+      "src_out_ms": 9933
+    },
+    {
+      "out_in_frame": 921,
+      "out_out_frame": 1601,
+      "seg_id": "s005",
+      "speed": {
+        "den": 1,
+        "num": 1
+      },
+      "src_in_frame": 307,
+      "src_in_ms": 10233,
+      "src_out_frame": 987,
+      "src_out_ms": 32900
+    },
+    {
+      "out_in_frame": 1601,
+      "out_out_frame": 1829,
+      "seg_id": "s006",
+      "speed": {
+        "den": 1,
+        "num": 1
+      },
+      "src_in_frame": 995,
+      "src_in_ms": 33167,
+      "src_out_frame": 1223,
+      "src_out_ms": 40767
+    },
+    {
+      "out_in_frame": 1829,
+      "out_out_frame": 2893,
+      "seg_id": "s007",
+      "speed": {
+        "den": 1,
+        "num": 1
+      },
+      "src_in_frame": 1232,
+      "src_in_ms": 41067,
+      "src_out_frame": 2296,
+      "src_out_ms": 76535
+    },
+    {
+      "out_in_frame": 2893,
+      "out_out_frame": 4159,
+      "seg_id": "s008",
+      "speed": {
+        "den": 1,
+        "num": 1
+      },
+      "src_in_frame": 2933,
+      "src_in_ms": 97750,
+      "src_out_frame": 4199,
+      "src_out_ms": 139967
+    },
+    {
+      "out_in_frame": 4159,
+      "out_out_frame": 4221,
+      "seg_id": "s009",
+      "speed": {
+        "den": 1,
+        "num": 1
+      },
+      "src_in_frame": 4204,
+      "src_in_ms": 140133,
+      "src_out_frame": 4266,
+      "src_out_ms": 142200
+    },
+    {
+      "out_in_frame": 4221,
+      "out_out_frame": 4963,
+      "seg_id": "s010",
+      "speed": {
+        "den": 1,
+        "num": 1
+      },
+      "src_in_frame": 4281,
+      "src_in_ms": 142700,
+      "src_out_frame": 5023,
+      "src_out_ms": 167433
+    },
+    {
+      "out_in_frame": 4963,
+      "out_out_frame": 6609,
+      "seg_id": "s011",
+      "speed": {
+        "den": 1,
+        "num": 1
+      },
+      "src_in_frame": 5038,
+      "src_in_ms": 167933,
+      "src_out_frame": 6684,
+      "src_out_ms": 222810
+    }
+  ],
+  "source": {
+    "duration_ms": 222810,
+    "fps": {
+      "den": 1,
+      "num": 30
+    },
+    "has_audio": true,
+    "height": 1080,
+    "sha256": "9d14d4a045afe32b5036ae24ea3656f94001431da37e597aca6bce2adfe492cd",
+    "source_id": "src_9d14d4a045afe32b",
+    "vfr_normalised": true,
+    "width": 1920
+  },
+  "time_policy": "current_output",
+  "transcript_sha256": "6e572eeac1b2ba244989f3d08cd6578f1c4d414f8a14a62f2b964a505e697b14",
+  "warnings": []
+}
