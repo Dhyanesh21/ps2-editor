@@ -405,9 +405,13 @@ rm ~/llm_parse_cache.sql
 
 `--on-conflict-do-nothing` makes the restore safe to run again.
 
-**A cached row is only used if the context matches.** The context hash covers the transcript, and the server
-transcribes the video again with Deepgram. If that transcript differs from the laptop's at all (one word, one
-timing), every instruction is a fresh Groq parse and the copied cache saves nothing.
+**A cached row is used when the instruction and its context match.** The context
+(`app/engine/apply.py:196` `build_context`, hashed by `app/parser/cache.py:17` `context_version`) holds only the
+current edited length, the captions (id and text), the past edits (id, instruction, on/off) and the set of
+speaker labels. It holds **no transcript words or word times**, so the server's own Deepgram run of the same
+video normally gives the same keys: cache hits are expected. The real risks are a different set of speaker
+labels (diarization found another speaker) or a different probed length; either changes every key of that
+session. The row count below is how to confirm.
 
 ### 4.4 Runner from the laptop
 
@@ -555,9 +559,14 @@ deletes the Postgres volume. If the disk is still too small, EC2 -> Volumes -> M
 `sudo growpart /dev/nvme0n1 1 && sudo resize2fs /dev/nvme0n1p1`.
 
 **Groq quota exhausted.** When the daily token limit is reached, Groq answers HTTP 429. The client waits once,
-retries the same model, and gives up. The instruction then fails with **503 `PROVIDER_UNAVAILABLE`** (retryable: true,
-"The language service is not available right now."). It comes either straight back from POST `.../instructions`
-or as a job that ends `failed` with that code. Nothing in the session changes. What to do:
+retries the same model, and gives up. The engine turns that into an **answer**, not an error
+(`app/engine/apply.py:228`): POST `.../instructions` returns HTTP 200 (or 202, and the job ends `succeeded`), and the
+answer has `status: rejected`, `code: PROVIDER_UNAVAILABLE` and the summary "The language model service is busy,
+down or refused the request. Try again later." The answer has no `retryable` field; the code is the signal (the
+runner waits it out and resends, `--busy-retries`). Nothing in the session changes. The registry's
+**503** envelope (`retryable: true`) is only for an instruction job that *fails* with this code, which no code path
+in `app/` raises today. Which limit was hit (per minute or per day) is not logged: Groq says it only in the 429
+body ("tokens per day (TPD) ... Used N"), which the client does not keep. What to do:
 - Instructions already in the parse cache keep working, because they make no Groq call.
 - Wait for the daily reset (Groq's limits page shows when).
 - Or point `LLM_MODEL` (and `LLM_FALLBACK_MODEL`) at a model whose daily bucket is not empty, then run `dc up -d api worker`.
