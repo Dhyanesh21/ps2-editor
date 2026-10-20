@@ -166,6 +166,24 @@ def test_links_are_sigv4_on_real_s3_and_seaweedfs(endpoint: str) -> None:
     assert "%2Fus-east-1%2Fs3%2Faws4_request" in url
 
 
+@pytest.mark.parametrize(
+    ("region", "host"),
+    [
+        ("ap-southeast-2", "bkt.s3.ap-southeast-2.amazonaws.com"),
+        ("us-east-1", "bkt.s3.amazonaws.com"),
+    ],
+)
+def test_real_s3_links_use_the_regional_host(
+    monkeypatch: pytest.MonkeyPatch, region: str, host: str
+) -> None:
+    # A SigV4 link signs its host. The global host answers a young bucket outside us-east-1 with a
+    # 307 to the regional one, and the redirected request no longer matches its signature (403).
+    monkeypatch.setenv("AWS_DEFAULT_REGION", region)
+    store = S3ObjectStore(build_client("", "", ""), "bkt")
+
+    assert store.url("renders/j1/output.mp4").split("/")[2] == host
+
+
 def test_get_store_signs_for_s3_public_endpoint_url(monkeypatch: pytest.MonkeyPatch) -> None:
     from app.storage import get_store
 

@@ -22,11 +22,14 @@ def build_client(endpoint_url: str, access_key: str, secret_key: str) -> Any:
     has no DNS.
     """
     if not endpoint_url:
+        # Virtual-hosted on the bucket's regional host: a link signed for the global host gets a
+        # 307 from a young bucket outside us-east-1, and the redirect breaks its signature.
+        real = _BASE.merge(Config(s3={"addressing_style": "virtual"}))
         if access_key and secret_key:
             return boto3.client(
-                "s3", aws_access_key_id=access_key, aws_secret_access_key=secret_key, config=_BASE
+                "s3", aws_access_key_id=access_key, aws_secret_access_key=secret_key, config=real
             )
-        return boto3.client("s3", config=_BASE)
+        return boto3.client("s3", config=real)
     return boto3.client(
         "s3",
         endpoint_url=endpoint_url,
