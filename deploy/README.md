@@ -334,6 +334,14 @@ Once it exists and is tested, switch back with:
 sed -i 's|^LLM_MODEL=.*|LLM_MODEL=openai/gpt-oss-120b|' .env && dc up -d api worker
 ```
 
+The parse cache does not know which model wrote a row (key = instruction + context), so a parse 20b got wrong keeps
+replaying after the switch. To make every instruction parse again on 120b, empty the cache, then restore the laptop's
+rows (4.3) if they were made on 120b:
+
+```bash
+dc exec -T postgres psql -U incubrix -d incubrix -c 'TRUNCATE llm_parse_cache'
+```
+
 ---
 
 ## 3. `docker-compose.prod.yml`: what it changes
@@ -481,7 +489,23 @@ and compare it with a second run straight after.
 
 | Date | Commit | Reboot -> `/ready` 200 | First session (cold) | Same session (warm) |
 |---|---|---|---|---|
-| _to fill_ | | | | |
+| 2026-10-20 | 574aa7d | 26.5 s | hard_06: 109 s, first instruction 1,287 ms | hard_06: 91 s, instructions 434-494 ms |
+
+Both session times are mostly the 410 MB upload from India to Sydney (78.4 s cold, 67.2 s warm, about 5-6 MB/s);
+the cold cost itself is about 0.85 s on the first instruction while the worker loads its models. Every instruction
+answered inside `INSTRUCTION_WAIT_S` (200, no polling). Both runs used cached parses: 0 Groq calls.
+
+### 4.6 First live runs (2026-10-20, gpt-oss-20b)
+
+| Session | Result | Fresh Groq parses | Note |
+|---|---|---|---|
+| worked_example | PASS | 0 (all 8 from the copied cache) | edits identical to local runs; only `transcript_sha256` differs (the server's own Deepgram run) |
+| hard_03 | FAIL step 7 | 3 | "Add a caption at 5:00": 20b answers `NOT_AN_EDIT` "Missing caption text", expected `OUT_OF_RANGE`; one 429 on the way, retried |
+| hard_06 | FAIL step 3 | 3 | the three-part instruction: 20b leaves "speed up 10x" without a target, so `NOTHING_TO_TARGET`, expected `SPEED_OUT_OF_LIMITS`; nothing applied, part 3 named (all-or-nothing held) |
+
+The two failures are fresh 20b readings of steps with no matching cached parse, not deployment faults.
+**Those 20b parses are now in the cache**, and the cache key holds no model name, so they replay even after a
+switch to 120b. Delete them before re-testing on 120b (see the note in 2.4).
 
 ---
 
