@@ -1,12 +1,15 @@
 """LLM adapters (M4): instruction + context -> ParseResult (Intents only).
 
 The LLM never sees an Operation and never converts a time: time phrases come back as the user's
-own words and timeexpr reads them later. Groq is OpenAI-compatible; we call it with stdlib
-urllib like app/media/stt.py (no client library, see SOURCES.md), using strict structured outputs.
+own words and timeexpr reads them later. The provider is chosen in .env alone (ADR-0015): any
+service with the OpenAI chat-completions API and strict structured outputs (Groq by default), called
+with stdlib urllib like app/media/stt.py (no client library, see SOURCES.md).
 
-    GroqParser   real model, one retry on bad output, one backoff on HTTP 429
-    MockParser   replays tests/fixtures/parses/*.json, no key
-    CachedParser either one, behind the parse cache
+    OpenAICompatClient  one strict-JSON chat call to LLM_BASE_URL (GroqClient is the same class)
+    GroqParser          a real model, one retry on bad output, one backoff on HTTP 429
+    MockParser          replays tests/fixtures/parses/*.json, no key
+    CachedParser        either one, behind the parse cache
+A provider with another API is one more ChatClient class; nothing else changes.
 """
 
 import json
@@ -17,21 +20,28 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from pydantic import BaseModel, ValidationError
 
 from app.engine.models import ParseContext, ParseResult
 from app.engine.validator import LanguageError
 from app.parser.cache import ParseCache, cache_key
-from app.parser.config import LlmSettings
+from app.parser.config import GROQ_URL, PROVIDERS, LlmSettings
 
 log = logging.getLogger(__name__)
 
-GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
-
 PostFn = Callable[[str, dict[str, str], bytes, int], tuple[int, bytes]]
 SleepFn = Callable[[float], None]
+
+
+class ChatClient(Protocol):
+    """What the parser and the decider need from a provider: one strict-JSON chat answer."""
+
+    def chat_json(
+        self, *, model: str, system: str, user: str, name: str, schema: dict[str, Any]
+    ) -> Any: ...
+
 
 USER_AGENT = "incubrix-ps2/0.1"
 
@@ -144,8 +154,9 @@ def add_usage(total: Usage, more: Usage) -> Usage:
     return out
 
 
-class GroqClient:
-    """One strict-JSON chat call. Shared by the parser and the LLM decider."""
+class OpenAICompatClient:
+    """One strict-JSON chat call to an OpenAI-compatible API. Shared by the parser and the LLM
+    decider. Groq's own error bodies are read where they appear; other providers never match."""
 
     def __init__(
         self,
@@ -156,10 +167,14 @@ class GroqClient:
         timeout_s: int = 30,
         backoff_s: float = 1.0,
         base_url: str = GROQ_URL,
+        provider: str = "groq",
         meter: UsageMeter | None = None,
     ) -> None:
         if not api_key.strip():
-            raise LanguageError("PROVIDER_UNAVAILABLE", "No Groq API key is configured")
+            raise LanguageError(
+                "PROVIDER_UNAVAILABLE",
+                f"No API key is configured for the language model ({provider}): set LLM_API_KEY",
+            )
         if not base_url.startswith(("http://", "https://")):
             raise ValueError("base_url must be an http(s) URL")
         self._key = api_key
@@ -168,10 +183,11 @@ class GroqClient:
         self._timeout_s = timeout_s
         self._backoff_s = backoff_s
         self._url = base_url
+        self.provider = provider
         self._meter = meter
 
     def __repr__(self) -> str:  # never show the key
-        return "GroqClient()"
+        return f"OpenAICompatClient(provider={self.provider!r})"
 
     def chat_json(
         self, *, model: str, system: str, user: str, name: str, schema: dict[str, Any]
@@ -221,9 +237,9 @@ class GroqClient:
             raise LanguageError(
                 "PROVIDER_UNAVAILABLE", "The language model service rejected the API key"
             )
-        if status == 400:  # Groq refused the request itself: sending it again cannot help
+        if status == 400:  # the provider refused the request itself: sending it again cannot help
             details, said = _refusal(payload)
-            log.warning("Groq refused the request (HTTP 400; %s): %s", details, said)
+            log.warning("The language model refused the request (HTTP 400; %s): %s", details, said)
             raise LanguageError(
                 "LLM_REQUEST_REJECTED",
                 f"The language model service refused our request as invalid (HTTP 400; "
@@ -240,6 +256,37 @@ class GroqClient:
             return json.loads(content)
         except (ValueError, KeyError, IndexError, TypeError):
             raise BadOutput("the model's answer was not JSON") from None
+
+
+GroqClient = OpenAICompatClient  # the name before ADR-0015: Groq is one OpenAI-compatible provider
+
+
+def chat_client(
+    settings: LlmSettings,
+    *,
+    post: PostFn | None = None,
+    sleep: SleepFn | None = None,
+    meter: UsageMeter | None = None,
+) -> OpenAICompatClient:
+    """The ONE place a real provider is built, for the parser and the decider alike (ADR-0015)."""
+    provider = settings.provider()
+    if provider not in PROVIDERS or provider == "mock":
+        raise ValueError(
+            f"LLM_PROVIDER must be one of {', '.join(PROVIDERS)}, not {settings.llm_provider!r}"
+        )
+    base_url = settings.base_url()
+    if not base_url:
+        raise ValueError(f"LLM_PROVIDER={provider} needs LLM_BASE_URL (its chat-completions URL)")
+    return OpenAICompatClient(
+        settings.api_key(),
+        post=post,
+        sleep=sleep,
+        timeout_s=settings.llm_timeout_s,
+        backoff_s=settings.llm_backoff_s,
+        base_url=base_url,
+        provider=provider,
+        meter=meter,
+    )
 
 
 # Groq's error fields that are machine values, quoted in the answer when they look like one.
@@ -332,7 +379,7 @@ def _user_message(instruction: str, context: ParseContext) -> str:
 
 
 class GroqParser(Parser):
-    def __init__(self, client: GroqClient, *, model: str, fallback_model: str) -> None:
+    def __init__(self, client: ChatClient, *, model: str, fallback_model: str) -> None:
         self._client = client
         self.model = model
         self.fallback_model = fallback_model or model
@@ -413,25 +460,12 @@ def get_parser(
     sleep: SleepFn | None = None,
     meter: UsageMeter | None = None,
 ) -> Parser:
-    provider = settings.llm_provider.strip().lower()
-    key = settings.groq_api_key.get_secret_value().strip()
-    if not provider:
-        provider = "groq" if key else "mock"
     parser: Parser
-    if provider == "mock":
+    if settings.provider() == "mock":
         parser = MockParser(Path(settings.llm_mock_dir))
-    elif provider == "groq":
-        client = GroqClient(
-            key,
-            post=post,
-            sleep=sleep,
-            timeout_s=settings.llm_timeout_s,
-            backoff_s=settings.llm_backoff_s,
-            meter=meter,
-        )
+    else:
+        client = chat_client(settings, post=post, sleep=sleep, meter=meter)
         parser = GroqParser(
             client, model=settings.llm_model, fallback_model=settings.llm_fallback_model
         )
-    else:
-        raise ValueError(f"LLM_PROVIDER must be 'groq' or 'mock', not {settings.llm_provider!r}")
     return CachedParser(parser, cache) if cache is not None else parser

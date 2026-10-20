@@ -142,8 +142,15 @@ def test_make_test_runs_every_test_in_the_container_with_integration_required() 
 def test_make_test_blanks_every_provider_key_so_a_key_in_env_cannot_reach_a_paid_api() -> None:
     recipe = make_target("test")
 
-    for key in ("DEEPGRAM_API_KEY", "GROQ_API_KEY"):
+    for key in ("DEEPGRAM_API_KEY", "GROQ_API_KEY", "LLM_API_KEY"):
         assert f"-e {key}=" in recipe, key
+
+
+def test_env_example_lists_the_provider_settings_empty() -> None:
+    """ADR-0015: switching language-model provider is these lines of .env, nothing else."""
+    listed = example()
+    for name in ("LLM_PROVIDER", "LLM_BASE_URL", "LLM_API_KEY", "LLM_LICENCE", "STT_BASE_URL"):
+        assert listed.get(name) == "", name
 
 
 def test_make_up_makes_an_env_file_from_the_example_when_there_is_none() -> None:

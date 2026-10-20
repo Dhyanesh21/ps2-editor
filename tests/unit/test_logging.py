@@ -35,6 +35,7 @@ SECRETS = {
     "API_TOKEN": "tok-7f3a9c1e5b2d4a60",
     "CALLBACK_HMAC_KEY": "hmac-b81d0c77e94f23aa",
     "GROQ_API_KEY": "gsk_live_0123456789abcdef",
+    "LLM_API_KEY": "vendor-live-fedcba9876543210",
     "DEEPGRAM_API_KEY": "dg-9a8b7c6d5e4f3a2b",
 }
 

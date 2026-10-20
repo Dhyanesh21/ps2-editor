@@ -65,14 +65,11 @@ COST_NOTE = (
     "Estimate only. The speech-to-text rate is a setting (STT_USD_PER_MINUTE): the default is the "
     "per-minute charge our own nova-2 request was billed on 2026-10-18, which equals the "
     "pre-recorded Nova-3 monolingual rate on deepgram.com/pricing. Language-model tokens are the "
-    "ones Groq reported for this session's instructions (cached and rule-answered ones cost "
-    "nothing), priced with LLM_USD_PER_MTOK from Groq's model pages (2026-10-19)."
+    "ones the provider reported for this session's instructions (cached and rule-answered ones "
+    "cost nothing), priced per model with LLM_USD_PER_MTOK (where its defaults come from: "
+    ".env.example)."
 )
 FFMPEG_LICENCE = "LGPL-2.1+; GPL-2+ when built with GPL components (Debian's build)"
-GROQ_LICENCE = (
-    "Model weights: Apache-2.0 (openai/gpt-oss family). API use: Groq Services Agreement "
-    "(https://console.groq.com/docs/legal/services-agreement)"
-)
 DEEPGRAM_LICENCE = (
     "Commercial service, not open source (https://deepgram.com/terms): we keep ownership of our "
     "content and its output; training on submitted content is opted out per request"
@@ -219,8 +216,7 @@ def _models(
     request: RenderRequest, media: MediaSettings, llm: LlmSettings, ffmpeg_version: str
 ) -> dict[str, Any]:
     stt_key = media.deepgram_api_key.get_secret_value()
-    llm_key = llm.groq_api_key.get_secret_value().strip()
-    chat = _provider(llm.llm_provider, llm_key, "groq")
+    chat = llm.provider()  # the same rule the parser and decider use (ADR-0015)
     stt = request.stt_used or {  # what intake used; else this worker's settings, marked as such
         "provider": _provider(media.stt_provider, stt_key, "deepgram"),
         "model": media.stt_model,
@@ -232,7 +228,7 @@ def _models(
             "provider": chat,
             "model": llm.llm_model,
             "fallback_model": llm.llm_fallback_model,
-            # Groq names a model by its id only; the id is the version it serves
+            # an OpenAI-style API names a model by its id only; the id is the version served
             "version": llm.llm_model,
             "used": request.llm_usage,  # model -> calls and tokens this session's edits used
         },
@@ -241,7 +237,7 @@ def _models(
     }
 
 
-def _model_licences(models: dict[str, Any]) -> list[dict[str, str]]:
+def _model_licences(models: dict[str, Any], llm_licence: str) -> list[dict[str, str]]:
     stt, llm = models["stt"], models["llm"]
     return [
         {
@@ -254,13 +250,13 @@ def _model_licences(models: dict[str, Any]) -> list[dict[str, str]]:
             "name": llm["model"],
             "kind": "language model (instruction parser)",
             "provider": llm["provider"],
-            "licence": GROQ_LICENCE if llm["provider"] == "groq" else MOCK_LICENCE,
+            "licence": MOCK_LICENCE if llm["provider"] == "mock" else llm_licence,
         },
         {
             "name": llm["fallback_model"],
             "kind": "language model (fallback)",
             "provider": llm["provider"],
-            "licence": GROQ_LICENCE if llm["provider"] == "groq" else MOCK_LICENCE,
+            "licence": MOCK_LICENCE if llm["provider"] == "mock" else llm_licence,
         },
         {"name": "ffmpeg", "kind": "media tool", "provider": "local", "licence": FFMPEG_LICENCE},
     ]
@@ -391,7 +387,7 @@ def build_manifest(
                 "declared": declared,
             },
             "music": music_files,
-            "models": _model_licences(models),
+            "models": _model_licences(models, llm.licence()),
         },
         "sync": report.as_manifest(),
     }

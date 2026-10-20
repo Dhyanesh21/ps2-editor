@@ -22,7 +22,7 @@ ROOT = Path(__file__).parents[2]
 EXAMPLE = ROOT / ".env.example"
 # Model names appear in prose that describes a run (licence and cost notes in the manifest), not
 # as a choice of model: the choice is LLM_MODEL, LLM_FALLBACK_MODEL and STT_MODEL.
-PROSE = {("app/jobs/render.py", "COST_NOTE"), ("app/jobs/render.py", "GROQ_LICENCE")}
+PROSE = {("app/jobs/render.py", "COST_NOTE")}  # GROQ_LICENCE moved to app/parser/config.py
 MODEL_NAME = re.compile(r"gpt-oss|nova-\d|whisper|llama|claude-|mixtral", re.IGNORECASE)
 PATH_LITERAL = re.compile(r"^(/(tmp|var|data|home|etc|usr|mnt|opt|srv)\b|tests/|~/)")
 # Where a default may name a model or a path: the settings modules themselves.

@@ -353,6 +353,35 @@ def test_no_api_key_ever_reaches_the_manifest(
     assert m["models"]["llm"]["provider"] == "groq"
 
 
+def test_the_manifest_names_the_configured_llm_provider_and_its_licence(
+    db: Session,
+    sessions: sessionmaker[Session],
+    store: InMemoryObjectStore,
+    queue: FakeQueue,
+    beep_clip: Path,
+    tmp_path: Path,
+) -> None:
+    """ADR-0015: the provider and licence come from settings, never from a 'groq' check."""
+    video = ready_video(db, store, beep_clip)
+    other = LlmSettings(
+        _env_file=None,
+        llm_provider="openai_compat",
+        llm_base_url="https://llm.example/v1/chat/completions",
+        llm_api_key=SecretStr("other-provider-key-456"),
+        llm_licence="Vendor terms v2",
+    )
+    job_id = submit_and_run(
+        db, sessions, store, queue, request_for(video), tmp_path, llm_settings=other
+    )
+    text = store.get_bytes(output_key(job_id, "manifest.json")).decode()
+    assert "other-provider-key-456" not in text
+    m = json.loads(text)
+    assert m["models"]["llm"]["provider"] == "openai_compat"
+    llm = [item for item in m["rights"]["models"] if item["kind"].startswith("language model")]
+    assert {item["licence"] for item in llm} == {"Vendor terms v2"}
+    assert "Groq" not in m["cost_estimate"]["note"]
+
+
 def test_cost_is_zero_for_the_mock_and_minutes_times_a_rate_for_deepgram(
     db: Session,
     sessions: sessionmaker[Session],

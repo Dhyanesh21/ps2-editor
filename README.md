@@ -20,6 +20,32 @@ placeholder in `.env.example`, which is public: set your own in `.env` for anyth
 try-out; an empty token refuses everyone). `/health` and `/ready` are open. `make test` blanks the provider keys, so
 it never calls a paid service, and it fails (instead of skipping) when storage or ffmpeg is missing.
 
+## Using another language-model provider
+
+The provider is chosen in `.env` alone, then `make up` (ADR-0015). Any service with the OpenAI
+chat-completions API and strict JSON-schema output (`response_format: json_schema, strict: true`) works:
+
+```
+LLM_PROVIDER=openai_compat                                   # groq (default with a key), openai_compat or mock
+LLM_BASE_URL=https://api.example.com/v1/chat/completions     # empty = Groq's URL, for groq
+LLM_API_KEY=...                                              # empty = GROQ_API_KEY
+LLM_MODEL=the-provider-model-id                              # and LLM_FALLBACK_MODEL
+LLM_LICENCE=the provider's terms and the model's licence     # shown in every render manifest
+LLM_USD_PER_MTOK=the-provider-model-id=0.10/0.40             # cost estimate only
+```
+
+The parser and the decider always use the same provider. With no key at all the mock is used (`make test`
+blanks every key). Strict-schema support differs between providers: before relying on a new one, send it the
+recorded instructions once (`prototypes/record_parses.py`, which writes to a scratch folder by default). A
+provider with a different API (for example Anthropic or Gemini native) needs one more `ChatClient` class in
+`app/parser/llm.py`; nothing else changes. The parse cache key is the instruction and its context only, so
+after switching provider, flush `llm_parse_cache` if the old provider's parses must not be replayed.
+
+Speech to text is chosen the same way: `STT_PROVIDER` (`deepgram` or `mock`, empty = deepgram with a
+`DEEPGRAM_API_KEY`, else the mock) and `STT_BASE_URL` (empty = Deepgram's own address, for example a
+regional or self-hosted Deepgram endpoint). Another speech-to-text vendor has its own API, so it needs
+one more `SttProvider` class in `app/media/stt.py`.
+
 ## Session runner (batch mode)
 
 ```
@@ -90,8 +116,8 @@ Codes are UPPER_SNAKE_CASE. Add every new code to this table.
 | `SPEED_OUT_OF_LIMITS` | `resolver.resolve_intent`, `validator.validate_intent`, `validate_ops` | The speed is zero or negative, or outside 0.25x-4x: an absolute factor is checked on the Intent, and a relative one ("3x faster") on the final speed it would give. Nothing was changed. |
 | `WORDS_NOT_IN_EDIT` | `resolver.resolve_intent` | The words or topic were said, but only in parts already cut from the current edit, so there is nothing left to point at. Restore that edit first. |
 | `PARSE_FAILED` | `llm.GroqParser`, `llm.MockParser` | The language model did not return a usable reading of the instruction: not JSON, or JSON that breaks the Intent schema, twice in a row (one retry on the fallback model). Nothing was changed. Rephrase and try again. The mock raises it for an instruction it has no saved parse for. |
-| `PROVIDER_UNAVAILABLE` | `llm.GroqClient`, `llm.get_parser`, `decider.get_decider` | The language model service could not be reached, timed out, rejected the API key, is missing its key, or answered 429 again after the one short wait, or 5xx. A 400 (Groq refusing the request itself) is `LLM_REQUEST_REJECTED`, not this. Retryable later; nothing was changed. |
-| `LLM_REQUEST_REJECTED` | `llm.GroqClient` (parser and decider) | Groq answered HTTP 400: it refused OUR request as invalid. That can be a strict schema it does not accept (`duplicate_primitive_types`, live 2026-10-20), a prompt that is too long, or any other bad field, so the message makes no guess: it gives Groq's machine fields (type, code, schema_code, param, schema_path) and logs Groq's own text. It is not retryable, because it is a problem to fix on our side and not an outage, so neither the fallback model nor the runner sends it again. A 400 `json_validate_failed` (the model's answer broke the schema) is still retried once and then `PARSE_FAILED`. Nothing was changed. |
+| `PROVIDER_UNAVAILABLE` | `llm.OpenAICompatClient`, `llm.get_parser`, `decider.get_decider` | The language model service could not be reached, timed out, rejected the API key, is missing its key, or answered 429 again after the one short wait, or 5xx. A 400 (the provider refusing the request itself) is `LLM_REQUEST_REJECTED`, not this. Retryable later; nothing was changed. |
+| `LLM_REQUEST_REJECTED` | `llm.OpenAICompatClient` (parser and decider) | The provider answered HTTP 400: it refused OUR request as invalid. That can be a strict schema it does not accept (`duplicate_primitive_types`, live 2026-10-20), a prompt that is too long, or any other bad field, so the message makes no guess: it gives the provider's machine fields (type, code, schema_code, param, schema_path; Groq sends all of them) and logs its own text. It is not retryable, because it is a problem to fix on our side and not an outage, so neither the fallback model nor the runner sends it again. A 400 `json_validate_failed` (the model's answer broke the schema) is still retried once and then `PARSE_FAILED`. Nothing was changed. |
 | `NOT_AN_EDIT` | `validator.validate_intent` | The message is not an editing instruction (a question, a chat). The reason the parser gave is in the message. Nothing was changed. |
 | `WOULD_REMOVE_EVERYTHING` | `validator.validate_ops` | The cuts (this part plus other parts of the same instruction, on top of earlier edits) would leave less than one frame of video. Nothing was changed; keep some of it. |
 | `CONFLICTS_WITH_EDIT` | `validator.validate_ops`, `clarify.check_repeat` | Two parts of one instruction change the same part of the original in ways that cannot both be true (a cut and a speed-up, or two different speeds), or the same instruction was just applied to the exact same part of the original, so doing it again would change nothing; or an undo or restore that says "but keep the music" would switch off the edit that added the music. Nothing was changed. |

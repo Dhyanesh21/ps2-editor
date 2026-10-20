@@ -19,13 +19,12 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, Protocol
 
-from app.media.config import MediaSettings
+from app.media.config import DEEPGRAM_URL, MediaSettings
 from app.media.errors import MediaError
 from app.media.probe import seconds_to_ms
 from app.media.transcript import SttSource, Transcript, Word, word_id
 
 CLAMP_WARNING = "WORD_TIMING_CLAMPED"
-DEEPGRAM_URL = "https://api.deepgram.com/v1/listen"
 PostFn = Callable[[str, dict[str, str], bytes, int], tuple[int, bytes]]
 
 
@@ -249,6 +248,7 @@ def get_stt(settings: MediaSettings) -> SttProvider:
             key,
             settings.stt_model,
             timeout_s=settings.stt_timeout_s,
+            base_url=settings.stt_base_url.strip() or DEEPGRAM_URL,
             mip_opt_out=settings.deepgram_mip_opt_out,
         )
     raise ValueError(f"unknown STT_PROVIDER {provider!r}; use 'mock' or 'deepgram'")

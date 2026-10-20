@@ -377,6 +377,88 @@ def test_unknown_provider_is_a_config_error() -> None:
         get_parser(LlmSettings(llm_provider="skynet"))
 
 
+# ---------------- any OpenAI-compatible provider, by .env alone (ADR-0015) ----------------
+OTHER_URL = "https://llm.example/v1/chat/completions"
+OTHER_KEY = "other-provider-key-456"
+GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+
+
+def llm_settings(
+    provider: str = "", base_url: str = "", api_key: str = "", groq_key: str = "", **kw: str
+) -> LlmSettings:
+    """Every LLM field given, so the environment (the container's .env) never leaks in."""
+    return LlmSettings(
+        llm_provider=provider,
+        llm_base_url=base_url,
+        llm_api_key=SecretStr(api_key),
+        groq_api_key=SecretStr(groq_key),
+        **kw,  # type: ignore[arg-type]
+    )
+
+
+def sent(settings: LlmSettings) -> tuple[str, dict[str, str], dict[str, object]]:
+    post = FakePost(chat_reply(GOOD))
+    get_parser(settings, post=post, sleep=FakeSleep()).parse("cut the first 30 seconds", ctx())
+    return post.calls[0]
+
+
+def test_openai_compat_sends_to_the_configured_url_with_the_configured_key() -> None:
+    url, headers, body = sent(
+        llm_settings("openai_compat", OTHER_URL, OTHER_KEY, llm_model="vendor-model-1")
+    )
+    assert url == OTHER_URL
+    assert headers["Authorization"] == f"Bearer {OTHER_KEY}"
+    assert OTHER_KEY not in json.dumps(body)
+    assert body["model"] == "vendor-model-1"
+
+
+def test_llm_api_key_wins_over_groq_api_key() -> None:
+    _, headers, _ = sent(llm_settings("groq", api_key=OTHER_KEY, groq_key=SECRET))
+    assert headers["Authorization"] == f"Bearer {OTHER_KEY}"
+
+
+def test_groq_api_key_alone_is_todays_groq_setup() -> None:
+    settings = llm_settings(groq_key=SECRET)
+    assert settings.provider() == "groq"
+    url, headers, _ = sent(settings)
+    assert (url, headers["Authorization"]) == (GROQ_URL, f"Bearer {SECRET}")
+
+
+def test_a_key_and_a_base_url_with_no_provider_named_is_openai_compat() -> None:
+    settings = llm_settings(base_url=OTHER_URL, api_key=OTHER_KEY)
+    assert settings.provider() == "openai_compat"
+    assert sent(settings)[0] == OTHER_URL
+
+
+def test_a_base_url_without_any_key_is_still_the_mock() -> None:
+    assert isinstance(get_parser(llm_settings(base_url=OTHER_URL)), MockParser)
+
+
+def test_openai_compat_without_a_base_url_is_a_config_error() -> None:
+    with pytest.raises(ValueError, match="LLM_BASE_URL"):
+        get_parser(llm_settings("openai_compat", api_key=OTHER_KEY))
+
+
+def test_openai_compat_without_a_key_is_provider_unavailable() -> None:
+    with pytest.raises(LanguageError) as error:
+        get_parser(llm_settings("openai_compat", OTHER_URL))
+    assert error.value.code == "PROVIDER_UNAVAILABLE"
+    assert "LLM_API_KEY" in error.value.message
+
+
+def test_an_unknown_provider_names_the_three_choices() -> None:
+    with pytest.raises(ValueError) as error:
+        get_parser(llm_settings("skynet", api_key=OTHER_KEY))
+    assert all(name in str(error.value) for name in ("groq", "openai_compat", "mock"))
+
+
+def test_the_licence_is_groqs_for_groq_and_declared_or_flagged_otherwise() -> None:
+    assert "Groq Services Agreement" in llm_settings(groq_key=SECRET).licence()
+    other = llm_settings("openai_compat", OTHER_URL, OTHER_KEY, llm_licence="Vendor terms v2")
+    assert other.licence() == "Vendor terms v2"
+    assert "not declared" in llm_settings("openai_compat", OTHER_URL, OTHER_KEY).licence()
+
+
 def test_a_cache_wraps_whatever_was_chosen() -> None:
     settings = LlmSettings(llm_provider="", groq_api_key=SecretStr(""))
     assert isinstance(get_parser(settings, cache=MemoryParseCache()), CachedParser)

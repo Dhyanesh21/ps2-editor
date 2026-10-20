@@ -4,6 +4,8 @@ from pydantic_settings import BaseSettings
 from app.media.data_warnings import DataRules
 from app.media.sentences import SentenceRules
 
+DEEPGRAM_URL = "https://api.deepgram.com/v1/listen"
+
 
 class MediaSettings(BaseSettings):
     """Read from the environment (SILENCE_NOISE_DB, STT_PROVIDER, DEEPGRAM_API_KEY, and so on).
@@ -26,6 +28,7 @@ class MediaSettings(BaseSettings):
     # Speech to text. An empty STT_PROVIDER means: deepgram if a key is set, otherwise the mock.
     stt_provider: str = ""
     stt_model: str = "nova-2"  # ADR-0002: nova-3 drops filler words on our recordings
+    stt_base_url: str = ""  # where the audio goes; empty = Deepgram's own address
     deepgram_api_key: SecretStr = SecretStr("")
     stt_mock_fixture: str = "tests/fixtures/deepgram_sample.json"
     stt_timeout_s: int = 600

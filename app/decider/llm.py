@@ -1,4 +1,4 @@
-"""The decider on a real model. Same Groq client and strict schemas as the parser.
+"""The decider on a real model. Same provider client and strict schemas as the parser.
 
 A garbled answer is "unclear" (None / 0.0), never an error: the caller asks the user again.
 Only an outage raises (LanguageError PROVIDER_UNAVAILABLE).
@@ -10,7 +10,7 @@ from typing import Literal
 from pydantic import ValidationError
 
 from app.engine.models import Option, Strict
-from app.parser.llm import BadOutput, GroqClient, strict_schema
+from app.parser.llm import BadOutput, ChatClient, strict_schema
 
 
 class _Pick(Strict):
@@ -46,7 +46,7 @@ _SYSTEM = (
 
 
 class LlmDecider:
-    def __init__(self, client: GroqClient, *, model: str) -> None:
+    def __init__(self, client: ChatClient, *, model: str) -> None:
         self._client = client
         self._model = model
 

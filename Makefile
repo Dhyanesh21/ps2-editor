@@ -12,7 +12,7 @@ logs:
 
 test:
 	# The provider keys are blanked, so no test can reach a paid API even if .env has real ones.
-	docker compose exec -e REQUIRE_INTEGRATION=1 -e DEEPGRAM_API_KEY= -e GROQ_API_KEY= api pytest -rs
+	docker compose exec -e REQUIRE_INTEGRATION=1 -e DEEPGRAM_API_KEY= -e GROQ_API_KEY= -e LLM_API_KEY= api pytest -rs
 
 lint:
 	ruff check app tests scripts runner

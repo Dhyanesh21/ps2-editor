@@ -213,3 +213,23 @@ def test_a_key_picks_the_llm_decider() -> None:
 def test_provider_mock_wins_over_a_key() -> None:
     settings = LlmSettings(llm_provider="mock", groq_api_key=SecretStr("gsk-key"))
     assert isinstance(get_decider(settings), MockDecider)
+
+
+def test_the_decider_uses_the_same_configured_provider_as_the_parser() -> None:
+    """ADR-0015: one rule picks the provider, so the decider can never call a different one."""
+    settings = LlmSettings(
+        llm_provider="openai_compat",
+        llm_base_url="https://llm.example/v1/chat/completions",
+        llm_api_key=SecretStr("other-provider-key-456"),
+        groq_api_key=SecretStr("gsk-key"),
+    )
+    post = FakePost(chat_reply({"option_id": "o_w_0100_w_0110"}))
+    get_decider(settings, post=post, sleep=FakeSleep()).pick_one("Which one?", OPTIONS)
+    url, headers, _ = post.calls[0]
+    assert url == "https://llm.example/v1/chat/completions"
+    assert headers["Authorization"] == "Bearer other-provider-key-456"
+
+
+def test_an_unknown_provider_is_refused_by_the_decider_too() -> None:
+    with pytest.raises(ValueError, match="openai_compat"):
+        get_decider(LlmSettings(llm_provider="skynet", llm_api_key=SecretStr("k-123")))

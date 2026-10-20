@@ -644,6 +644,30 @@ def test_the_model_is_a_setting(monkeypatch: pytest.MonkeyPatch) -> None:
     assert stt.model == "nova-3"
 
 
+def test_the_speech_to_text_address_is_a_setting(
+    monkeypatch: pytest.MonkeyPatch, wav: Path
+) -> None:
+    """Integration point 6 (no hard-coded paths): STT_BASE_URL is where the audio goes."""
+    with serve(200, real_bytes()) as (url, seen):
+        monkeypatch.setenv("DEEPGRAM_API_KEY", SECRET)
+        monkeypatch.setenv("STT_BASE_URL", url)
+        transcript = get_stt(MediaSettings()).transcribe(wav)
+
+    assert transcript == map_deepgram(load("deepgram_sample.json"))
+    assert seen["path"].startswith("/v1/listen?model=nova-2")
+
+
+def test_an_empty_stt_base_url_is_deepgrams_own(monkeypatch: pytest.MonkeyPatch, wav: Path) -> None:
+    monkeypatch.setenv("DEEPGRAM_API_KEY", SECRET)
+    monkeypatch.setenv("STT_BASE_URL", "")
+    stt = get_stt(MediaSettings())
+    assert isinstance(stt, DeepgramSTT)
+    post = FakePost(payload=real_bytes())
+    stt._post = post  # swap the transport; the address is what we are checking
+    stt.transcribe(wav)
+    assert post.calls[0][0].startswith("https://api.deepgram.com/v1/listen?")
+
+
 def test_the_training_opt_out_is_on_unless_the_setting_says_otherwise(
     monkeypatch: pytest.MonkeyPatch, wav: Path
 ) -> None:
