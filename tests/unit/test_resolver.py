@@ -560,6 +560,36 @@ def test_a_caption_at_or_after_the_end_is_out_of_range(when: str) -> None:
     assert code_of(caption_intent(when)) == "OUT_OF_RANGE"
 
 
+@pytest.mark.parametrize("bare", ["10 seconds", "ten seconds"])
+def test_a_caption_at_a_bare_duration_is_that_moment(bare: str) -> None:
+    """[H3] the model often drops "at" from "at 80 seconds": a caption still lands there."""
+    at = only_caption(run(caption_intent("at 0:10")))
+    op = only_caption(run(caption_intent(bare)))
+    assert (op.anchor.first_word, op.anchor.last_word) == (
+        at.anchor.first_word,
+        at.anchor.last_word,
+    )
+
+
+def test_a_bare_duration_past_the_end_is_out_of_range_not_unreadable() -> None:
+    assert code_of(caption_intent("a minute twenty")) == "OUT_OF_RANGE"  # 1:20 on a 1:00 video
+
+
+def test_a_bare_duration_is_still_no_range_for_a_cut() -> None:
+    """'cut 80 seconds' says how long, not where: it stays unreadable as a place (timeexpr)."""
+    assert code_of(cut_time("10 seconds")) == "NOTHING_TO_TARGET"
+
+
+@pytest.mark.parametrize("when", ["at 5:00", "5:00", "a minute twenty"])
+def test_a_caption_with_no_text_past_the_end_is_out_of_range(when: str) -> None:
+    """[H3] "add a caption at 5:00" on a shorter video: the time is the problem to report."""
+    assert code_of(caption_intent(when, text=None)) == "OUT_OF_RANGE"
+
+
+def test_a_caption_with_no_text_inside_the_video_still_asks_for_the_text() -> None:
+    assert code_of(caption_intent("at 0:10", text=None)) == "UNSUPPORTED"
+
+
 def test_a_caption_needs_text() -> None:
     assert code_of(caption_intent("at 0:10", text=None)) == "UNSUPPORTED"
 

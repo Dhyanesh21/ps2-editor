@@ -231,6 +231,10 @@ def _time_region(
     text = target.time_text
     try:
         spans = ctx.parse_time(text)
+        if not spans and not want_range:
+            # a bare "80 seconds" is a length, not a place; where a moment is wanted (a caption,
+            # a pause) it can only mean "at 80 seconds", whether or not the model kept the "at"
+            spans = ctx.parse_time(f"at {text}")
     except ValueError:
         raise _fail("NOTHING_TO_TARGET", f"I could not read a time in '{text}'") from None
     if not spans:
@@ -1605,10 +1609,11 @@ def resolve_intent(
     if intent.op == "speed" and intent.factor is None and intent.factor_mode == "relative":
         return _faster_ops(ctx, intent)
     factor = _speed_factor(intent) if intent.op == "speed" else None
-    if intent.op == "caption" and not (intent.text or "").strip():
-        raise _fail("UNSUPPORTED", "Say what the caption should say")
     point_ok = intent.op in ("caption", "protect_pause")  # a moment is enough for these
     region = _region(ctx, intent.target, intent.op, want_range=not point_ok)
+    # after the place, so "a caption at 5:00" on a shorter video says the time is the problem
+    if intent.op == "caption" and not (intent.text or "").strip():
+        raise _fail("UNSUPPORTED", "Say what the caption should say")
     if isinstance(region, Clarification):
         return region
     if intent.op == "cut":

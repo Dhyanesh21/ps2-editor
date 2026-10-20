@@ -55,6 +55,10 @@ INTENTS = {
     "Keep the pause after fast": Intent(op="protect_pause", target=WordsTarget(quote="fast")),
     "Keep the pause after I": Intent(op="protect_pause", target=WordsTarget(quote="I")),
     "Keep the pause at 0:08": Intent(op="protect_pause", target=TimeTarget(time_text="at 0:08")),
+    "Keep the pause at 8 seconds": Intent(
+        op="protect_pause",
+        target=TimeTarget(time_text="8 seconds"),  # the model dropped "at"
+    ),
 }
 
 
@@ -191,6 +195,11 @@ def test_keep_the_pause_after_words_protects_the_original_gap() -> None:
 
 def test_keep_the_pause_at_a_moment() -> None:
     answer, _ = say("Keep the pause at 0:08")
+    assert [op.src_ms for op in answer.ops if isinstance(op, OpProtect)] == [(7500, 9000)]
+
+
+def test_keep_the_pause_at_a_bare_duration_is_that_moment() -> None:
+    answer, _ = say("Keep the pause at 8 seconds")
     assert [op.src_ms for op in answer.ops if isinstance(op, OpProtect)] == [(7500, 9000)]
 
 
