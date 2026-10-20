@@ -1,6 +1,6 @@
 # Report: IncuBrix PS2, prompt-based video editing engine
 
-State as of 2026-10-20, commit `5668460`. Live demo: `https://13.236.157.35.sslip.io` (token in the Submission Form).
+State as of 2026-10-20, commit `fe1210d`. Live demo: `https://13.236.157.35.sslip.io` (token in the Submission Form).
 Every claim below names the file that proves it. The evidence ledger is `testpack/index.md`, the Integration
 Standard audit is `docs/integration-audit.md`, and the design records are `docs/decisions/0001-0015`.
 Sections are numbered so the Submission Form can point at them ("REPORT.md §4").
@@ -53,7 +53,7 @@ clock or randomness, which `tests/unit/test_architecture.py` enforces.
 | M3 Three-way answers | Yes | `testpack/phase6/live_folder/` (22 answers of all three kinds) | A question or a rejection leaves the timeline hash unchanged. |
 | M4 Predictable | Yes | `testpack/phase6/determinism/determinism_live.log`, `tests/unit/test_determinism.py`, `tests/unit/test_architecture.py` | 3 sessions × 3 live runs with the real model and STT, identical hashes on every step. |
 | M5 Render matches the timeline | Yes | render steps in `testpack/phase6/`, `testpack/phase7/`, `tests/media/test_render_sync.py` | See §5: A/V offset 0 frames, length within 1 frame, on every render. |
-| M6 All operations, undo/redo/restore | Partial | `tests/unit/test_history.py`, `testpack/phase7/7_2_*`, `7_3_*`, `7_5_*` | **Auto-captioning the whole video is not built**: it is answered `UNSUPPORTED` (`app/engine/validator.py`, `tests/unit/test_validator.py`). Every other operation works at engine level, and most work live. The music + "undo the second-to-last cut but keep the music" session (hard_04) failed live before fix `9074f1e` and has not been re-run live since (§6). |
+| M6 All operations, undo/redo/restore | Partial | `tests/unit/test_history.py`, `tests/unit/test_auto_captions.py`, `testpack/phase7/7_2_*`, `7_3_*`, `7_5_*` | Every listed operation is now built. Auto-captioning the whole video was added in `fe1210d` (ADR-0016): one caption per chunk of each sentence, in one undo step, following its words like any caption. It is proven by unit and render tests but **not yet run live**. The music + "undo the second-to-last cut but keep the music" session (hard_04) failed live before fix `9074f1e` and has not been re-run live since (§6). |
 | M7 Clear time policy | Yes | ADR-0009, `testpack/phase6/live_folder/` | `time_policy` is in every answer; `TIME_BASIS_SHARED` warns when "original" covers several times. |
 | M8 Integration Standard, runner, live demo | Partial | `docs/integration-audit.md` (18/20), `runner/`, `deploy/README.md` | The runner and the live demo work (cold start 26.5 s). I3 and I9 are Partial (§6). |
 
@@ -104,7 +104,7 @@ copied into `testpack/`).
 | Word clipping | **Not measured** | The 20-cut listening check (`testpack/clipping_check.md`) has not been done. |
 | Cost | See §6.1 | |
 
-Test suite: 2,048 tests collected (`pytest --collect-only`, 2026-10-20), run by `make test` with no API keys. CI
+Test suite: 2,079 tests collected (`pytest --collect-only`, 2026-10-20), run by `make test` with no API keys. CI
 (`.github/workflows/ci.yml`) runs lint, mypy --strict on `engine/`, and pytest.
 
 ### 5.1 Cost and time per unit
@@ -122,14 +122,14 @@ instruction) was estimated at $0.0015 in its manifest.
 
 ## 6. What does not work, and why
 
-- **Auto-captioning the whole video is not built.** The Intent schema has `auto_caption`, but the validator answers
-  it `UNSUPPORTED`. Captions are added one at a time, on words the user names. This is one of the brief's listed
-  operations, so M6 stays Partial until it exists.
+- **Auto-captions are not proven live yet.** They were built last (`fe1210d`, ADR-0016) and pass unit and render
+  tests, but no live session has run them. "Make the captions bigger" after auto-captioning asks which caption and
+  lists every one: there is no style for all auto captions at once.
 - **No 60-minute latency run (O2).** Uploads aren't streamed: intake and render hold the whole file in memory
   (`app/jobs/intake.py`, `app/jobs/render.py`), so the server caps uploads at 1 GiB, and a 60-minute 1080p file
   needs re-encoding first.
 - **No OpenTimelineIO export (O3).** Not built.
-- **No 40 scripted scenarios in CI (O4).** CI runs 2,048 unit, integration and end-to-end tests with mock adapters,
+- **No 40 scripted scenarios in CI (O4).** CI runs 2,079 unit, integration and end-to-end tests with mock adapters,
   but the 18 session files run only live against the API.
 - **Daily LLM cap, and no fallback for it.** Groq's free tier allows 200k tokens per day per model (about one
   fresh parse every 24 minutes). The fallback model covers bad output only, not a 429, so the server runs
@@ -155,8 +155,8 @@ instruction) was estimated at $0.0015 in its manifest.
 
 ## 7. What I would do next
 
-1. Auto-captions: one caption per sentence, anchored to the sentence's first and last word, so they follow edits like
-   any other caption. This closes the last missing operation in M6.
+1. Run auto-captions live (`sessions/auto_captions.yaml`, router-only, 0 LLM parses) and re-run hard_04, which
+   would close M6. Then a style for all auto captions at once ("make the captions bigger").
 2. Stream storage (`ObjectStore.put_file` / `get_to_path`). This lifts the 1 GiB cap, closes I3, and makes the
    60-minute latency run (O2) possible.
 3. Fall back to another provider on a daily-limit 429, and add the model and prompt version to the parse-cache key.
