@@ -1,0 +1,89 @@
+# Production override for one EC2 host (deploy/README.md). Use it on top of the base file:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# Needs Docker Compose 2.24.4 or newer (`!reset` and `!override`).
+#
+# What changes from dev:
+#   - storage is AWS S3 through the instance's IAM role, so SeaweedFS never starts
+#   - Caddy terminates HTTPS for ${SITE_ADDRESS} and is the only service that publishes ports
+#   - .env alone configures the app: the dev placeholders in .env.example are not loaded, so a
+#     variable missing from .env falls back to the code's default instead of a dev value
+#   - every service restarts unless stopped, and Docker caps each container's log
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-prod-env: &prod-env !override
+  - path: .env
+    required: true
+
+x-prod-depends: &prod-depends !override
+  postgres:
+    condition: service_healthy
+  redis:
+    condition: service_healthy
+
+services:
+  api:
+    env_file: *prod-env
+    depends_on: *prod-depends
+    ports: !reset []
+    restart: unless-stopped
+    logging: *logging
+
+  worker:
+    env_file: *prod-env
+    depends_on: *prod-depends
+    restart: unless-stopped
+    logging: *logging
+
+  postgres:
+    env_file: *prod-env
+    restart: unless-stopped
+    logging: *logging
+
+  redis:
+    restart: unless-stopped
+    logging: *logging
+
+  # Kept in the file only so the base definition stays valid; the profile means it never starts.
+  seaweedfs:
+    profiles: ["dev-storage"]
+    ports: !reset []
+
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    logging: *logging
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+    volumes:
+      - caddy_data:/data # the TLS certificate: losing it means asking Let's Encrypt again
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+
+# The body limit sits just above MAX_UPLOAD_BYTES (1 GiB), so a too-big upload reaches the API
+# and gets our own JSON error, not a bare proxy error.
+configs:
+  caddyfile:
+    content: |
+      ${SITE_ADDRESS:?set SITE_ADDRESS in .env, e.g. 13.233.1.2.sslip.io} {
+        encode gzip
+        request_body {
+          max_size 1100MB
+        }
+        reverse_proxy api:8000
+      }
+
+volumes:
+  caddy_data:
+  caddy_config:
