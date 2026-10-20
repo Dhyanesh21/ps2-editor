@@ -299,6 +299,8 @@ def _run_stages(
                     "words": json.loads(transcript.canonical_json()),
                     "warnings": [*media.warnings, *transcript.warnings],
                     "silences": [[s.start_ms, s.end_ms] for s in media.silences],
+                    # cross-speaker overlaps found before the words were trimmed (O1d)
+                    "overlaps": [list(o) for o in transcript.overlaps],
                     # what a session needs to describe the original (Source) without a new probe
                     "probe": {
                         "width": media.probe.width,

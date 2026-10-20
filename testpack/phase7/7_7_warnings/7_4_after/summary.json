@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "run_id": "20261020T052447Z-d36a34",
+  "sessions": [
+    {
+      "error": null,
+      "failed_steps": [],
+      "file": "sessions/7_4_ambiguity.yaml",
+      "final_timeline_hash": "ef7f15a07d679a1072dcf3dda9ae6acb73aea350aec6c26abeec1003e16b5849",
+      "passed": true,
+      "seconds": 193.537,
+      "session": "7_4_ambiguity"
+    }
+  ]
+}

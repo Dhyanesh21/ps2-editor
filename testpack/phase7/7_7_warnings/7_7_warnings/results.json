@@ -1,0 +1,847 @@
+{
+  "data_warnings": [
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'Kind' at 0:41.39 (original time): the transcript is unsure of this word (confidence 0.33, under 0.50).",
+      "word_ids": [
+        "w_0038"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'But' at 2:14.83 (original time): the transcript is unsure of this word (confidence 0.21, under 0.50).",
+      "word_ids": [
+        "w_0234"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'the' at 2:15.31 (original time): the transcript is unsure of this word (confidence 0.28, under 0.50).",
+      "word_ids": [
+        "w_0235"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'is' at 2:16.11 (original time): the transcript is unsure of this word (confidence 0.48, under 0.50).",
+      "word_ids": [
+        "w_0237"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'designing' at 2:16.27 (original time): the transcript is unsure of this word (confidence 0.49, under 0.50).",
+      "word_ids": [
+        "w_0238"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'remote' at 2:17.23 (original time): the transcript is unsure of this word (confidence 0.25, under 0.50).",
+      "word_ids": [
+        "w_0239"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'And' at 3:32.94 (original time): the transcript is unsure of this word (confidence 0.42, under 0.50).",
+      "word_ids": [
+        "w_0327"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'character...' at 3:33.18 (original time): the transcript is unsure of this word (confidence 0.30, under 0.50).",
+      "word_ids": [
+        "w_0328"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'I' at 4:15.04 (original time): the transcript is unsure of this word (confidence 0.22, under 0.50).",
+      "word_ids": [
+        "w_0393"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'might' at 4:15.12 (original time): the transcript is unsure of this word (confidence 0.30, under 0.50).",
+      "word_ids": [
+        "w_0394"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'an' at 4:15.52 (original time): the transcript is unsure of this word (confidence 0.42, under 0.50).",
+      "word_ids": [
+        "w_0396"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'planting' at 4:30.57 (original time): the transcript is unsure of this word (confidence 0.26, under 0.50).",
+      "word_ids": [
+        "w_0411"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'I've' at 4:55.71 (original time): the transcript is unsure of this word (confidence 0.48, under 0.50).",
+      "word_ids": [
+        "w_0463"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'Okay,' at 4:57.95 (original time): the transcript is unsure of this word (confidence 0.34, under 0.50).",
+      "word_ids": [
+        "w_0473"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'This' at 5:24.93 (original time): the transcript is unsure of this word (confidence 0.36, under 0.50).",
+      "word_ids": [
+        "w_0529"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'I' at 5:43.55 (original time): the transcript is unsure of this word (confidence 0.33, under 0.50).",
+      "word_ids": [
+        "w_0573"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'I' at 5:54.84 (original time): the transcript is unsure of this word (confidence 0.26, under 0.50).",
+      "word_ids": [
+        "w_0587"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'What' at 6:33.26 (original time): the transcript is unsure of this word (confidence 0.49, under 0.50).",
+      "word_ids": [
+        "w_0649"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'has' at 7:27.30 (original time): the transcript is unsure of this word (confidence 0.39, under 0.50).",
+      "word_ids": [
+        "w_0801"
+      ]
+    },
+    {
+      "code": "POSSIBLE_LABEL_SWAP",
+      "message": "'Altogether. Twelve' at 8:28.06 (original time) is labelled speaker_2 in the middle of speaker_1's sentence: the speaker labels may be swapped.",
+      "word_ids": [
+        "w_0913",
+        "w_0914"
+      ]
+    },
+    {
+      "code": "POSSIBLE_LABEL_SWAP",
+      "message": "'Yes. I' at 8:58.75 (original time) is labelled speaker_1 in the middle of speaker_2's sentence: the speaker labels may be swapped.",
+      "word_ids": [
+        "w_1002",
+        "w_1003"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'I' at 8:59.15 (original time): the transcript is unsure of this word (confidence 0.44, under 0.50).",
+      "word_ids": [
+        "w_1003"
+      ]
+    },
+    {
+      "code": "POSSIBLE_LABEL_SWAP",
+      "message": "'Okay. And' at 9:42.99 (original time) is labelled speaker_2 in the middle of speaker_1's sentence: the speaker labels may be swapped.",
+      "word_ids": [
+        "w_1098",
+        "w_1099"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'like' at 9:57.93 (original time): the transcript is unsure of this word (confidence 0.44, under 0.50).",
+      "word_ids": [
+        "w_1135"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'in' at 9:58.25 (original time): the transcript is unsure of this word (confidence 0.15, under 0.50).",
+      "word_ids": [
+        "w_1136"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'like' at 9:58.97 (original time): the transcript is unsure of this word (confidence 0.27, under 0.50).",
+      "word_ids": [
+        "w_1139"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'wealth' at 9:59.29 (original time): the transcript is unsure of this word (confidence 0.32, under 0.50).",
+      "word_ids": [
+        "w_1141"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'I' at 10:15.75 (original time): the transcript is unsure of this word (confidence 0.36, under 0.50).",
+      "word_ids": [
+        "w_1185"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'actually.' at 12:07.91 (original time): the transcript is unsure of this word (confidence 0.47, under 0.50).",
+      "word_ids": [
+        "w_1384"
+      ]
+    },
+    {
+      "code": "POSSIBLE_LABEL_SWAP",
+      "message": "'Yeah. It's' at 12:47.59 (original time) is labelled speaker_2 in the middle of speaker_1's sentence: the speaker labels may be swapped.",
+      "word_ids": [
+        "w_1439",
+        "w_1440"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'to,' at 12:58.12 (original time): the transcript is unsure of this word (confidence 0.50, under 0.50).",
+      "word_ids": [
+        "w_1471"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'of' at 13:00.24 (original time): the transcript is unsure of this word (confidence 0.50, under 0.50).",
+      "word_ids": [
+        "w_1482"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'and' at 13:15.00 (original time): the transcript is unsure of this word (confidence 0.50, under 0.50).",
+      "word_ids": [
+        "w_1531"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'more' at 13:15.56 (original time): the transcript is unsure of this word (confidence 0.50, under 0.50).",
+      "word_ids": [
+        "w_1534"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'is' at 13:23.76 (original time): the transcript is unsure of this word (confidence 0.43, under 0.50).",
+      "word_ids": [
+        "w_1566"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'To' at 13:35.52 (original time): the transcript is unsure of this word (confidence 0.50, under 0.50).",
+      "word_ids": [
+        "w_1608"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'tele' at 13:38.05 (original time): the transcript is unsure of this word (confidence 0.37, under 0.50).",
+      "word_ids": [
+        "w_1615"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'like' at 13:42.61 (original time): the transcript is unsure of this word (confidence 0.50, under 0.50).",
+      "word_ids": [
+        "w_1633"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'palm' at 13:46.61 (original time): the transcript is unsure of this word (confidence 0.37, under 0.50).",
+      "word_ids": [
+        "w_1644"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'actually' at 14:23.64 (original time): the transcript is unsure of this word (confidence 0.36, under 0.50).",
+      "word_ids": [
+        "w_1761"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'You' at 15:15.02 (original time): the transcript is unsure of this word (confidence 0.48, under 0.50).",
+      "word_ids": [
+        "w_1873"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'I' at 15:25.18 (original time): the transcript is unsure of this word (confidence 0.49, under 0.50).",
+      "word_ids": [
+        "w_1908"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'it's' at 15:46.19 (original time): the transcript is unsure of this word (confidence 0.25, under 0.50).",
+      "word_ids": [
+        "w_1985"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'a' at 15:46.25 (original time): the transcript is unsure of this word (confidence 0.24, under 0.50).",
+      "word_ids": [
+        "w_1986"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'fun' at 15:46.30 (original time): the transcript is unsure of this word (confidence 0.41, under 0.50).",
+      "word_ids": [
+        "w_1987"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'place....' at 15:47.10 (original time): the transcript is unsure of this word (confidence 0.46, under 0.50).",
+      "word_ids": [
+        "w_1988"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'I' at 15:57.46 (original time): the transcript is unsure of this word (confidence 0.49, under 0.50).",
+      "word_ids": [
+        "w_2016"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'up' at 15:57.94 (original time): the transcript is unsure of this word (confidence 0.46, under 0.50).",
+      "word_ids": [
+        "w_2019"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'a' at 15:58.26 (original time): the transcript is unsure of this word (confidence 0.34, under 0.50).",
+      "word_ids": [
+        "w_2021"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'real' at 15:58.50 (original time): the transcript is unsure of this word (confidence 0.28, under 0.50).",
+      "word_ids": [
+        "w_2022"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'is' at 16:02.42 (original time): the transcript is unsure of this word (confidence 0.40, under 0.50).",
+      "word_ids": [
+        "w_2041"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'the' at 17:08.50 (original time): the transcript is unsure of this word (confidence 0.43, under 0.50).",
+      "word_ids": [
+        "w_2195"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'because' at 17:55.08 (original time): the transcript is unsure of this word (confidence 0.47, under 0.50).",
+      "word_ids": [
+        "w_2303"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'One' at 18:04.58 (original time): the transcript is unsure of this word (confidence 0.47, under 0.50).",
+      "word_ids": [
+        "w_2334"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'And' at 18:16.07 (original time): the transcript is unsure of this word (confidence 0.37, under 0.50).",
+      "word_ids": [
+        "w_2361"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'Thank' at 18:26.47 (original time): the transcript is unsure of this word (confidence 0.49, under 0.50).",
+      "word_ids": [
+        "w_2379"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'Is' at 18:46.66 (original time): the transcript is unsure of this word (confidence 0.46, under 0.50).",
+      "word_ids": [
+        "w_2406"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'Ah,' at 18:49.54 (original time): the transcript is unsure of this word (confidence 0.44, under 0.50).",
+      "word_ids": [
+        "w_2410"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'pushing' at 19:03.68 (original time): the transcript is unsure of this word (confidence 0.38, under 0.50).",
+      "word_ids": [
+        "w_2436"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'e' at 19:06.92 (original time): the transcript is unsure of this word (confidence 0.28, under 0.50).",
+      "word_ids": [
+        "w_2441"
+      ]
+    }
+  ],
+  "data_warnings_missing": [],
+  "error": null,
+  "file": "sessions/7_7_warnings.yaml",
+  "final_timeline_hash": "14c75ffd6cf44c61360ee0bc137486c9e5ff1a07eb1a2ce3aaff6b6924380a5d",
+  "passed": true,
+  "run_id": "20261020T052355Z-92806c",
+  "seconds": 12.779,
+  "session": "7_7_warnings",
+  "session_id": "7ddeee50-bdb4-4530-be5b-1a0eba3497a2",
+  "steps": [
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "Speaker 2 is now the host. Speaker 1 is now the guest. Transcript check: 4 possible speaker-label swaps here (see warnings).",
+          "name": "summary",
+          "passed": true
+        },
+        {
+          "detail": "POSSIBLE_LABEL_SWAP",
+          "name": "warnings_contain",
+          "passed": true
+        },
+        {
+          "detail": "1248.280 s, expected 20:48.28 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "20:48.28",
+        "status": "applied",
+        "summary_contains": "4 possible speaker-label swaps",
+        "warnings_contain": [
+          "POSSIBLE_LABEL_SWAP"
+        ]
+      },
+      "instruction": "Speaker 2 is the host and speaker 1 is the guest",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 31207,
+        "actual_s": 1248.28,
+        "expected": "20:48.28",
+        "fps": "25/1"
+      },
+      "n": 1,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "op": "assign_role",
+                "role": "host",
+                "speaker": "speaker_2",
+                "why": {
+                  "decided_by": null,
+                  "instruction": "Speaker 2 is the host and speaker 1 is the guest",
+                  "matched": "speaker_2 = host",
+                  "snapped_ms": null,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "assign_role",
+                "role": "guest",
+                "speaker": "speaker_1",
+                "why": {
+                  "decided_by": null,
+                  "instruction": "Speaker 2 is the host and speaker 1 is the guest",
+                  "matched": "speaker_1 = guest",
+                  "snapped_ms": null,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              },
+              {
+                "code": null,
+                "index": 1,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Speaker 2 is now the host. Speaker 1 is now the guest. Transcript check: 4 possible speaker-label swaps here (see warnings).",
+            "time_policy": "current_output",
+            "timeline_hash": "0fa37ef01dfc70ba37837ec58621cd4573a9e848fa4072b41c037091ecf912ac",
+            "warnings": [
+              {
+                "code": "POSSIBLE_LABEL_SWAP",
+                "group_id": "g_0001",
+                "message": "'Altogether. Twelve' at 8:28.06 (original time) is labelled speaker_2 in the middle of speaker_1's sentence: the speaker labels may be swapped.",
+                "word_ids": [
+                  "w_0913",
+                  "w_0914"
+                ]
+              },
+              {
+                "code": "POSSIBLE_LABEL_SWAP",
+                "group_id": "g_0001",
+                "message": "'Yes. I' at 8:58.75 (original time) is labelled speaker_1 in the middle of speaker_2's sentence: the speaker labels may be swapped.",
+                "word_ids": [
+                  "w_1002",
+                  "w_1003"
+                ]
+              },
+              {
+                "code": "POSSIBLE_LABEL_SWAP",
+                "group_id": "g_0001",
+                "message": "'Okay. And' at 9:42.99 (original time) is labelled speaker_2 in the middle of speaker_1's sentence: the speaker labels may be swapped.",
+                "word_ids": [
+                  "w_1098",
+                  "w_1099"
+                ]
+              },
+              {
+                "code": "POSSIBLE_LABEL_SWAP",
+                "group_id": "g_0001",
+                "message": "'Yeah. It's' at 12:47.59 (original time) is labelled speaker_2 in the middle of speaker_1's sentence: the speaker labels may be swapped.",
+                "word_ids": [
+                  "w_1439",
+                  "w_1440"
+                ]
+              }
+            ]
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 2,
+          "sent": "Speaker 2 is the host and speaker 1 is the guest",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "0fa37ef01dfc70ba37837ec58621cd4573a9e848fa4072b41c037091ecf912ac",
+      "warnings": [
+        "POSSIBLE_LABEL_SWAP",
+        "POSSIBLE_LABEL_SWAP",
+        "POSSIBLE_LABEL_SWAP",
+        "POSSIBLE_LABEL_SWAP"
+      ]
+    },
+    {
+      "answer": "the first one",
+      "answer_sent": true,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "LOW_CONFIDENCE_WORD",
+          "name": "warnings_contain",
+          "passed": true
+        },
+        {
+          "detail": "1248.280 s, expected 20:48.28 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "20:48.28",
+        "status": "applied",
+        "warnings_contain": [
+          "LOW_CONFIDENCE_WORD"
+        ]
+      },
+      "instruction": "Bleep the word thank at 18:26",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 31207,
+        "actual_s": 1248.28,
+        "expected": "20:48.28",
+        "fps": "25/1"
+      },
+      "n": 2,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "asking"
+              }
+            ],
+            "question": {
+              "options": [
+                {
+                  "label": "18:26 'Thank you all for coming.'",
+                  "option_id": "o_w_2379_w_2379"
+                },
+                {
+                  "label": "19:14 'Oh, thank goodness.'",
+                  "option_id": "o_w_2450_w_2450"
+                }
+              ],
+              "part_index": 0,
+              "question": "'thank' is said 2 times. Which one do you mean?"
+            },
+            "render_job_id": null,
+            "status": "needs_clarification",
+            "summary": "'thank' is said 2 times. Which one do you mean?",
+            "time_policy": "current_output",
+            "timeline_hash": "0fa37ef01dfc70ba37837ec58621cd4573a9e848fa4072b41c037091ecf912ac",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 3,
+          "sent": "Bleep the word thank at 18:26",
+          "status": "needs_clarification"
+        },
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "anchor": {
+                  "first_word": "w_2379",
+                  "last_word": "w_2379",
+                  "source_ref": "main"
+                },
+                "op": "bleep",
+                "why": {
+                  "decided_by": "answer=o_w_2379_w_2379",
+                  "instruction": "Bleep the word thank at 18:26",
+                  "matched": "Thank",
+                  "snapped_ms": null,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Bleeped 18:26-18:26 (current time). Transcript check: 1 low-confidence word here (see warnings).",
+            "time_policy": "current_output",
+            "timeline_hash": "98f200b97809d5f092ef219a68efcb30035fcebdb207bc492f8867829312e8a4",
+            "warnings": [
+              {
+                "code": "LOW_CONFIDENCE_WORD",
+                "group_id": "g_0002",
+                "message": "'Thank' at 18:26.47 (original time): the transcript is unsure of this word (confidence 0.49, under 0.50).",
+                "word_ids": [
+                  "w_2379"
+                ]
+              }
+            ]
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "the first one",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "98f200b97809d5f092ef219a68efcb30035fcebdb207bc492f8867829312e8a4",
+      "warnings": [
+        "LOW_CONFIDENCE_WORD"
+      ]
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "POSSIBLE_LABEL_SWAP",
+          "name": "warnings_contain",
+          "passed": true
+        },
+        {
+          "detail": "LOW_CONFIDENCE_WORD",
+          "name": "warnings_contain",
+          "passed": true
+        },
+        {
+          "detail": "1246.160 s, expected 20:46.16 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "20:46.16",
+        "status": "applied",
+        "warnings_contain": [
+          "POSSIBLE_LABEL_SWAP",
+          "LOW_CONFIDENCE_WORD"
+        ]
+      },
+      "instruction": "Cut 8:58 to 9:00",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 31154,
+        "actual_s": 1246.16,
+        "expected": "20:46.16",
+        "fps": "25/1"
+      },
+      "n": 3,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "op": "cut",
+                "src_ms": [
+                  538000,
+                  540120
+                ],
+                "why": {
+                  "decided_by": "rule:quiet_snap",
+                  "instruction": "Cut 8:58 to 9:00",
+                  "matched": "8:58 to 9:00",
+                  "snapped_ms": 120,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Cut 8:58-9:00 (current time). New length 20:46. Transcript check: 1 low-confidence word, 1 possible speaker-label swap here (see warnings).",
+            "time_policy": "current_output",
+            "timeline_hash": "14c75ffd6cf44c61360ee0bc137486c9e5ff1a07eb1a2ce3aaff6b6924380a5d",
+            "warnings": [
+              {
+                "code": "POSSIBLE_LABEL_SWAP",
+                "group_id": "g_0003",
+                "message": "'Yes. I' at 8:58.75 (original time) is labelled speaker_1 in the middle of speaker_2's sentence: the speaker labels may be swapped.",
+                "word_ids": [
+                  "w_1002",
+                  "w_1003"
+                ]
+              },
+              {
+                "code": "LOW_CONFIDENCE_WORD",
+                "group_id": "g_0003",
+                "message": "'I' at 8:59.15 (original time): the transcript is unsure of this word (confidence 0.44, under 0.50).",
+                "word_ids": [
+                  "w_1003"
+                ]
+              }
+            ]
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "Cut 8:58 to 9:00",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "14c75ffd6cf44c61360ee0bc137486c9e5ff1a07eb1a2ce3aaff6b6924380a5d",
+      "warnings": [
+        "POSSIBLE_LABEL_SWAP",
+        "LOW_CONFIDENCE_WORD"
+      ]
+    }
+  ],
+  "video": "sessions/../samples/ami_ES2002a.mp4",
+  "video_id": "v_7af889f74bf8084c"
+}

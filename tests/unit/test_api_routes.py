@@ -19,6 +19,7 @@ from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.api import deps
+from app.api.errors import WARNING_CODES
 from app.api.main import app
 from app.api.settings import ApiSettings
 from app.api.storage_deps import require_store
@@ -380,6 +381,17 @@ def test_a_session_starts_on_a_ready_video(api: Api) -> None:
 
     assert response.status_code == 201
     assert response.json()["video_id"] == video_id and response.json()["session_id"]
+
+
+def test_a_session_comes_with_the_transcript_data_warnings(api: Api) -> None:
+    """O1b/O1d: the whole scan is shown once, when the session starts; edits repeat only theirs.
+    The seeded record is from before overlaps were kept, so it has none and still works."""
+    response = api.client.post(f"{V1}/sessions", json={"video_id": ready_video(api)})
+
+    assert response.status_code == 201
+    found = response.json()["data_warnings"]
+    assert isinstance(found, list)
+    assert all(w["code"] in WARNING_CODES and w["word_ids"] for w in found)
 
 
 def test_a_session_on_an_unknown_video_is_not_found(api: Api) -> None:

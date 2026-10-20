@@ -233,6 +233,52 @@ def test_a_rejection_is_checked_by_status_and_code(tmp_path: Path) -> None:
     assert result["passed"] is False
 
 
+@pytest.mark.parametrize(
+    ("codes", "passed"),
+    [(["LOW_CONFIDENCE_WORD"], True), (["LOW_CONFIDENCE_WORD", "OVERLAPPING_SPEECH"], False)],
+)
+def test_the_warning_codes_of_an_answer_are_checked(
+    tmp_path: Path, codes: list[str], passed: bool
+) -> None:
+    """O1b/O1d: a step can require warning codes on its answer."""
+    step = {"instruction": "Bleep the word thank", "expect": {"warnings_contain": codes}}
+    path = write_session(tmp_path, "s", [step])
+    low = {"code": "LOW_CONFIDENCE_WORD", "message": "unsure", "word_ids": ["w_0001"]}
+    result, _ = go(
+        path, opening() + [reply(200, answer(warnings=[low])), reply(200, timeline(600))]
+    )
+    assert result["passed"] is passed
+    assert result["steps"][0]["warnings"] == ["LOW_CONFIDENCE_WORD"]
+
+
+@pytest.mark.parametrize(
+    ("wanted", "passed"), [(["POSSIBLE_LABEL_SWAP"], True), (["OVERLAPPING_SPEECH"], False)]
+)
+def test_the_sessions_data_warnings_are_recorded_and_checked(
+    tmp_path: Path, wanted: list[str], passed: bool
+) -> None:
+    (tmp_path / "clip.mp4").write_bytes(b"not really a video")
+    path = tmp_path / "s.yaml"
+    import yaml
+
+    path.write_text(
+        yaml.safe_dump(
+            {
+                "name": "s",
+                "video": "clip.mp4",
+                "data_warnings_contain": wanted,
+                "steps": [{"instruction": "undo"}],
+            }
+        )
+    )
+    swap = {"code": "POSSIBLE_LABEL_SWAP", "message": "swap?", "word_ids": ["w_0002"]}
+    created = reply(201, {"session_id": "ses_1", "video_id": "vid_1", "data_warnings": [swap]})
+    replies = [*opening()[:2], created, reply(200, answer()), reply(200, timeline(600))]
+    result, _ = go(path, replies)
+    assert result["data_warnings"] == [swap]
+    assert result["passed"] is passed
+
+
 @pytest.mark.parametrize(("frames", "passes"), [(1500, True), (1501, True), (1502, False)])
 def test_length_within_one_frame_passes_and_two_frames_fails(
     tmp_path: Path, frames: int, passes: bool

@@ -133,6 +133,16 @@ ROLE_SET = "{speaker} is now the {role}. "
 WHOSE_LINES = "Those are {what}. "  # 'everything the guest says about X': what was found
 CAPTION_HIDDEN = "Caption '{text}' removed: its words were cut."
 BASIS_SHARED = "'original' applies to all {n} times in this instruction."  # ADR-0009
+# O1b/O1d (ADR-0014): one line, whatever the count; each finding is in Answer.warnings
+DATA_CHECK = "Transcript check: {found} here (see warnings)."
+LOW_CONFIDENCE_WORD = "LOW_CONFIDENCE_WORD"
+OVERLAPPING_SPEECH = "OVERLAPPING_SPEECH"
+POSSIBLE_LABEL_SWAP = "POSSIBLE_LABEL_SWAP"
+DATA_FOUND = {  # code -> (one, many), in the order the summary names them
+    LOW_CONFIDENCE_WORD: ("1 low-confidence word", "{n} low-confidence words"),
+    OVERLAPPING_SPEECH: ("1 overlap of two speakers", "{n} overlaps of two speakers"),
+    POSSIBLE_LABEL_SWAP: ("1 possible speaker-label swap", "{n} possible speaker-label swaps"),
+}
 UNDID, REDID, RESTORED = (
     "Undid: {instruction}.",
     "Redid: {instruction}.",
@@ -414,6 +424,7 @@ def _edit(
         parts,
         instruction,
         notes,
+        _data_notes(carried, state.view, group_id),
     )
 
 
@@ -621,14 +632,16 @@ def _applied(
     parts: list[PartResult] | None = None,
     instruction: str = "",
     notes: list[TimelineWarning] | None = None,
+    data: list[TimelineWarning] | None = None,
 ) -> Outcome:
     after = _replay(state, history)
     hidden = _hidden_captions(before, after, group_id)
     told = [*hidden, *(notes or [])]  # warnings the summary also says in words
+    data = data or []  # transcript findings: counted in one line, never spelt out
     new_warnings = [w for w in after.warnings if w not in before.warnings]
     if summary is None:
         summary = _summarise(ops, before, after, state.view, policy == "original")
-    text = " ".join([summary.strip(), *(w.message for w in told)])
+    text = " ".join([summary.strip(), *(w.message for w in told), *_data_line(data)])
     answer = Answer(
         status="applied",
         action=action,  # type: ignore[arg-type]
@@ -636,10 +649,61 @@ def _applied(
         timeline_hash=timeline_hash(after),
         ops=ops,
         time_policy=policy,  # type: ignore[arg-type]
-        warnings=[*new_warnings, *told],
+        warnings=[*new_warnings, *told, *data],
         parts=parts or [],
     )
     return answer, replace(state, history=history, pending=None)
+
+
+def _data_notes(
+    ops: Sequence[Operation], view: TranscriptView, group_id: str
+) -> list[TimelineWarning]:
+    """The session's transcript findings (O1b, O1d) that this edit touches, and no others.
+
+    An op touches a finding when its original range meets one of the finding's words. Roles
+    move no frame: they touch the label swaps their speaker is part of (the island's label or
+    the label around it), so naming a speaker says where its labels look wrong."""
+    if not view.data_warnings:
+        return []
+    position = {w.word_id: i for i, w in enumerate(view.words)}
+    ranges: list[tuple[int, int]] = []
+    speakers: set[str] = set()
+    for op in ops:
+        if isinstance(op, OpCut | OpSpeed):
+            ranges.append(op.src_ms)
+        elif isinstance(op, OpMute | OpCaption):
+            ranges.append(_anchor_ms(view, position, op.anchor))
+        elif isinstance(op, OpReorder):
+            ranges.append(_anchor_ms(view, position, op.block))
+        elif isinstance(op, OpRole):
+            speakers.add(op.speaker)
+
+    def touched(warning: TimelineWarning) -> bool:
+        words = [view.words[position[i]] for i in warning.word_ids or [] if i in position]
+        if any(a < w.end_ms and w.start_ms < b for w in words for a, b in ranges):
+            return True
+        if warning.code != POSSIBLE_LABEL_SWAP or not words or not speakers:
+            return False
+        first = position[words[0].word_id]
+        around = view.words[first - 1].speaker if first > 0 else None
+        return bool({words[0].speaker, around} & speakers)
+
+    return [w.model_copy(update={"group_id": group_id}) for w in view.data_warnings if touched(w)]
+
+
+def _anchor_ms(view: TranscriptView, position: dict[str, int], anchor: Anchor) -> tuple[int, int]:
+    first, last = position[anchor.first_word], position[anchor.last_word]
+    return view.words[first].start_ms, view.words[last].end_ms
+
+
+def _data_line(data: Sequence[TimelineWarning]) -> list[str]:
+    counts = [(code, sum(w.code == code for w in data)) for code in DATA_FOUND]
+    found = [
+        DATA_FOUND[code][0] if n == 1 else DATA_FOUND[code][1].format(n=n)
+        for code, n in counts
+        if n
+    ]
+    return [DATA_CHECK.format(found=", ".join(found))] if found else []
 
 
 def _hidden_captions(

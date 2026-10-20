@@ -1,6 +1,7 @@
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings
 
+from app.media.data_warnings import DataRules
 from app.media.sentences import SentenceRules
 
 
@@ -43,6 +44,19 @@ class MediaSettings(BaseSettings):
     sentence_max_words: int = 40
     sentence_max_ms: int = 15000
     sentence_min_words: int = 3
+
+    # Transcript data warnings (O1b, O1d, ADR-0014): reported, never acted on.
+    # The bounds are checked by DataRules, as SentenceRules checks its own.
+    low_confidence_threshold: float = 0.5
+    label_swap_max_words: int = 2
+    label_swap_max_gap_ms: int = 250
+
+    def data_rules(self) -> DataRules:
+        return DataRules(
+            low_confidence=self.low_confidence_threshold,
+            swap_max_words=self.label_swap_max_words,
+            swap_max_gap_ms=self.label_swap_max_gap_ms,
+        )
 
     def sentence_rules(self) -> SentenceRules:
         return SentenceRules(

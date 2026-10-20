@@ -1,0 +1,77 @@
+{
+  "applied_groups": [
+    "g_0001",
+    "g_0002",
+    "g_0003"
+  ],
+  "audio_effects": [
+    {
+      "anchor": {
+        "first_word": "w_2379",
+        "last_word": "w_2379"
+      },
+      "effect_id": "fx_0002_1",
+      "group_id": "g_0002",
+      "kind": "bleep",
+      "low_confidence": false,
+      "out_spans": [
+        {
+          "out_in_frame": 27609,
+          "out_out_frame": 27613
+        }
+      ]
+    }
+  ],
+  "captions": [],
+  "duration": {
+    "ms": 1246160,
+    "out_frames": 31154
+  },
+  "music": [],
+  "protected_ranges": [],
+  "schema_version": "1.0",
+  "segments": [
+    {
+      "out_in_frame": 0,
+      "out_out_frame": 13450,
+      "seg_id": "s001",
+      "speed": {
+        "den": 1,
+        "num": 1
+      },
+      "src_in_frame": 0,
+      "src_in_ms": 0,
+      "src_out_frame": 13450,
+      "src_out_ms": 538000
+    },
+    {
+      "out_in_frame": 13450,
+      "out_out_frame": 31154,
+      "seg_id": "s002",
+      "speed": {
+        "den": 1,
+        "num": 1
+      },
+      "src_in_frame": 13503,
+      "src_in_ms": 540120,
+      "src_out_frame": 31207,
+      "src_out_ms": 1248280
+    }
+  ],
+  "source": {
+    "duration_ms": 1248280,
+    "fps": {
+      "den": 1,
+      "num": 25
+    },
+    "has_audio": true,
+    "height": 288,
+    "sha256": "7af889f74bf8084c16a6867ba5c04ac7b83e022cec8334e94f5da5b7eb195e19",
+    "source_id": "src_7af889f74bf8084c",
+    "vfr_normalised": false,
+    "width": 352
+  },
+  "time_policy": "current_output",
+  "transcript_sha256": "514fe2fc1789453492f9af35988b6044b7d82a2a6a5e1104cf80e5e52b639858",
+  "warnings": []
+}

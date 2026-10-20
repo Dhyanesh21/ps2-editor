@@ -1,0 +1,37 @@
+# O1b + O1d on the AMI Meeting Corpus, meeting ES2002a (CC BY 4.0, samples/ami/CCBY4.0.txt,
+# SOURCES.md): 1248.28 s at 25 fps, 31207 frames. Real words, nothing crafted.
+#
+# The scan (POST /sessions -> data_warnings, default rules) finds 56 LOW_CONFIDENCE_WORD and 4
+# POSSIBLE_LABEL_SWAP: 'Altogether. Twelve' 8:28.06, 'Yes. I' 8:58.75, 'Okay. And' 9:42.99,
+# "Yeah. It's" 12:47.59. In each one, the island's last word starts the other speaker's sentence.
+# AMI has 0 overlapping words in Deepgram's answer, so OVERLAPPING_SPEECH is proven on the crafted
+# transcript only (tests/unit/test_data_warnings.py, tests/fixtures/imperfect_transcript.py).
+# Warnings only: no step asks about a finding, and none changes a word, label, time or the audio.
+#
+#   1  roles: no frame changes. All 4 swaps involve speaker_1/2, so all 4 are listed.  31207 = 20:48.28
+#   2  bleep "Thank" at 18:26.47 (confidence 0.49): applied with LOW_CONFIDENCE_WORD. 'thank' is said
+#      twice (18:26, 19:14). If the parse drops the time, the answer picks the first one. 20:48.28
+#   3  "Cut 8:58 to 9:00" covers the 'Yes. I' swap, and that 'I' is also unsure (0.44): both are reported.
+#      The quiet snap moves the edges: 53 frames, not 50.                31207 - 53 = 31154 = 20:46.16
+#      (all worked out with the engine on the STORED words, 2026-10-20)
+name: 7_7_warnings
+video: ../samples/ami_ES2002a.mp4
+data_warnings_contain: [LOW_CONFIDENCE_WORD, POSSIBLE_LABEL_SWAP]
+steps:
+  - instruction: "Speaker 2 is the host and speaker 1 is the guest"
+    expect:
+      status: applied
+      length: "20:48.28"
+      summary_contains: "4 possible speaker-label swaps"
+      warnings_contain: [POSSIBLE_LABEL_SWAP]
+  - instruction: "Bleep the word thank at 18:26"
+    answer: "the first one"
+    expect:
+      status: applied
+      length: "20:48.28"
+      warnings_contain: [LOW_CONFIDENCE_WORD]
+  - instruction: "Cut 8:58 to 9:00"
+    expect:
+      status: applied
+      length: "20:46.16"
+      warnings_contain: [POSSIBLE_LABEL_SWAP, LOW_CONFIDENCE_WORD]

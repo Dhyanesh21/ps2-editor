@@ -47,6 +47,7 @@ from app.jobs.render import RenderRights, submit_render
 from app.jobs.sessions import (
     ServiceError,
     create_session,
+    data_warnings,
     get_history,
     get_timeline,
     render_request_for,
@@ -182,7 +183,10 @@ def get_job(job_id: str, db: Db, store: Store, settings: Settings) -> JobView:
     "/sessions", status_code=201, response_model=SessionCreated, openapi_extra=post_extras()
 )
 def post_session(body: SessionCreate, db: Db) -> SessionCreated:
-    return SessionCreated(session_id=create_session(db, body.video_id), video_id=body.video_id)
+    session_id = create_session(db, body.video_id)
+    return SessionCreated(
+        session_id=session_id, video_id=body.video_id, data_warnings=data_warnings(db, session_id)
+    )
 
 
 def _start_render(

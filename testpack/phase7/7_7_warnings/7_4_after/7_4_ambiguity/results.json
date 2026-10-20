@@ -1,0 +1,1885 @@
+{
+  "data_warnings": [
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'on.' at 2:31.25 (original time): the transcript is unsure of this word (confidence 0.43, under 0.50).",
+      "word_ids": [
+        "w_0370"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'bus' at 2:35.22 (original time): the transcript is unsure of this word (confidence 0.48, under 0.50).",
+      "word_ids": [
+        "w_0379"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'late' at 2:35.78 (original time): the transcript is unsure of this word (confidence 0.50, under 0.50).",
+      "word_ids": [
+        "w_0381"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'and' at 2:36.74 (original time): the transcript is unsure of this word (confidence 0.43, under 0.50).",
+      "word_ids": [
+        "w_0383"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'so' at 2:38.82 (original time): the transcript is unsure of this word (confidence 0.43, under 0.50).",
+      "word_ids": [
+        "w_0391"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'you' at 2:56.14 (original time): the transcript is unsure of this word (confidence 0.49, under 0.50).",
+      "word_ids": [
+        "w_0442"
+      ]
+    },
+    {
+      "code": "LOW_CONFIDENCE_WORD",
+      "message": "'Trishree' at 3:15.09 (original time): the transcript is unsure of this word (confidence 0.37, under 0.50).",
+      "word_ids": [
+        "w_0482"
+      ]
+    }
+  ],
+  "data_warnings_missing": [],
+  "error": null,
+  "file": "sessions/7_4_ambiguity.yaml",
+  "final_timeline_hash": "ef7f15a07d679a1072dcf3dda9ae6acb73aea350aec6c26abeec1003e16b5849",
+  "passed": true,
+  "run_id": "20261020T052447Z-d36a34",
+  "seconds": 193.537,
+  "session": "7_4_ambiguity",
+  "session_id": "acce428c-cfd6-4b39-868d-2657cf12a81a",
+  "steps": [
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "222.800 s, expected 3:42.8 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:42.8",
+        "status": "applied"
+      },
+      "instruction": "Add a caption 'Tip' when I say welcome to the channel",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6684,
+        "actual_s": 222.8,
+        "expected": "3:42.8",
+        "fps": "30/1"
+      },
+      "n": 1,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "anchor": {
+                  "first_word": "w_0091",
+                  "last_word": "w_0094",
+                  "source_ref": "main"
+                },
+                "caption_id": "cap_0001",
+                "kind": "caption",
+                "op": "caption",
+                "style": {
+                  "color": null,
+                  "position": null,
+                  "size": null
+                },
+                "text": "Tip",
+                "why": {
+                  "decided_by": null,
+                  "instruction": "Add a caption 'Tip' when I say welcome to the channel",
+                  "matched": "welcome to the channel.",
+                  "snapped_ms": null,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Added caption 'Tip' at 0:41 (current time).",
+            "time_policy": "current_output",
+            "timeline_hash": "05f48555bc38fdb53db8c7157370ec9163b46a442bae4e39ef40fb8d227b684c",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 5,
+          "sent": "Add a caption 'Tip' when I say welcome to the channel",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "05f48555bc38fdb53db8c7157370ec9163b46a442bae4e39ef40fb8d227b684c",
+      "warnings": []
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "222.800 s, expected 3:42.8 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:42.8",
+        "status": "applied"
+      },
+      "instruction": "Add a caption 'Pricing' when I say people always ask me about pricing",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6684,
+        "actual_s": 222.8,
+        "expected": "3:42.8",
+        "fps": "30/1"
+      },
+      "n": 2,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "anchor": {
+                  "first_word": "w_0258",
+                  "last_word": "w_0263",
+                  "source_ref": "main"
+                },
+                "caption_id": "cap_0002",
+                "kind": "caption",
+                "op": "caption",
+                "style": {
+                  "color": null,
+                  "position": null,
+                  "size": null
+                },
+                "text": "Pricing",
+                "why": {
+                  "decided_by": null,
+                  "instruction": "Add a caption 'Pricing' when I say people always ask me about pricing",
+                  "matched": "People always ask me about pricing.",
+                  "snapped_ms": null,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Added caption 'Pricing' at 1:53 (current time).",
+            "time_policy": "current_output",
+            "timeline_hash": "15b203ea200b10f6938c3d8343e1fb5caa908728eff28464ed58db81e273105f",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 2,
+          "sent": "Add a caption 'Pricing' when I say people always ask me about pricing",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "15b203ea200b10f6938c3d8343e1fb5caa908728eff28464ed58db81e273105f",
+      "warnings": []
+    },
+    {
+      "answer": "the second one",
+      "answer_sent": true,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "Changed the style of caption 'Pricing'.",
+          "name": "summary",
+          "passed": true
+        },
+        {
+          "detail": "222.800 s, expected 3:42.8 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:42.8",
+        "status": "applied",
+        "summary_contains": "'Pricing'"
+      },
+      "instruction": "Make that caption red",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6684,
+        "actual_s": 222.8,
+        "expected": "3:42.8",
+        "fps": "30/1"
+      },
+      "n": 3,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": "PROVIDER_UNAVAILABLE",
+            "ops": [],
+            "parts": [],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "The language model service is busy, down or refused the request. Try again later.",
+            "time_policy": "current_output",
+            "timeline_hash": "15b203ea200b10f6938c3d8343e1fb5caa908728eff28464ed58db81e273105f",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 2,
+          "sent": "Make that caption red",
+          "status": "rejected"
+        },
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "asking"
+              }
+            ],
+            "question": {
+              "options": [
+                {
+                  "label": "'Tip' at 0:41",
+                  "option_id": "o_cap_0001"
+                },
+                {
+                  "label": "'Pricing' at 1:53",
+                  "option_id": "o_cap_0002"
+                }
+              ],
+              "part_index": 0,
+              "question": "Which caption do you mean?"
+            },
+            "render_job_id": null,
+            "status": "needs_clarification",
+            "summary": "Which caption do you mean?",
+            "time_policy": "current_output",
+            "timeline_hash": "15b203ea200b10f6938c3d8343e1fb5caa908728eff28464ed58db81e273105f",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 3,
+          "sent": "Make that caption red",
+          "status": "needs_clarification"
+        },
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "caption_id": "cap_0002",
+                "op": "style_caption",
+                "style": {
+                  "color": "red",
+                  "position": null,
+                  "size": null
+                },
+                "why": {
+                  "decided_by": "answer=o_cap_0002",
+                  "instruction": "Make that caption red",
+                  "matched": "caption cap_0002 'Pricing'",
+                  "snapped_ms": null,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Changed the style of caption 'Pricing'.",
+            "time_policy": "current_output",
+            "timeline_hash": "372d1d657df867f8b984cca38e5c8d0362c2dfc924590102e16cf7c7592d1910",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "the second one",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "372d1d657df867f8b984cca38e5c8d0362c2dfc924590102e16cf7c7592d1910",
+      "warnings": []
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected needs_clarification, got needs_clarification",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "3",
+          "name": "options",
+          "passed": true
+        },
+        {
+          "detail": "pauses over 1 s",
+          "name": "options_contain",
+          "passed": true
+        },
+        {
+          "detail": "um/uh/er",
+          "name": "options_contain",
+          "passed": true
+        },
+        {
+          "detail": "Neither",
+          "name": "options_contain",
+          "passed": true
+        },
+        {
+          "detail": "222.800 s, expected 3:42.8 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:42.8",
+        "options": 3,
+        "options_contain": [
+          "pauses over 1 s",
+          "um/uh/er",
+          "Neither"
+        ],
+        "status": "needs_clarification"
+      },
+      "instruction": "Remove the boring part",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 6684,
+        "actual_s": 222.8,
+        "expected": "3:42.8",
+        "fps": "30/1"
+      },
+      "n": 4,
+      "options": [
+        "Shorten 13 pauses over 1 s (saves 27.73 s)",
+        "Remove 9 um/uh/er (saves 2.8 s)",
+        "Neither: I'll give a time or a quote"
+      ],
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "asking"
+              }
+            ],
+            "question": {
+              "options": [
+                {
+                  "label": "Shorten 13 pauses over 1 s (saves 27.73 s)",
+                  "option_id": "o_vague_pauses"
+                },
+                {
+                  "label": "Remove 9 um/uh/er (saves 2.8 s)",
+                  "option_id": "o_vague_fillers"
+                },
+                {
+                  "label": "Neither: I'll give a time or a quote",
+                  "option_id": "o_vague_none"
+                }
+              ],
+              "part_index": 0,
+              "question": "I cannot tell which part 'the boring part' means. Do one of these instead?"
+            },
+            "render_job_id": null,
+            "status": "needs_clarification",
+            "summary": "I cannot tell which part 'the boring part' means. Do one of these instead?",
+            "time_policy": "current_output",
+            "timeline_hash": "372d1d657df867f8b984cca38e5c8d0362c2dfc924590102e16cf7c7592d1910",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 2,
+          "sent": "Remove the boring part",
+          "status": "needs_clarification"
+        }
+      ],
+      "status": "needs_clarification",
+      "timeline_hash": "372d1d657df867f8b984cca38e5c8d0362c2dfc924590102e16cf7c7592d1910",
+      "warnings": []
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "Shortened 13 pauses to 250 ms. New length 3:15.",
+          "name": "summary",
+          "passed": true
+        },
+        {
+          "detail": "195.067 s, expected 3:15.067 (0.01 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:15.067",
+        "status": "applied",
+        "summary_contains": "pauses to 250 ms"
+      },
+      "instruction": "the first one",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 5852,
+        "actual_s": 195.067,
+        "expected": "3:15.067",
+        "fps": "30/1"
+      },
+      "n": 5,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "op": "cut",
+                "src_ms": [
+                  8400,
+                  9800
+                ],
+                "why": {
+                  "decided_by": "rule:silence_over_1000ms",
+                  "instruction": "Remove the boring part",
+                  "matched": "the 1.66 s pause after 'everyone'",
+                  "snapped_ms": 15,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  16567,
+                  17567
+                ],
+                "why": {
+                  "decided_by": "rule:silence_over_1000ms",
+                  "instruction": "Remove the boring part",
+                  "matched": "the 1.26 s pause after 'tools'",
+                  "snapped_ms": 13,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  39867,
+                  40633
+                ],
+                "why": {
+                  "decided_by": "rule:silence_over_1000ms",
+                  "instruction": "Remove the boring part",
+                  "matched": "the 1.02 s pause after 'fun'",
+                  "snapped_ms": 12,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  60400,
+                  61467
+                ],
+                "why": {
+                  "decided_by": "rule:silence_over_1000ms",
+                  "instruction": "Remove the boring part",
+                  "matched": "the 1.34 s pause after 'slow'",
+                  "snapped_ms": 15,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  74933,
+                  76400
+                ],
+                "why": {
+                  "decided_by": "rule:silence_over_1000ms",
+                  "instruction": "Remove the boring part",
+                  "matched": "the 1.74 s pause after 'doing'",
+                  "snapped_ms": 13,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  84600,
+                  86233
+                ],
+                "why": {
+                  "decided_by": "rule:silence_over_1000ms",
+                  "instruction": "Remove the boring part",
+                  "matched": "the 1.9 s pause after 'audio'",
+                  "snapped_ms": 12,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  97867,
+                  107167
+                ],
+                "why": {
+                  "decided_by": "rule:silence_over_1000ms",
+                  "instruction": "Remove the boring part",
+                  "matched": "the 9.53 s pause after 'time'",
+                  "snapped_ms": 17,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  138900,
+                  139833
+                ],
+                "why": {
+                  "decided_by": "rule:silence_over_1000ms",
+                  "instruction": "Remove the boring part",
+                  "matched": "the 1.18 s pause after 'is'",
+                  "snapped_ms": 15,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  140900,
+                  142100
+                ],
+                "why": {
+                  "decided_by": "rule:silence_over_1000ms",
+                  "instruction": "Remove the boring part",
+                  "matched": "the 1.42 s pause after 'depends'",
+                  "snapped_ms": 15,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  142833,
+                  144500
+                ],
+                "why": {
+                  "decided_by": "rule:silence_over_1000ms",
+                  "instruction": "Remove the boring part",
+                  "matched": "the 1.9 s pause after 'Uh'",
+                  "snapped_ms": 15,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  165933,
+                  166900
+                ],
+                "why": {
+                  "decided_by": "rule:silence_over_1000ms",
+                  "instruction": "Remove the boring part",
+                  "matched": "the 1.22 s pause after 'know'",
+                  "snapped_ms": 5,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  180433,
+                  181700
+                ],
+                "why": {
+                  "decided_by": "rule:silence_over_1000ms",
+                  "instruction": "Remove the boring part",
+                  "matched": "the 1.5 s pause after 'that'",
+                  "snapped_ms": 12,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  187733,
+                  192800
+                ],
+                "why": {
+                  "decided_by": "rule:silence_over_1000ms",
+                  "instruction": "Remove the boring part",
+                  "matched": "the 5.34 s pause after 'use'",
+                  "snapped_ms": 13,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Shortened 13 pauses to 250 ms. New length 3:15.",
+            "time_policy": "current_output",
+            "timeline_hash": "8a17e7f96f0e1e4c143546856c36fd408562693ecf5a1a578b7ee664c30b5b5d",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "the first one",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "8a17e7f96f0e1e4c143546856c36fd408562693ecf5a1a578b7ee664c30b5b5d",
+      "warnings": []
+    },
+    {
+      "answer": "the first one",
+      "answer_sent": true,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "Removed 9 filler words (uh, um). New length 3:12.",
+          "name": "summary",
+          "passed": true
+        },
+        {
+          "detail": "192.267 s, expected 3:12.267 (0.01 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:12.267",
+        "status": "applied",
+        "summary_contains": "filler words"
+      },
+      "instruction": "Make it shorter",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 5768,
+        "actual_s": 192.267,
+        "expected": "3:12.267",
+        "fps": "30/1"
+      },
+      "n": 6,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": "PROVIDER_UNAVAILABLE",
+            "ops": [],
+            "parts": [],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "The language model service is busy, down or refused the request. Try again later.",
+            "time_policy": "current_output",
+            "timeline_hash": "8a17e7f96f0e1e4c143546856c36fd408562693ecf5a1a578b7ee664c30b5b5d",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 2,
+          "sent": "Make it shorter",
+          "status": "rejected"
+        },
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "asking"
+              }
+            ],
+            "question": {
+              "options": [
+                {
+                  "label": "Remove 9 um/uh/er (saves 2.8 s)",
+                  "option_id": "o_vague_fillers"
+                },
+                {
+                  "label": "Neither: I'll give a time or a quote",
+                  "option_id": "o_vague_none"
+                }
+              ],
+              "part_index": 0,
+              "question": "I cannot tell which part 'Make it shorter' means. Do one of these instead?"
+            },
+            "render_job_id": null,
+            "status": "needs_clarification",
+            "summary": "I cannot tell which part 'Make it shorter' means. Do one of these instead?",
+            "time_policy": "current_output",
+            "timeline_hash": "8a17e7f96f0e1e4c143546856c36fd408562693ecf5a1a578b7ee664c30b5b5d",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 3,
+          "sent": "Make it shorter",
+          "status": "needs_clarification"
+        },
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "op": "cut",
+                "src_ms": [
+                  9933,
+                  10233
+                ],
+                "why": {
+                  "decided_by": "rule:filler_list",
+                  "instruction": "Make it shorter",
+                  "matched": "Um",
+                  "snapped_ms": 13,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  32900,
+                  33167
+                ],
+                "why": {
+                  "decided_by": "rule:filler_list",
+                  "instruction": "Make it shorter",
+                  "matched": "Um",
+                  "snapped_ms": 17,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  40767,
+                  41067
+                ],
+                "why": {
+                  "decided_by": "rule:filler_list",
+                  "instruction": "Make it shorter",
+                  "matched": "Uh",
+                  "snapped_ms": 17,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  86367,
+                  86600
+                ],
+                "why": {
+                  "decided_by": "rule:filler_list",
+                  "instruction": "Make it shorter",
+                  "matched": "Uh",
+                  "snapped_ms": 10,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  94067,
+                  94300
+                ],
+                "why": {
+                  "decided_by": "rule:filler_list",
+                  "instruction": "Make it shorter",
+                  "matched": "Uh",
+                  "snapped_ms": 17,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  109767,
+                  110067
+                ],
+                "why": {
+                  "decided_by": "rule:filler_list",
+                  "instruction": "Make it shorter",
+                  "matched": "Uh",
+                  "snapped_ms": 12,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  139967,
+                  140133
+                ],
+                "why": {
+                  "decided_by": "rule:filler_list",
+                  "instruction": "Make it shorter",
+                  "matched": "um",
+                  "snapped_ms": 3,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  142200,
+                  142700
+                ],
+                "why": {
+                  "decided_by": "rule:filler_list",
+                  "instruction": "Make it shorter",
+                  "matched": "Uh",
+                  "snapped_ms": 10,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  167433,
+                  167933
+                ],
+                "why": {
+                  "decided_by": "rule:filler_list",
+                  "instruction": "Make it shorter",
+                  "matched": "uh",
+                  "snapped_ms": 13,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Removed 9 filler words (uh, um). New length 3:12.",
+            "time_policy": "current_output",
+            "timeline_hash": "d71d1975708a0e80a50fdda054a8a86047d9f7a703eff77dc0ef5750374a76bd",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "the first one",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "d71d1975708a0e80a50fdda054a8a86047d9f7a703eff77dc0ef5750374a76bd",
+      "warnings": []
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected needs_clarification, got needs_clarification",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "People always ask me about pricing",
+          "name": "options_contain",
+          "passed": true
+        },
+        {
+          "detail": "cost model changed",
+          "name": "options_contain",
+          "passed": true
+        },
+        {
+          "detail": "192.267 s, expected 3:12.267 (0.01 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:12.267",
+        "options_contain": [
+          "People always ask me about pricing",
+          "cost model changed"
+        ],
+        "status": "needs_clarification"
+      },
+      "instruction": "Remove the part about pricing",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 5768,
+        "actual_s": 192.267,
+        "expected": "3:12.267",
+        "fps": "30/1"
+      },
+      "n": 7,
+      "options": [
+        "1:35 'People always ask me about pricing.'",
+        "1:39 'I'll get to pricing in a bit.'",
+        "1:45 'Okay, pricing.'",
+        "1:46 'So the cost model changed last year.'",
+        "1:48 'Pricing used to be per video.'",
+        "1:50 'Honestly, the pricing is confusing for most of the creators\u2026'",
+        "2:24 'One last thing on pricing.'",
+        "2:25 'Always check how much it costs you per month before you sub\u2026'",
+        "2:29 'Don't spend more.'"
+      ],
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": "PROVIDER_UNAVAILABLE",
+            "ops": [],
+            "parts": [],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "The language model service is busy, down or refused the request. Try again later.",
+            "time_policy": "current_output",
+            "timeline_hash": "d71d1975708a0e80a50fdda054a8a86047d9f7a703eff77dc0ef5750374a76bd",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 2,
+          "sent": "Remove the part about pricing",
+          "status": "rejected"
+        },
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "asking"
+              }
+            ],
+            "question": {
+              "options": [
+                {
+                  "label": "1:35 'People always ask me about pricing.'",
+                  "option_id": "o_w_0258_w_0263"
+                },
+                {
+                  "label": "1:39 'I'll get to pricing in a bit.'",
+                  "option_id": "o_w_0273_w_0279"
+                },
+                {
+                  "label": "1:45 'Okay, pricing.'",
+                  "option_id": "o_w_0296_w_0297"
+                },
+                {
+                  "label": "1:46 'So the cost model changed last year.'",
+                  "option_id": "o_w_0298_w_0304"
+                },
+                {
+                  "label": "1:48 'Pricing used to be per video.'",
+                  "option_id": "o_w_0305_w_0310"
+                },
+                {
+                  "label": "1:50 'Honestly, the pricing is confusing for most of the creators\u2026'",
+                  "option_id": "o_w_0315_w_0337"
+                },
+                {
+                  "label": "2:24 'One last thing on pricing.'",
+                  "option_id": "o_w_0420_w_0424"
+                },
+                {
+                  "label": "2:25 'Always check how much it costs you per month before you sub\u2026'",
+                  "option_id": "o_w_0425_w_0436"
+                },
+                {
+                  "label": "2:29 'Don't spend more.'",
+                  "option_id": "o_w_0437_w_0439"
+                }
+              ],
+              "part_index": 0,
+              "question": "I found 9 parts about 'pricing'. Which one do you mean?"
+            },
+            "render_job_id": null,
+            "status": "needs_clarification",
+            "summary": "I found 9 parts about 'pricing'. Which one do you mean?",
+            "time_policy": "current_output",
+            "timeline_hash": "d71d1975708a0e80a50fdda054a8a86047d9f7a703eff77dc0ef5750374a76bd",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 2,
+          "sent": "Remove the part about pricing",
+          "status": "needs_clarification"
+        }
+      ],
+      "status": "needs_clarification",
+      "timeline_hash": "d71d1975708a0e80a50fdda054a8a86047d9f7a703eff77dc0ef5750374a76bd",
+      "warnings": []
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "190.800 s, expected 3:10.8 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:10.8",
+        "status": "applied"
+      },
+      "instruction": "the second one",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 5724,
+        "actual_s": 190.8,
+        "expected": "3:10.8",
+        "fps": "30/1"
+      },
+      "n": 8,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "op": "cut",
+                "src_ms": [
+                  117600,
+                  119067
+                ],
+                "why": {
+                  "decided_by": "answer=o_w_0273_w_0279",
+                  "instruction": "Remove the part about pricing",
+                  "matched": "I'll get to pricing in a bit.",
+                  "snapped_ms": 17,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Cut 1:39-1:40 (current time). New length 3:10.",
+            "time_policy": "current_output",
+            "timeline_hash": "e41b9bada1c7ea75b781b387f7e6c8b39a734562f1dcb3c164d6746458bbc076",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "the second one",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "e41b9bada1c7ea75b781b387f7e6c8b39a734562f1dcb3c164d6746458bbc076",
+      "warnings": []
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "180.767 s, expected 3:00.767 (0.01 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:00.767",
+        "status": "applied"
+      },
+      "instruction": "Remove 0:30-0:40",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 5423,
+        "actual_s": 180.767,
+        "expected": "3:00.767",
+        "fps": "30/1"
+      },
+      "n": 9,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "op": "cut",
+                "src_ms": [
+                  32700,
+                  32900
+                ],
+                "why": {
+                  "decided_by": "rule:quiet_snap",
+                  "instruction": "Remove 0:30-0:40",
+                  "matched": "0:30-0:40",
+                  "snapped_ms": 33,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  33167,
+                  39867
+                ],
+                "why": {
+                  "decided_by": "rule:quiet_snap",
+                  "instruction": "Remove 0:30-0:40",
+                  "matched": "0:30-0:40",
+                  "snapped_ms": 33,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  40633,
+                  40767
+                ],
+                "why": {
+                  "decided_by": "rule:quiet_snap",
+                  "instruction": "Remove 0:30-0:40",
+                  "matched": "0:30-0:40",
+                  "snapped_ms": 33,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  41067,
+                  44067
+                ],
+                "why": {
+                  "decided_by": "rule:quiet_snap",
+                  "instruction": "Remove 0:30-0:40",
+                  "matched": "0:30-0:40",
+                  "snapped_ms": 33,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Cut 0:30-0:40 (current time). New length 3:00. Caption 'Tip' removed: its words were cut.",
+            "time_policy": "current_output",
+            "timeline_hash": "9d7e00dc9c14bd3119c8b067065e23ec270ee6df063c948a3d0b5300372e9174",
+            "warnings": [
+              {
+                "code": "CAPTION_HIDDEN",
+                "group_id": "g_0007",
+                "message": "Caption 'Tip' removed: its words were cut."
+              }
+            ]
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "Remove 0:30-0:40",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "9d7e00dc9c14bd3119c8b067065e23ec270ee6df063c948a3d0b5300372e9174",
+      "warnings": [
+        "CAPTION_HIDDEN"
+      ]
+    },
+    {
+      "answer": "yes",
+      "answer_sent": true,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "170.767 s, expected 2:50.767 (0.01 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "2:50.767",
+        "status": "applied"
+      },
+      "instruction": "Remove 0:30-0:40",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 5123,
+        "actual_s": 170.767,
+        "expected": "2:50.767",
+        "fps": "30/1"
+      },
+      "n": 10,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": {
+              "options": [
+                {
+                  "label": "Yes",
+                  "option_id": "yes"
+                },
+                {
+                  "label": "No",
+                  "option_id": "no"
+                }
+              ],
+              "part_index": 0,
+              "question": "You just cut 'Remove 0:30-0:40' (current time). Sending it again would cut the next 10 s too (original 0:44-0:54). Cut it too?"
+            },
+            "render_job_id": null,
+            "status": "needs_clarification",
+            "summary": "You just cut 'Remove 0:30-0:40' (current time). Sending it again would cut the next 10 s too (original 0:44-0:54). Cut it too?",
+            "time_policy": "current_output",
+            "timeline_hash": "9d7e00dc9c14bd3119c8b067065e23ec270ee6df063c948a3d0b5300372e9174",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "Remove 0:30-0:40",
+          "status": "needs_clarification"
+        },
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "op": "cut",
+                "src_ms": [
+                  44067,
+                  54067
+                ],
+                "why": {
+                  "decided_by": null,
+                  "instruction": "Remove 0:30-0:40",
+                  "matched": "0:30-0:40",
+                  "snapped_ms": null,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Cut 0:30-0:40 (current time). New length 2:50.",
+            "time_policy": "current_output",
+            "timeline_hash": "e775492fb465b28743db86e6653c4701862aeba37289fb07315a17f207d81f2d",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "yes",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "e775492fb465b28743db86e6653c4701862aeba37289fb07315a17f207d81f2d",
+      "warnings": []
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected needs_clarification, got needs_clarification",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "5",
+          "name": "options",
+          "passed": true
+        },
+        {
+          "detail": "Remove 0:30-0:40 (edit 7)",
+          "name": "options_contain",
+          "passed": true
+        },
+        {
+          "detail": "Remove 0:30-0:40 (edit 8)",
+          "name": "options_contain",
+          "passed": true
+        },
+        {
+          "detail": "170.767 s, expected 2:50.8 (1.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "2:50.8",
+        "options": 5,
+        "options_contain": [
+          "Remove 0:30-0:40 (edit 7)",
+          "Remove 0:30-0:40 (edit 8)"
+        ],
+        "status": "needs_clarification"
+      },
+      "instruction": "Put back what I removed",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 5123,
+        "actual_s": 170.767,
+        "expected": "2:50.8",
+        "fps": "30/1"
+      },
+      "n": 11,
+      "options": [
+        "Remove the boring part",
+        "Make it shorter",
+        "Remove the part about pricing",
+        "Remove 0:30-0:40 (edit 7)",
+        "Remove 0:30-0:40 (edit 8)"
+      ],
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [],
+            "parts": [],
+            "question": {
+              "options": [
+                {
+                  "label": "Remove the boring part",
+                  "option_id": "o_g_0004"
+                },
+                {
+                  "label": "Make it shorter",
+                  "option_id": "o_g_0005"
+                },
+                {
+                  "label": "Remove the part about pricing",
+                  "option_id": "o_g_0006"
+                },
+                {
+                  "label": "Remove 0:30-0:40 (edit 7)",
+                  "option_id": "o_g_0007"
+                },
+                {
+                  "label": "Remove 0:30-0:40 (edit 8)",
+                  "option_id": "o_g_0008"
+                }
+              ],
+              "part_index": 0,
+              "question": "Which edit do you mean?"
+            },
+            "render_job_id": null,
+            "status": "needs_clarification",
+            "summary": "Which edit do you mean?",
+            "time_policy": "current_output",
+            "timeline_hash": "e775492fb465b28743db86e6653c4701862aeba37289fb07315a17f207d81f2d",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 2,
+          "sent": "Put back what I removed",
+          "status": "needs_clarification"
+        }
+      ],
+      "status": "needs_clarification",
+      "timeline_hash": "e775492fb465b28743db86e6653c4701862aeba37289fb07315a17f207d81f2d",
+      "warnings": []
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "Restored: Remove 0:30-0:40.",
+          "name": "summary",
+          "passed": true
+        },
+        {
+          "detail": "180.800 s, expected 3:00.8 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:00.8",
+        "status": "applied",
+        "summary_contains": "Restored: Remove 0:30-0:40"
+      },
+      "instruction": "the fourth one",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 5424,
+        "actual_s": 180.8,
+        "expected": "3:00.8",
+        "fps": "30/1"
+      },
+      "n": 12,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "restore",
+            "code": null,
+            "ops": [],
+            "parts": [],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Restored: Remove 0:30-0:40.",
+            "time_policy": "current_output",
+            "timeline_hash": "f979a9e19544f087e1da175a4bb4ee79b065d7c72c82570f5534cd0c4ab1c792",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "the fourth one",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "f979a9e19544f087e1da175a4bb4ee79b065d7c72c82570f5534cd0c4ab1c792",
+      "warnings": []
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected needs_clarification, got needs_clarification",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "4",
+          "name": "options",
+          "passed": true
+        },
+        {
+          "detail": "Thanks for watching",
+          "name": "options_contain",
+          "passed": true
+        },
+        {
+          "detail": "180.800 s, expected 3:00.8 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "3:00.8",
+        "options": 4,
+        "options_contain": [
+          "Thanks for watching"
+        ],
+        "status": "needs_clarification"
+      },
+      "instruction": "Remove everything after I say thanks",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 5424,
+        "actual_s": 180.8,
+        "expected": "3:00.8",
+        "fps": "30/1"
+      },
+      "n": 13,
+      "options": [
+        "0:30 'Um, before I start, thanks for clicking on this video.'",
+        "1:27 'So thanks to everyone who asked in the comments.'",
+        "2:22 'Thanks to my friend who taught me that.'",
+        "2:39 'Thanks for watching.'"
+      ],
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": "PROVIDER_UNAVAILABLE",
+            "ops": [],
+            "parts": [],
+            "question": null,
+            "render_job_id": null,
+            "status": "rejected",
+            "summary": "The language model service is busy, down or refused the request. Try again later.",
+            "time_policy": "current_output",
+            "timeline_hash": "f979a9e19544f087e1da175a4bb4ee79b065d7c72c82570f5534cd0c4ab1c792",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 2,
+          "sent": "Remove everything after I say thanks",
+          "status": "rejected"
+        },
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "asking"
+              }
+            ],
+            "question": {
+              "options": [
+                {
+                  "label": "0:30 'Um, before I start, thanks for clicking on this video.'",
+                  "option_id": "o_w_0070_w_0070"
+                },
+                {
+                  "label": "1:27 'So thanks to everyone who asked in the comments.'",
+                  "option_id": "o_w_0265_w_0265"
+                },
+                {
+                  "label": "2:22 'Thanks to my friend who taught me that.'",
+                  "option_id": "o_w_0447_w_0447"
+                },
+                {
+                  "label": "2:39 'Thanks for watching.'",
+                  "option_id": "o_w_0495_w_0495"
+                }
+              ],
+              "part_index": 0,
+              "question": "'thanks' is said 4 times. Which one do you mean?"
+            },
+            "render_job_id": null,
+            "status": "needs_clarification",
+            "summary": "'thanks' is said 4 times. Which one do you mean?",
+            "time_policy": "current_output",
+            "timeline_hash": "f979a9e19544f087e1da175a4bb4ee79b065d7c72c82570f5534cd0c4ab1c792",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 3,
+          "sent": "Remove everything after I say thanks",
+          "status": "needs_clarification"
+        }
+      ],
+      "status": "needs_clarification",
+      "timeline_hash": "f979a9e19544f087e1da175a4bb4ee79b065d7c72c82570f5534cd0c4ab1c792",
+      "warnings": []
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "160.200 s, expected 2:40.2 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "2:40.2",
+        "status": "applied"
+      },
+      "instruction": "the last one",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 4806,
+        "actual_s": 160.2,
+        "expected": "2:40.2",
+        "fps": "30/1"
+      },
+      "n": 14,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "op": "cut",
+                "src_ms": [
+                  202200,
+                  222800
+                ],
+                "why": {
+                  "decided_by": "answer=o_w_0495_w_0495",
+                  "instruction": "Remove everything after I say thanks",
+                  "matched": "everything after 'Thanks' at 2:39",
+                  "snapped_ms": 10,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Cut 2:40-3:00 (current time). New length 2:40.",
+            "time_policy": "current_output",
+            "timeline_hash": "ef7f15a07d679a1072dcf3dda9ae6acb73aea350aec6c26abeec1003e16b5849",
+            "warnings": [
+              {
+                "code": "SUB_FRAME_SEGMENT_DROPPED",
+                "message": "original 222800-222810 ms is under one frame"
+              }
+            ]
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "the last one",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "ef7f15a07d679a1072dcf3dda9ae6acb73aea350aec6c26abeec1003e16b5849",
+      "warnings": [
+        "SUB_FRAME_SEGMENT_DROPPED"
+      ]
+    }
+  ],
+  "video": "sessions/../samples/me_1speaker.mp4",
+  "video_id": "v_9d14d4a045afe32b"
+}

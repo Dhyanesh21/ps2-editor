@@ -284,6 +284,23 @@ def test_an_upload_of_a_video_that_is_already_ready_leaves_no_spool_file(
     assert list(upload_spool.iterdir()) == []
 
 
+def test_the_transcript_record_keeps_cross_speaker_overlaps_found_before_the_trim(
+    db: Session,
+    sessions: sessionmaker[Session],
+    store: InMemoryObjectStore,
+    queue: FakeQueue,
+    upload: bytes,
+    tmp_path: Path,
+) -> None:
+    """O1d: the stored words are trimmed, so the overlaps are kept beside them for the scan."""
+    video_id, job_id = submit_upload(db, upload, queue)
+    run(job_id, sessions, store, tmp_path)
+
+    expected = MockSTT(FIXTURE).transcribe(tmp_path / "unused.wav")
+    stored = load(sessions, TranscriptRecord, video_id).json["overlaps"]
+    assert stored == [list(o) for o in expected.overlaps]
+
+
 def test_the_transcript_records_which_speech_model_made_it(
     db: Session,
     sessions: sessionmaker[Session],

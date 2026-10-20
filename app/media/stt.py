@@ -82,7 +82,9 @@ def map_deepgram(response: Any) -> Transcript:
     Text is `punctuated_word` (the sentence rules need its punctuation), falling back to `word`.
     Only the words are read: any paragraphs, sentences or utterances section is ignored.
     If a word's end runs into the next word (seen on nova-3), the end is trimmed to the next
-    word's start and the transcript carries a WORD_TIMING_CLAMPED warning.
+    word's start and the transcript carries a WORD_TIMING_CLAMPED warning. When the two words
+    have different speakers, the overlap is also kept in `overlaps` (O1d): after the trim it
+    would look like two words that merely touch.
     """
     raw = _raw_words(response)
     if not raw:
@@ -105,16 +107,24 @@ def map_deepgram(response: Any) -> Transcript:
 
     clamped = False
     words: list[Word] = []
+    overlaps: list[tuple[str, str, int]] = []
     for index, (text, start, end, confidence, speaker) in enumerate(parsed):
         if index + 1 < len(parsed):
-            next_start = parsed[index + 1][1]
+            next_start, next_speaker = parsed[index + 1][1], parsed[index + 1][4]
             if next_start < start:
                 raise _bad()  # we never reorder a provider's words
             if end > next_start:
+                if speaker is not None and next_speaker is not None and speaker != next_speaker:
+                    overlaps.append((word_id(index + 1), word_id(index + 2), end - next_start))
                 end, clamped = next_start, True
         words.append(Word(word_id(index + 1), text, start, end, confidence, speaker))
     warnings = (CLAMP_WARNING,) if clamped else ()
-    return Transcript(tuple(words), warnings=warnings, source=_deepgram_source(response))
+    return Transcript(
+        tuple(words),
+        warnings=warnings,
+        source=_deepgram_source(response),
+        overlaps=tuple(overlaps),
+    )
 
 
 def _deepgram_source(response: Any) -> SttSource | None:

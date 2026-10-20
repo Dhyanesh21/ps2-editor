@@ -44,6 +44,9 @@ class Transcript:
     warnings: tuple[str, ...] = field(default=(), compare=False)
     # Which model made it. Not part of identity either: the same words are the same transcript.
     source: SttSource | None = field(default=None, compare=False)
+    # (word id, next word id, ms) where two speakers' words overlapped in the provider's answer,
+    # found before the trim that keeps the words well ordered (O1d). Not part of identity.
+    overlaps: tuple[tuple[str, str, int], ...] = field(default=(), compare=False)
 
     def __post_init__(self) -> None:
         previous: Word | None = None

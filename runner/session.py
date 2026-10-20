@@ -49,6 +49,7 @@ class Expect(BaseModel):
     sync: bool | None = None  # render: the manifest's sync check passed and matches the timeline
     options: int | None = None  # a question: how many options it lists
     options_contain: list[str] | None = None  # a question: each text is in some option's label
+    warnings_contain: list[str] | None = None  # each warning code is on the step's answer
 
     @model_validator(mode="after")
     def _length_reads(self) -> "Expect":
@@ -79,6 +80,8 @@ class _File(BaseModel):
 
     name: str = Field(pattern=r"^[A-Za-z0-9_-]+$")  # used in keys and as the result folder
     video: str  # relative to the session file's folder
+    # each code is among the transcript findings POST /sessions returned (O1b, O1d)
+    data_warnings_contain: list[str] | None = None
     steps: list[Step] = Field(min_length=1)
 
 
@@ -88,6 +91,7 @@ class Session:
     video: Path
     steps: tuple[Step, ...]
     file: Path
+    data_warnings_contain: tuple[str, ...] = ()
 
 
 def load_session(path: Path) -> Session:
@@ -101,7 +105,8 @@ def load_session(path: Path) -> Session:
         first = error.errors()[0]
         where = ".".join(str(part) for part in first["loc"]) or "(the file)"
         raise SessionFileError(f"{path}: {where}: {first['msg']}") from None
-    return Session(parsed.name, path.parent / parsed.video, tuple(parsed.steps), path)
+    wanted = tuple(parsed.data_warnings_contain or ())
+    return Session(parsed.name, path.parent / parsed.video, tuple(parsed.steps), path, wanted)
 
 
 def find_sessions(target: Path) -> list[Path]:
@@ -260,6 +265,9 @@ class _Run:
                 checks.append(
                     _check("options_contain", any(text in label for label in labels), text)
                 )
+        record["warnings"] = [w.get("code") for w in (outcome.body or {}).get("warnings") or []]
+        for code in expect.warnings_contain or []:
+            checks.append(_check("warnings_contain", code in record["warnings"], code))
         if expect.length is not None:
             record["length"], check = self.length_check(expect.length)
             checks.append(check)
@@ -348,6 +356,8 @@ def run_session(
         "steps": [],
         "final_timeline_hash": None,
         "timeline": None,
+        "data_warnings": [],
+        "data_warnings_missing": [],
         "error": None,
         "passed": False,
     }
@@ -373,6 +383,9 @@ def run_session(
         result["error"] = created.error
         return result
     run.session_id = result["session_id"] = created.body["session_id"]
+    result["data_warnings"] = created.body.get("data_warnings") or []
+    codes = {w.get("code") for w in result["data_warnings"]}
+    result["data_warnings_missing"] = [c for c in spec.data_warnings_contain if c not in codes]
 
     for n, step in enumerate(spec.steps, start=1):
         record = run.instruction(n, step) if step.instruction is not None else run.render(n, step)
@@ -381,7 +394,9 @@ def run_session(
             result["final_timeline_hash"] = record["timeline_hash"]
     result["timeline"], _ = run.timeline()
     result["seconds"] = round(poll.clock() - started, 3)
-    result["passed"] = all(s["passed"] for s in result["steps"])
+    result["passed"] = (
+        all(s["passed"] for s in result["steps"]) and not result["data_warnings_missing"]
+    )
     return result
 
 

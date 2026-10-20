@@ -4,7 +4,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
-from app.engine.models import Answer
+from app.engine.models import Answer, TimelineWarning
 
 # The database keeps `done`; the form (and so the API) says `succeeded`.
 PUBLIC_STATUS = {"queued": "queued", "running": "running", "done": "succeeded", "failed": "failed"}
@@ -73,6 +73,9 @@ class SessionCreate(Body):
 class SessionCreated(BaseModel):
     session_id: str
     video_id: str
+    # O1b/O1d: every finding about the transcript's data, shown once here. An instruction's
+    # answer repeats only the ones its edit touches. Warnings only: nothing was changed.
+    data_warnings: list[TimelineWarning] = []
 
 
 class InstructionBody(Body):

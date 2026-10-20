@@ -1390,6 +1390,12 @@ components:
         video_id:
           type: string
           title: Video Id
+        data_warnings:
+          items:
+            $ref: '#/components/schemas/TimelineWarning'
+          type: array
+          title: Data Warnings
+          default: []
       type: object
       required:
       - session_id

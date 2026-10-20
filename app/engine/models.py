@@ -505,6 +505,9 @@ class TranscriptView(Strict):
     sha256: str
     words: tuple[WordView, ...]
     sentences: tuple[SentenceView, ...]
+    # Findings about the transcript's own data (O1b, O1d), made outside the engine when the
+    # session starts. An answer repeats the ones its edit touches; they never change a timeline.
+    data_warnings: tuple[TimelineWarning, ...] = ()
 
 
 class Clarification(Strict):

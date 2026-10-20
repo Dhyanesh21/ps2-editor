@@ -24,6 +24,7 @@ from app.engine.models import (
     SentenceView,
     Source,
     Timeline,
+    TimelineWarning,
     TranscriptView,
     WordView,
 )
@@ -32,6 +33,7 @@ from app.jobs.errors import ServiceError
 from app.jobs.intake import has_edit_facts
 from app.jobs.render import RenderRequest, RenderRights
 from app.media.config import MediaSettings
+from app.media.data_warnings import scan
 from app.media.embed import Embedder, embed_sentences, shortlist
 from app.media.sentences import segment_sentences, sentence_text
 from app.media.transcript import Transcript, Word
@@ -65,6 +67,36 @@ def _not_ready(video_id: str, why: str) -> ServiceError:
     return ServiceError("VIDEO_NOT_READY", why, {"video_id": video_id})
 
 
+def view_of(transcript: Transcript, settings: MediaSettings) -> TranscriptView:
+    """What the engine sees of a transcript: ids, times, labels, sentences, and the findings
+    about its data (O1b, O1d) under the configured rules. Reading only: no word changes."""
+    index = segment_sentences(transcript.words, settings.sentence_rules())
+    return TranscriptView(
+        sha256=transcript.sha256(),
+        words=tuple(
+            WordView(
+                word_id=w.id, text=w.text, start_ms=w.start_ms, end_ms=w.end_ms, speaker=w.speaker
+            )
+            for w in transcript.words
+        ),
+        sentences=tuple(
+            SentenceView(
+                sentence_id=s.id,
+                first_word=s.first_word,
+                last_word=s.last_word,
+                start_ms=s.start_ms,
+                end_ms=s.end_ms,
+                text=sentence_text(transcript, s),
+            )
+            for s in index.sentences
+        ),
+        data_warnings=tuple(
+            TimelineWarning(code=w.code, message=w.message, word_ids=list(w.word_ids))
+            for w in scan(transcript, settings.data_rules())
+        ),
+    )
+
+
 def _initial_state(video: Video, record: TranscriptRecord) -> SessionState:
     document = record.json
     if not has_edit_facts(video, document):
@@ -82,28 +114,9 @@ def _initial_state(video: Video, record: TranscriptRecord) -> SessionState:
         )
         for w in document["words"]
     )
-    transcript = Transcript(words)
-    index = segment_sentences(words, MediaSettings().sentence_rules())
-    view = TranscriptView(
-        sha256=transcript.sha256(),
-        words=tuple(
-            WordView(
-                word_id=w.id, text=w.text, start_ms=w.start_ms, end_ms=w.end_ms, speaker=w.speaker
-            )
-            for w in words
-        ),
-        sentences=tuple(
-            SentenceView(
-                sentence_id=s.id,
-                first_word=s.first_word,
-                last_word=s.last_word,
-                start_ms=s.start_ms,
-                end_ms=s.end_ms,
-                text=sentence_text(transcript, s),
-            )
-            for s in index.sentences
-        ),
-    )
+    # a record from before overlaps were kept has none to report
+    overlaps = tuple((a, b, ms) for a, b, ms in document.get("overlaps", []))
+    view = view_of(Transcript(words, overlaps=overlaps), MediaSettings())
     source = Source(
         source_id=f"src_{video.sha256[:16]}",
         sha256=video.sha256,
@@ -141,6 +154,12 @@ def create_session(db: Session, video_id: str) -> str:
     )
     db.commit()
     return session_id
+
+
+def data_warnings(db: Session, session_id: str) -> list[TimelineWarning]:
+    """Every finding about the session's transcript data, as the session started with them."""
+    _, state = _load(db, session_id)
+    return list(state.view.data_warnings)
 
 
 # ---------------- using a session ----------------
