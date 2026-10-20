@@ -49,6 +49,16 @@ RECORDED = [
     ("Undo the second-to-last cut but keep the music", "rejected", "NOTHING_TO_TARGET"),  # no music
     # 7.6, by hand: nobody was named the guest on this transcript yet, so it says how to
     ("Remove everything the guest says about their favourite animal", "rejected", "UNSUPPORTED"),
+    # H3, Groq's own parses from the live run of sessions/hard_03.yaml (2026-10-20): the model
+    # dropped "at" ("80 seconds"), and sent no text for "a caption at 5:00". 1:20 and 5:00 are
+    # both past this 1:00 video's end, so the answer is the time, never "no time" or "no text"
+    ("Add a caption 'Eighty' at 80 seconds", "rejected", "OUT_OF_RANGE"),
+    ("Add a caption 'Minute twenty' at a minute twenty", "rejected", "OUT_OF_RANGE"),
+    ("Add a caption at 5:00", "rejected", "OUT_OF_RANGE"),
+    # H4: the saved (2026-10-18) shape of "Make it bigger"; no caption exists here
+    ("Make it bigger", "rejected", "NOTHING_TO_TARGET"),
+    # H4, by hand in the shape the prompt now asks for (target null): see test_groq_hard_cases.py
+    ("Add background music", "applied", None),
 ]
 
 
@@ -147,3 +157,16 @@ def test_real_shape_of_undo_the_second_to_last_cut_keeps_the_music() -> None:
     assert (answer.status, answer.action) == ("applied", "restore")
     assert answer.summary == "Undid: edit 1. The music stays."
     assert [g.enabled for g in after.history.groups] == [False, True, True]
+
+
+def test_added_music_survives_undoing_the_second_to_last_cut() -> None:
+    """[H4] the order of sessions/hard_04.yaml: cut, music, cut, then the targeted undo."""
+    now = state()
+    for text in ("Remove 0:40-0:45", "Add background music", "Remove 0:10-0:15"):
+        answer, now = apply_instruction(now, text, DEPS)
+        assert answer.status == "applied", (text, answer.summary)
+    answer, after = apply_instruction(now, "Undo the second-to-last cut but keep the music", DEPS)
+    assert (answer.status, answer.action) == ("applied", "restore")
+    assert answer.summary.endswith("The music stays.")
+    assert [g.enabled for g in after.history.groups] == [False, True, True]
+    assert any(isinstance(op, OpMusic) for g in after.history.groups if g.enabled for op in g.ops)

@@ -1,0 +1,20 @@
+{
+  "instruction": "Add background music",
+  "result": {
+    "intents": [
+      {
+        "op": "music",
+        "target": null,
+        "after": null,
+        "factor": null,
+        "factor_mode": null,
+        "text": null,
+        "style": null,
+        "min_silence_s": null,
+        "preset": null,
+        "music_source": "generated",
+        "reason": null
+      }
+    ]
+  }
+}

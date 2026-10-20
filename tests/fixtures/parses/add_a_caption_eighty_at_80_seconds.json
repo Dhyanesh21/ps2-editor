@@ -1,0 +1,26 @@
+{
+  "instruction": "Add a caption 'Eighty' at 80 seconds",
+  "result": {
+    "intents": [
+      {
+        "op": "caption",
+        "keep": null,
+        "role": null,
+        "text": "Eighty",
+        "after": null,
+        "style": null,
+        "factor": null,
+        "preset": null,
+        "reason": null,
+        "target": {
+          "kind": "time",
+          "time_text": "80 seconds"
+        },
+        "factor_mode": null,
+        "music_source": null,
+        "role_speaker": null,
+        "min_silence_s": null
+      }
+    ]
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "instruction": "Add a caption 'Minute twenty' at a minute twenty",
+  "result": {
+    "intents": [
+      {
+        "op": "caption",
+        "keep": null,
+        "role": null,
+        "text": "Minute twenty",
+        "after": null,
+        "style": null,
+        "factor": null,
+        "preset": null,
+        "reason": null,
+        "target": {
+          "kind": "time",
+          "time_text": "a minute twenty"
+        },
+        "factor_mode": null,
+        "music_source": null,
+        "role_speaker": null,
+        "min_silence_s": null
+      }
+    ]
+  }
+}

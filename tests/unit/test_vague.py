@@ -77,6 +77,14 @@ def test_a_vague_cut_asks_with_the_options_our_rules_found(text: str) -> None:
     ]
 
 
+def test_a_vague_everything_asks_and_never_cuts() -> None:
+    """Live 2026-10-20 (sessions/hard_06.yaml): Groq read "Cut everything" as a vague target.
+    Even then the engine never cuts on a guess: it asks, like any vague request."""
+    question = resolve(Intent(op="cut", target=VagueTarget(hint="everything")))
+    assert isinstance(question, Clarification)
+    assert "'everything'" in question.question
+
+
 def test_choosing_the_pauses_shortens_them_like_the_pause_rule() -> None:
     result = resolve(INTENTS[BORING], choice="o_vague_pauses")
     assert cuts(result) == [(1633, 4367), (7633, 8867)]  # same edges as test_silences

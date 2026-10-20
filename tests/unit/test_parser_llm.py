@@ -474,6 +474,28 @@ def _rule(name: str) -> str:
     return " ".join(SYSTEM_PROMPT.split(f"- {name}:")[1].split("\n- ")[0].split())
 
 
+def test_the_prompt_says_a_caption_style_request_stays_a_style_edit_with_no_caption() -> None:
+    """Live 2026-10-20 (sessions/hard_04.yaml): with no caption in the context, Groq read "Make
+    it bigger" as not_an_edit. Saying there is no caption is our code's job (NOTHING_TO_TARGET)."""
+    rule = _rule("caption")
+    assert "style_caption" in rule and "caption_ref" in rule
+    assert "no caption" in rule and "not_an_edit" in rule
+
+
+def test_the_prompt_says_everything_is_the_whole_video_never_vague() -> None:
+    """Live 2026-10-20 (sessions/hard_06.yaml): "Cut everything" came back as target vague,
+    so it asked which part instead of refusing with WOULD_REMOVE_EVERYTHING."""
+    rule = _rule("vague")
+    assert "everything" in rule and "whole_video" in rule and "never vague" in rule
+
+
+def test_the_prompt_says_adding_music_never_targets_music_ref() -> None:
+    """Live 2026-10-20 (sessions/hard_04.yaml): "Add background music" came back with target
+    music_ref "the music", which only names music that is already there."""
+    rule = _rule("music")
+    assert "target null" in rule and "never music_ref" in rule
+
+
 def test_the_prompt_says_how_speakers_and_roles_are_read() -> None:
     """7.6 (A4): "the guest" stays the word guest (our code knows who that is), "everything X
     says about Y" is scope all, and naming roles is assign_role, never a cut."""

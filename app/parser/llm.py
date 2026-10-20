@@ -59,14 +59,20 @@ Rules:
   ...", otherwise null (only those words).
 - vague: "the boring part", "make it shorter", "cut the bad bits": cut with target vague and
   the user's phrase as hint. Never invent a time or a topic for it. A part with a named subject
-  ("the part about pricing") is topic, never vague.
+  ("the part about pricing") is topic, never vague. "Everything", "the whole video", "all of it"
+  ("cut everything", "speed up everything") are whole_video, never vague.
 - caption_ref also names a place: "cut that caption" is cut with target caption_ref.
 - caption: text is exactly what the user typed. style_caption: size "bigger"/"smaller" for relative.
+  "Make it bigger", "make it red", "move it to the top" are style_caption with caption_ref
+  (hint "it") even when the context lists no caption: never not_an_edit (if there is no caption,
+  our code tells the user).
 - bleep / mute: target is usually the words to hide (words) or a time phrase.
 - reorder: target is the part to move; after is where it goes: words ("after I say thanks"), a
   time phrase, or time_text "the start" / "the end". Leave after null for "to the start".
 - music: background music under the whole video; music_source "generated" unless the user gives
-  a file. "the music" as a target is music_ref ("remove the music" is restore with music_ref).
+  a file. Adding music ("add background music") has target null, never music_ref: music_ref
+  names music that is already there. "the music" as a target is music_ref ("remove the music"
+  is restore with music_ref).
 - remove_fillers: "remove the ums", "cut the filler words": target null (the whole video).
 - remove_silences: "shorten the pauses", "cut the dead air", "silences longer than 2 seconds":
   target null; min_silence_s is the length the user said in seconds (2), else null.
