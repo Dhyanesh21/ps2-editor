@@ -132,9 +132,11 @@ instruction) was estimated at $0.0015 in its manifest.
 - **No 40 scripted scenarios in CI (O4).** CI runs 2,079 unit, integration and end-to-end tests with mock adapters,
   but the 18 session files run only live against the API.
 - **Daily LLM cap, and no fallback for it.** Groq's free tier allows 200k tokens per day per model (about one
-  fresh parse every 24 minutes). The fallback model covers bad output only, not a 429, so the server runs
-  gpt-oss-20b. 20b reads two hard-case steps differently from 120b (H3 step 7, H6 step 3). The engine handles both
-  safely (rejects, nothing applied), but with a less helpful code.
+  fresh parse every 24 minutes). The fallback model covers bad output only, not a 429. The server ran gpt-oss-20b
+  for the first live runs, and 20b read two hard-case steps differently from 120b (H3 step 7, H6 step 3); the
+  engine handled both safely (rejects, nothing applied), but with a less helpful code. Since 2026-10-20 the server
+  runs 120b with 20b as the fallback, so once 120b's daily quota is spent, uncached instructions are rejected with
+  `PROVIDER_UNAVAILABLE` until the reset.
 - **H4 and H7 not re-run live** after their fixes, for the same reason. Their proof is unit tests on recorded real
   parses (`tests/unit/test_recorded_parses.py`).
 - **Overlapping speech can't be shown on real audio.** Deepgram nova-2 on mono audio drops overlapped words, so

@@ -252,8 +252,8 @@ LLM_PROVIDER=groq
 LLM_BASE_URL=
 LLM_API_KEY=
 LLM_LICENCE=
-# 20b for both until a fallback on a daily-limit 429 exists (see the note below).
-LLM_MODEL=openai/gpt-oss-20b
+# 120b, with 20b as the fallback for bad output. There is no fallback on a daily-limit 429 (see the note below).
+LLM_MODEL=openai/gpt-oss-120b
 LLM_FALLBACK_MODEL=openai/gpt-oss-20b
 LLM_USD_PER_MTOK=openai/gpt-oss-120b=0.15/0.60,openai/gpt-oss-20b=0.075/0.30
 GROQ_API_KEY=__GROQ_API_KEY__
@@ -322,21 +322,23 @@ awk -F= '/^[A-Z]/{print $1, (length($2) ? "set" : "EMPTY")}' .env | column -t
 `EMPTY` is correct for: `S3_ENDPOINT_URL`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_PUBLIC_ENDPOINT_URL`, `LLM_BASE_URL`,
 `LLM_API_KEY`, `LLM_LICENCE`, `STT_BASE_URL`. Every other variable must say `set`.
 
-**LLM models: note for later.** The intended setup is `LLM_MODEL=openai/gpt-oss-120b` with
-`LLM_FALLBACK_MODEL=openai/gpt-oss-20b`. Both are 20b today only because the 120b daily quota is used up. The
-fallback model, however, covers **bad output only**. On an HTTP 429 the client waits `LLM_BACKOFF_S` once, retries the
-**same** model, and then answers `PROVIDER_UNAVAILABLE` (`app/parser/llm.py`, `chat_json`). The test that pins this is
-`tests/unit/test_parser_llm.py::test_429_twice_is_provider_unavailable_after_one_backoff`. **No test proves a fallback
-on a daily-limit 429, because none is implemented.** Until it is, prod stays on `LLM_MODEL=openai/gpt-oss-20b`.
-Once it exists and is tested, switch back with:
+**LLM models.** Prod runs `LLM_MODEL=openai/gpt-oss-120b` with `LLM_FALLBACK_MODEL=openai/gpt-oss-20b` (since
+2026-10-20; it ran 20b for both earlier that day while the 120b daily quota was used up). The fallback model covers
+**bad output only**. On an HTTP 429 the client waits `LLM_BACKOFF_S` once, retries the **same** model, and then
+answers `PROVIDER_UNAVAILABLE` (`app/parser/llm.py`, `chat_json`). The test that pins this is
+`tests/unit/test_parser_llm.py::test_429_twice_is_provider_unavailable_after_one_backoff`. **No fallback on a
+daily-limit 429 is implemented**, so when 120b's daily quota is spent, every instruction that is not in the parse
+cache is rejected with `PROVIDER_UNAVAILABLE` until Groq's daily reset. This was a deliberate choice: 120b reads the
+hard cases better (4.6), and the risk is accepted. To move to 20b for the rest of the day (each model has its own
+daily bucket):
 
 ```bash
-sed -i 's|^LLM_MODEL=.*|LLM_MODEL=openai/gpt-oss-120b|' .env && dc up -d api worker
+sed -i 's|^LLM_MODEL=.*|LLM_MODEL=openai/gpt-oss-20b|' .env && dc up -d api worker
 ```
 
-The parse cache does not know which model wrote a row (key = instruction + context), so a parse 20b got wrong keeps
-replaying after the switch. To make every instruction parse again on 120b, empty the cache, then restore the laptop's
-rows (4.3) if they were made on 120b:
+The parse cache does not know which model wrote a row (key = instruction + context), so a parse one model got wrong
+keeps replaying after a switch. To make every instruction parse again on the new model, empty the cache, then restore
+the laptop's rows (4.3) if they were made on that model:
 
 ```bash
 dc exec -T postgres psql -U incubrix -d incubrix -c 'TRUNCATE llm_parse_cache'
@@ -646,7 +648,8 @@ The $60 budget warns you mid-month. A full month 24/7 (~$94) passes the $85 aler
   On an 8 GiB instance, 1 GiB keeps the worker's peak at about 2–3 GiB, and the 2 GB swapfile is insurance, not headroom. A
   60-minute 1080p video (about 1.5–2.5 GB) has to be re-encoded (for example to 720p, about 2 Mbps) to fit.
   The 60-minute latency measurement (O2) runs on the laptop, not on this server.
-- **There is no fallback on a daily-limit 429.** The fallback model covers bad output only, so prod runs 20b as the main model.
+- **There is no fallback on a daily-limit 429.** The fallback model covers bad output only. Prod runs 120b, so when its
+  daily quota is spent, uncached instructions are rejected with `PROVIDER_UNAVAILABLE` until the reset (see 2.4).
 - **Postgres has no backups on the server** (step 7). S3 objects are kept, but the database is a single volume.
 - **Download links can expire before `RESULT_LINK_EXPIRES_S`.** They are signed with the instance role's temporary
   credentials, and a link dies when the credentials that signed it expire. Ask for a fresh link.
