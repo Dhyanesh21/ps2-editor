@@ -37,6 +37,7 @@ COPY schemas ./schemas
 COPY README.md CLAUDE.md .env.example docker-compose.yml Makefile openapi.yaml ./
 COPY scripts ./scripts
 COPY runner ./runner
+COPY sessions ./sessions
 COPY docs ./docs
 COPY testpack ./testpack
 COPY tests ./tests
