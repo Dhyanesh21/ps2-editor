@@ -109,6 +109,20 @@ def test_empty_endpoint_uses_aws_and_the_default_credential_chain() -> None:
     assert client._request_signer._credentials.access_key == "env-key-id"
 
 
+def test_empty_endpoint_uses_given_keys_when_both_are_set() -> None:
+    # A host with no IAM role (Lightsail) reaches real S3 with its bucket's own keys.
+    client = build_client("", "bucket-key-id", "bucket-secret")
+
+    assert client.meta.endpoint_url.endswith("amazonaws.com")
+    assert client._request_signer._credentials.access_key == "bucket-key-id"
+
+
+def test_empty_endpoint_with_one_key_missing_still_uses_the_default_chain() -> None:
+    client = build_client("", "bucket-key-id", "")
+
+    assert client._request_signer._credentials.access_key == "env-key-id"
+
+
 def test_custom_endpoint_uses_path_style_and_given_keys() -> None:
     client = build_client("http://seaweedfs:8333", "dev-key", "dev-secret")
 
@@ -135,6 +149,21 @@ def test_links_use_the_internal_endpoint_when_no_public_one_is_configured() -> N
     store = S3ObjectStore(build_client("http://seaweedfs:8333", "dev-key", "dev-secret"), "bkt")
 
     assert store.url("renders/j1/output.mp4").startswith("http://seaweedfs:8333/bkt/renders/j1/")
+
+
+@pytest.mark.parametrize(
+    "endpoint", ["", "https://s3.us-east-1.amazonaws.com", "http://seaweedfs:8333"]
+)
+def test_links_are_sigv4_on_real_s3_and_seaweedfs(endpoint: str) -> None:
+    # botocore signs with SigV2 in us-east-1 unless told otherwise, and S3 refuses SigV2 for
+    # buckets made after June 2020, so every link must be SigV4 whatever the endpoint.
+    store = S3ObjectStore(build_client(endpoint, "dev-key", "dev-secret"), "bkt")
+
+    url = store.url("renders/j1/output.mp4")
+
+    assert "X-Amz-Algorithm=AWS4-HMAC-SHA256" in url
+    assert "AWSAccessKeyId=" not in url
+    assert "%2Fus-east-1%2Fs3%2Faws4_request" in url
 
 
 def test_get_store_signs_for_s3_public_endpoint_url(monkeypatch: pytest.MonkeyPatch) -> None:

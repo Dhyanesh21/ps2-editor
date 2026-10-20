@@ -7,17 +7,25 @@ from botocore.exceptions import BotoCoreError, ClientError
 from app.storage.base import StorageError
 
 # Short connect timeout and few retries: a dead server should fail fast, not stall startup.
-_BASE = Config(connect_timeout=5, retries={"max_attempts": 2})
+# SigV4 always: botocore still presigns with SigV2 in us-east-1 and for custom endpoints, and S3
+# refuses SigV2 on buckets made after June 2020, so those download links would not open.
+_BASE = Config(connect_timeout=5, retries={"max_attempts": 2}, signature_version="s3v4")
 
 
 def build_client(endpoint_url: str, access_key: str, secret_key: str) -> Any:
     """S3 client for SeaweedFS (endpoint set) or real AWS (endpoint empty).
 
-    With an empty endpoint nothing is passed explicitly, so boto3 resolves the endpoint and
-    credentials itself (environment, shared config, IAM role). With a custom endpoint the
-    configured keys are used and addressing is path-style, since `bucket.seaweedfs` has no DNS.
+    With an empty endpoint boto3 resolves the endpoint itself. The credentials are the
+    configured keys when both are set (a host with no IAM role, such as Lightsail with its
+    bucket's keys), else boto3's own chain (environment, shared config, IAM role). With a custom
+    endpoint the configured keys are used and addressing is path-style, since `bucket.seaweedfs`
+    has no DNS.
     """
     if not endpoint_url:
+        if access_key and secret_key:
+            return boto3.client(
+                "s3", aws_access_key_id=access_key, aws_secret_access_key=secret_key, config=_BASE
+            )
         return boto3.client("s3", config=_BASE)
     return boto3.client(
         "s3",
