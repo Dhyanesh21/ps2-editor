@@ -68,6 +68,7 @@ from app.engine.models import (
     TranscriptView,
     WholeVideo,
     WordsTarget,
+    WordView,
 )
 from app.engine.timemap import (
     TimeMapError,
@@ -86,10 +87,13 @@ EMBED_THRESHOLD = 0.27
 TOPIC_OPTIONS_MAX = 10  # a topic question never lists more sentences than this
 QUIET_SNAP_MS = 150  # O1a: a time-cut edge inside a word moves to silence at most this far
 _LABEL_CHARS = 60
+# ADR-0016: an auto caption is at most two 42-character subtitle lines and 6 s of original time
+AUTO_CAPTION_MAX_CHARS = 84
+AUTO_CAPTION_MAX_MS = 6000
 _SIZES = ("s", "m", "l", "xl")
 _HANDLED = {
     "cut", "keep_only", "speed", "mute", "bleep", "reorder", "caption", "style_caption", "music",
-    "remove_fillers", "remove_silences", "protect_pause", "assign_role",
+    "remove_fillers", "remove_silences", "protect_pause", "assign_role", "auto_caption",
 }  # fmt: skip
 MUSIC_GAIN_DB = -18.0  # generated background music sits well under speech
 MUSIC_DUCK_DB = -12.0  # and dips a further 12 dB while someone talks
@@ -1129,6 +1133,64 @@ def _caption_ops(ctx: _Ctx, intent: Intent, region: _Region, offset: int) -> lis
     ]
 
 
+def _auto_caption_ops(ctx: _Ctx, intent: Intent, offset: int) -> list[Operation]:
+    """'Auto-caption the video' (ADR-0016): a caption on every chunk of every sentence, all in one
+    group so one undo takes them back. Sentences already cut get one too: replay hides it until
+    the cut is restored."""
+    _whole_video_only(intent)
+    for group in enabled_groups(ctx.history):
+        if any(isinstance(op, OpCaption) and op.kind == "auto_caption" for op in group.ops):
+            raise _fail(
+                "ALREADY_AUTO_CAPTIONED",
+                f"The video already has auto captions (from '{group.instruction}'): undo that "
+                "edit first to make them again",
+            )
+    if not ctx.view.sentences:
+        raise _fail("NOTHING_TO_TARGET", "There is no speech to caption")
+    used = sum(
+        1 for group in ctx.history.groups for op in group.ops if isinstance(op, OpCaption)
+    )  # switched-off groups count: a caption id is never reused
+    why = Provenance(
+        instruction=ctx.instruction, matched="every sentence", decided_by="rule:auto_caption"
+    )
+    ops: list[Operation] = []
+    for sentence in ctx.view.sentences:
+        words = ctx.view.words[
+            ctx.position[sentence.first_word] : ctx.position[sentence.last_word] + 1
+        ]
+        for first, last, text in _chunks(words):
+            ops.append(
+                OpCaption(
+                    caption_id=f"cap_{used + offset + len(ops) + 1:04d}",
+                    anchor=Anchor(first_word=first, last_word=last),
+                    text=text,
+                    style=Style(),
+                    kind="auto_caption",
+                    why=why,
+                )
+            )
+    return ops
+
+
+def _chunks(words: Sequence[WordView]) -> list[tuple[str, str, str]]:
+    """One sentence as caption-sized runs of words: (first id, last id, text). A run grows while
+    its text fits AUTO_CAPTION_MAX_CHARS and its first start to last end fits AUTO_CAPTION_MAX_MS;
+    a word too long for the limit on its own is a run of its own."""
+    runs: list[list[WordView]] = []
+    for word in words:
+        if runs:
+            run = runs[-1]
+            text = " ".join(w.text for w in (*run, word))
+            if (
+                len(text) <= AUTO_CAPTION_MAX_CHARS
+                and word.end_ms - run[0].start_ms <= AUTO_CAPTION_MAX_MS
+            ):
+                run.append(word)
+                continue
+        runs.append([word])
+    return [(run[0].word_id, run[-1].word_id, " ".join(w.text for w in run)) for run in runs]
+
+
 def _style_caption_ops(ctx: _Ctx, intent: Intent) -> list[Operation] | Clarification:
     if intent.style is None:
         raise _fail("UNSUPPORTED", "Say what to change about the caption: size, colour or position")
@@ -1598,6 +1660,8 @@ def resolve_intent(
         return _role_ops(ctx, intent)
     if intent.op == "style_caption":
         return _style_caption_ops(ctx, intent)
+    if intent.op == "auto_caption":
+        return _auto_caption_ops(ctx, intent, caption_offset)
     if intent.op == "music":
         return _music_ops(ctx, intent, music_offset)
     if intent.op == "remove_fillers":

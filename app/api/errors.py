@@ -57,6 +57,7 @@ ERRORS: dict[str, ErrorSpec] = {
     "NOT_AN_EDIT": ErrorSpec(422, False, "That is not an editing instruction."),
     "WOULD_REMOVE_EVERYTHING": ErrorSpec(422, False, "That would leave no video."),
     "CONFLICTS_WITH_EDIT": ErrorSpec(409, False, "That conflicts with an edit already made."),
+    "ALREADY_AUTO_CAPTIONED": ErrorSpec(409, False, "The video already has auto captions."),
     "ANSWER_NOT_UNDERSTOOD": ErrorSpec(422, False, "The answer did not match any of the options."),
     "CANCELLED": ErrorSpec(409, False, "The edit was cancelled and nothing was changed."),
     "PARSE_FAILED": ErrorSpec(502, False, "The instruction could not be read. Try rephrasing it."),

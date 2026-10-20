@@ -23,6 +23,19 @@ _SIMPLE = {
     "render": "render",
     "render it": "render",
     "export": "render",
+    "auto caption": "auto_caption",
+    "auto-caption": "auto_caption",
+    "auto caption the video": "auto_caption",
+    "auto-caption the video": "auto_caption",
+    "auto caption the whole video": "auto_caption",
+    "auto-caption the whole video": "auto_caption",
+    "add captions to the whole video": "auto_caption",
+    "add captions to the video": "auto_caption",
+    "add subtitles": "auto_caption",
+    "add subtitles to the video": "auto_caption",
+    "caption the whole video": "auto_caption",
+    "caption the video": "auto_caption",
+    "caption everything": "auto_caption",
 }
 
 # Two clock times joined by a dash or a word, optionally led by from/between.

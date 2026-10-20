@@ -132,6 +132,13 @@ NEW_LENGTH = "New length {length}. "
 ROLE_SET = "{speaker} is now the {role}. "
 WHOSE_LINES = "Those are {what}. "  # 'everything the guest says about X': what was found
 CAPTION_HIDDEN = "Caption '{text}' removed: its words were cut."
+# ADR-0016: auto captions are told as counts, never one line per caption
+AUTO_CAPTIONED_ONE = "Added 1 caption from the transcript ({basis}). "
+AUTO_CAPTIONED_MANY = "Added {n} captions from the transcript ({basis}). "
+AUTO_WAITING_ONE = "1 more is on words that are cut and stays hidden until they are restored. "
+AUTO_WAITING_MANY = "{n} more are on words that are cut and stay hidden until they are restored. "
+AUTO_HIDDEN_ONE = "1 auto caption removed: its words were cut."
+AUTO_HIDDEN_MANY = "{n} auto captions removed: their words were cut."
 BASIS_SHARED = "'original' applies to all {n} times in this instruction."  # ADR-0009
 # O1b/O1d (ADR-0014): one line, whatever the count; each finding is in Answer.warnings
 DATA_CHECK = "Transcript check: {found} here (see warnings)."
@@ -709,15 +716,26 @@ def _data_line(data: Sequence[TimelineWarning]) -> list[str]:
 def _hidden_captions(
     before: Timeline, after: Timeline, group_id: str | None
 ) -> list[TimelineWarning]:
-    """Captions that were showing and are now hidden because their words were cut."""
+    """Captions that were showing and are now hidden because their words were cut. Auto
+    captions are counted in one warning: a cut can hide dozens of them."""
     was = {c.caption_id: c.status for c in before.captions}
-    return [
-        TimelineWarning(
-            code="CAPTION_HIDDEN", message=CAPTION_HIDDEN.format(text=c.text), group_id=group_id
-        )
+    gone = [
+        c
         for c in after.captions
         if c.status == "hidden" and was.get(c.caption_id, "hidden") != "hidden"
     ]
+    warnings = [
+        TimelineWarning(
+            code="CAPTION_HIDDEN", message=CAPTION_HIDDEN.format(text=c.text), group_id=group_id
+        )
+        for c in gone
+        if c.kind != "auto_caption"
+    ]
+    autos = sum(1 for c in gone if c.kind == "auto_caption")
+    if autos:
+        message = AUTO_HIDDEN_ONE if autos == 1 else AUTO_HIDDEN_MANY.format(n=autos)
+        warnings.append(TimelineWarning(code="CAPTION_HIDDEN", message=message, group_id=group_id))
+    return warnings
 
 
 # ---------------- summaries ----------------
@@ -768,7 +786,17 @@ def _summarise(
             text += _range_sentence(spans(hit), one, many, basis)
             text += _whose_lines([op for op in ops if isinstance(op, OpMute) and op.op == kind])
     shown = {c.caption_id: c for c in after.captions}
+    autos = [op for op in ops if isinstance(op, OpCaption) and op.kind == "auto_caption"]
+    if autos:
+        on = sum(1 for op in autos if shown[op.caption_id].status != "hidden")
+        one, many = AUTO_CAPTIONED_ONE, AUTO_CAPTIONED_MANY
+        text += (one if on == 1 else many).format(n=on, basis=basis)
+        if len(autos) > on:
+            waiting = len(autos) - on
+            text += AUTO_WAITING_ONE if waiting == 1 else AUTO_WAITING_MANY.format(n=waiting)
     for op in ops:
+        if isinstance(op, OpCaption) and op.kind == "auto_caption":
+            continue
         if isinstance(op, OpCaption):
             cap = shown.get(op.caption_id)
             start = cap.out_in_frame if cap is not None else None

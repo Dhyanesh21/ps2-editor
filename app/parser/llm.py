@@ -76,6 +76,9 @@ Rules:
   "Make it bigger", "make it red", "move it to the top" are style_caption with caption_ref
   (hint "it") even when the context lists no caption: never not_an_edit (if there is no caption,
   our code tells the user).
+- auto_caption: "auto-caption", "subtitle the video", "caption every line", "add captions to
+  everything": captions made from the transcript for the whole video. Target null, text null.
+  A caption with its own text or a place ("caption 'Hi' on welcome") is caption, never auto_caption.
 - bleep / mute: target is usually the words to hide (words) or a time phrase.
 - reorder: target is the part to move; after is where it goes: words ("after I say thanks"), a
   time phrase, or time_text "the start" / "the end". Leave after null for "to the start".

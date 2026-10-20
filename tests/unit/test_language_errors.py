@@ -62,7 +62,8 @@ def test_not_an_edit() -> None:
 
 
 def test_unsupported() -> None:
-    assert raised(lambda: validate_intent(Intent(op="auto_caption"))).code == "UNSUPPORTED"
+    intent = Intent(op="music", music_source="uploaded")
+    assert raised(lambda: resolve(intent, "add my own music")).code == "UNSUPPORTED"
 
 
 def test_out_of_range_is_a_caption_at_5_00_on_a_one_minute_video() -> None:

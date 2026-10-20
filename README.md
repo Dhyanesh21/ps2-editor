@@ -19,9 +19,9 @@ into a structured Intent; resolving, validating and applying it is ordinary dete
 Rendering is a separate job that produces the video, captions (burned in, plus SRT/VTT) and a manifest.
 
 Operations: cut, keep only, reorder, speed up or slow down (0.25x-4x), mute, bleep, captions (text overlays) and
-their style, filler-word removal, silence shortening (to 250 ms, with protected pauses), generated background music
-ducked under speech, undo, redo, and restoring one earlier edit. **Not built yet:** auto-captioning the whole video
-(answered `UNSUPPORTED`), uploaded music, and music on only part of the video. Times are **current edited time**
+their style, auto-captioning the whole video (word-anchored chunks of each sentence, ADR-0016), filler-word
+removal, silence shortening (to 250 ms, with protected pauses), generated background music ducked under speech,
+undo, redo, and restoring one earlier edit. **Not built yet:** uploaded music, and music on only part of the video. Times are **current edited time**
 unless the user says "original" (ADR-0009), and every answer states its `time_policy`.
 
 Live demo: `https://13.236.157.35.sslip.io` (`/docs` for the API, token in the Submission Form). The report,
@@ -301,7 +301,7 @@ Codes are UPPER_SNAKE_CASE. Add every new code to this table.
 | `INTAKE_TIMEOUT` | `intake.run_intake` | The intake job ran longer than `INTAKE_JOB_TIMEOUT_S` (default 3600 s) and RQ stopped it. Retryable: the video stays pending, so sending the same file again tries again. |
 | `INTAKE_INTERNAL_ERROR` | `intake.run_intake` | Something unexpected broke while processing an upload. The details stay in the worker log, not in the job. Not retryable: report it. |
 | `NOTHING_TO_TARGET` | `resolver.resolve_intent`, `resolve_edit_ref`, `resolve_music_ref` | The instruction names nothing we can act on: no time found in the phrase (or more than one), a quote that is never said, a topic with no match, no caption, edit or music to point at, a place to move a part to that is said more than once, a part shorter than one frame, or a vague target such as 'the boring part'. Nothing was changed; give a time or a quote. |
-| `UNSUPPORTED` | `resolver.resolve_intent`, `render.run_render` | A kind of edit or target we do not handle yet (auto captions, filler or silence removal in only part of the video, a pause length of 0.25 s or less, host/guest speakers, a speed with no factor, a caption with no text, uploaded music, music on only part of the video); also, in a render, music that has no seed to generate it from. Nothing was changed. |
+| `UNSUPPORTED` | `resolver.resolve_intent`, `render.run_render` | A kind of edit or target we do not handle yet (auto captions on only part of the video, filler or silence removal in only part of the video, a pause length of 0.25 s or less, host/guest speakers, a speed with no factor, a caption with no text, uploaded music, music on only part of the video); also, in a render, music that has no seed to generate it from. Nothing was changed. |
 | `SPEED_OUT_OF_LIMITS` | `resolver.resolve_intent`, `validator.validate_intent`, `validate_ops` | The speed is zero or negative, or outside 0.25x-4x: an absolute factor is checked on the Intent, and a relative one ("3x faster") on the final speed it would give. Nothing was changed. |
 | `WORDS_NOT_IN_EDIT` | `resolver.resolve_intent` | The words or topic were said, but only in parts already cut from the current edit, so there is nothing left to point at. Restore that edit first. |
 | `PARSE_FAILED` | `llm.GroqParser`, `llm.MockParser` | The language model did not return a usable reading of the instruction: not JSON, or JSON that breaks the Intent schema, twice in a row (one retry on the fallback model). Nothing was changed. Rephrase and try again. The mock raises it for an instruction it has no saved parse for. |
@@ -310,6 +310,7 @@ Codes are UPPER_SNAKE_CASE. Add every new code to this table.
 | `NOT_AN_EDIT` | `validator.validate_intent` | The message is not an editing instruction (a question, a chat). The reason the parser gave is in the message. Nothing was changed. |
 | `WOULD_REMOVE_EVERYTHING` | `validator.validate_ops` | The cuts (this part plus other parts of the same instruction, on top of earlier edits) would leave less than one frame of video. Nothing was changed; keep some of it. |
 | `CONFLICTS_WITH_EDIT` | `validator.validate_ops`, `clarify.check_repeat` | Two parts of one instruction change the same part of the original in ways that cannot both be true (a cut and a speed-up, or two different speeds), or the same instruction was just applied to the exact same part of the original, so doing it again would change nothing; or an undo or restore that says "but keep the music" would switch off the edit that added the music. Nothing was changed. |
+| `ALREADY_AUTO_CAPTIONED` | `resolver.resolve_intent` | "Auto-caption the video" was asked while an earlier auto-caption edit is still on. A second set would repeat every line, so nothing was changed; undo or switch off that edit first (ADR-0016). |
 | `ANSWER_NOT_UNDERSTOOD` | `clarify.reask` | The user's answer to a question matched no option (label, ordinal, time or decider), even after asking once more. The question is dropped and nothing was changed; say the instruction again. |
 | `CANCELLED` | `apply.apply_instruction`, `resolver.resolve_intent` | The user answered "no" to a yes/no question (for example "Cut it too?"), or answered "Neither" when a vague request ("the boring part", "make it shorter") was offered pauses or um/uh to remove instead, so nothing was changed. |
 | `CAPTION_HIDDEN` | `apply.apply_instruction` (an answer warning, not an exception) | A caption was showing and an edit cut all of its words, so it is hidden (not deleted; undo brings it back). The answer says "Caption 'Welcome!' removed: its words were cut." |

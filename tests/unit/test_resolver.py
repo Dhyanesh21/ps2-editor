@@ -207,7 +207,7 @@ def test_a_target_that_makes_no_sense_for_the_op_is_unsupported() -> None:
 
 
 def test_ops_the_resolver_does_not_handle_are_unsupported() -> None:
-    assert code_of(Intent(op="auto_caption")) == "UNSUPPORTED"
+    assert code_of(Intent(op="undo")) == "UNSUPPORTED"  # history ops never reach the resolver
 
 
 # ---------------- words ----------------

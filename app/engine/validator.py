@@ -28,7 +28,6 @@ from app.engine.timemap import ms_to_frame
 
 SPEED_MIN = Fraction(1, 4)  # CLAUDE.md: speed limits 0.25x-4x
 SPEED_MAX = Fraction(4)
-_NOT_DONE_YET = {"auto_caption"}
 
 
 class LanguageError(Exception):
@@ -45,8 +44,6 @@ def validate_intent(intent: Intent) -> None:
     if intent.op == "not_an_edit":
         why = f": {intent.reason}" if intent.reason else ""
         raise LanguageError("NOT_AN_EDIT", f"That is not an edit I can make{why}")
-    if intent.op in _NOT_DONE_YET:
-        raise LanguageError("UNSUPPORTED", f"'{intent.op}' is not supported yet")
     if intent.op == "speed" and intent.factor is not None:
         factor = Fraction(Decimal(str(intent.factor))).limit_denominator(1000)  # no float maths
         if factor <= 0:

@@ -89,3 +89,27 @@ def test_original_basis_is_kept_so_the_resolver_can_see_it() -> None:
     assert route(text) is None
     # ...and timeexpr still reads the basis from the whole instruction, which the resolver passes in
     assert timeexpr.parse(text)[0].basis == "original"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "auto caption",
+        "Auto-caption",
+        "auto-caption the video",
+        "Auto caption the whole video.",
+        "add captions to the whole video",
+        "add subtitles",
+        "caption the whole video",
+        "caption everything",
+    ],
+)
+def test_auto_caption(text: str) -> None:
+    intent = _only_intent(text)
+    assert intent.op == "auto_caption"
+    assert intent.target is None
+
+
+@pytest.mark.parametrize("text", ["caption that", "add a caption", "caption the intro"])
+def test_a_caption_with_a_place_or_text_goes_to_the_llm(text: str) -> None:
+    assert route(text) is None

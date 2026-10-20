@@ -38,8 +38,8 @@ def test_not_an_edit_without_a_reason_still_has_a_message() -> None:
     assert error.value.message
 
 
-def test_ops_not_done_yet_are_unsupported() -> None:
-    assert code_of_intent(Intent(op="auto_caption")) == "UNSUPPORTED"
+def test_auto_caption_passes_the_intent_check() -> None:
+    validate_intent(Intent(op="auto_caption"))  # built in ADR-0016; no op is refused here any more
 
 
 @pytest.mark.parametrize(

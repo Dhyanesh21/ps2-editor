@@ -347,3 +347,47 @@ def test_a_path_with_spaces_colons_and_quotes_still_burns_in(clip_dir: Path) -> 
     out = clip_dir / "odd_out.mp4"
     render(timeline, clip, out, ass_path=ass)
     assert _frames_with_text(out)
+
+
+# ---------- an auto caption and a manual caption at the same moment (ADR-0016) ----------
+def _two_at_once(both: bool) -> Timeline:
+    timeline = _captioned((30, 1))
+    manual = timeline.captions[0]
+    auto = manual.model_copy(update={"caption_id": "cap_0002", "kind": "auto_caption"})
+    return timeline.model_copy(update={"captions": [manual, auto] if both else [manual]})
+
+
+def _rows_with_text(path: Path, frame: int) -> int:
+    done = subprocess.run(
+        ["ffmpeg", "-nostdin", "-v", "error", "-i", str(path), "-an", "-pix_fmt", "gray",
+         "-f", "rawvideo", "-"],
+        capture_output=True, check=True, timeout=120,
+    )  # fmt: skip
+    image = done.stdout[frame * 160 * 120 : (frame + 1) * 160 * 120]
+    return sum(1 for row in range(120) if max(image[row * 160 : (row + 1) * 160]) > 200)
+
+
+def test_an_auto_and_a_manual_caption_at_once_are_both_written() -> None:
+    timeline = _two_at_once(both=True)
+    ass = to_ass(timeline, "social").text
+    events = [line for line in ass.splitlines() if line.startswith("Dialogue:")]
+    assert len(events) == 2
+    assert "\\pos" not in ass  # no fixed position: libass stacks events that would collide
+    assert to_srt(timeline).count(" --> ") == 2
+
+
+def test_an_auto_and_a_manual_caption_at_once_are_stacked_not_drawn_over_each_other(
+    clip_dir: Path,
+) -> None:
+    rows = []
+    for both in (False, True):
+        timeline = _two_at_once(both)
+        clip = media.make_black_clip(clip_dir / "black_two.mp4", frames=240, fps=(30, 1))
+        ass = clip_dir / f"two_{both}.ass"
+        ass.write_text(to_ass(timeline, "social").text)
+        out = clip_dir / f"two_out_{both}.mp4"
+        render(timeline, clip, out, ass_path=ass)
+        rows.append(_rows_with_text(out, timeline.captions[0].out_in_frame or 0))
+    one, two = rows
+    assert one > 0
+    assert two >= 2 * one  # two lines of text, one above the other

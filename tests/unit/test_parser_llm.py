@@ -564,6 +564,14 @@ def test_the_prompt_says_a_caption_style_request_stays_a_style_edit_with_no_capt
     assert "no caption" in rule and "not_an_edit" in rule
 
 
+def test_the_prompt_says_auto_caption_has_no_target_and_differs_from_a_caption() -> None:
+    """ADR-0016: phrasings the router does not know still reach auto_caption, and a caption the
+    user writes themselves is never turned into captions for the whole video."""
+    rule = _rule("auto_caption")
+    assert "Target null" in rule and "text null" in rule
+    assert "never auto_caption" in rule
+
+
 def test_the_prompt_says_everything_is_the_whole_video_never_vague() -> None:
     """Live 2026-10-20 (sessions/hard_06.yaml): "Cut everything" came back as target vague,
     so it asked which part instead of refusing with WOULD_REMOVE_EVERYTHING."""

@@ -297,48 +297,73 @@ def _place_captions(
     word_order: Sequence[str],
 ) -> list[TimelineCaption]:
     """Find each caption's output span from its words: first alive word in, last alive word out."""
-    placed: list[TimelineCaption] = []
-    for cap in sorted(captions.values(), key=lambda c: c.caption_id):
-        if cap.first_word not in word_order or cap.last_word not in word_order:
-            raise ReplayError("UNKNOWN_WORD")
-        ids = word_order[word_order.index(cap.first_word) : word_order.index(cap.last_word) + 1]
-        alive = []
-        for word_id in ids:
-            start_ms, end_ms = _word_ms(words, word_id)
-            start_frame = ms_to_frame(start_ms, fps)
-            seg = _find_segment(segments, start_frame, end=False)
-            if seg:
-                alive.append((seg, start_frame, ms_to_frame(end_ms, fps)))
-        out_in = out_out = None
-        extended = False
-        if alive:
-            first_seg, first_frame, _ = alive[0]
-            last_seg, _, last_end = alive[-1]
-            out_in = _out_frame(first_seg, first_frame)
-            end_seg = _find_segment(segments, last_end, end=True)
-            # a word cut part-way keeps the end of the segment its start is in
-            out_out = max(
-                out_in, _out_frame(end_seg, last_end) if end_seg else last_seg.out_out_frame
-            )
-            # stretch the end to the minimum, never past the end of its segment (or the video)
-            stretched = min(out_in + _min_display_frames(fps), (end_seg or last_seg).out_out_frame)
-            if stretched > out_out:
-                out_out, extended = stretched, True
-        placed.append(
-            TimelineCaption(
-                caption_id=cap.caption_id,
-                group_id=cap.group_id,
-                kind=cap.kind,
-                anchor=WordAnchor(first_word=cap.first_word, last_word=cap.last_word),
-                text=cap.text,
-                style=cap.style,
-                status="hidden" if not alive else "shown" if len(alive) == len(ids) else "partial",
-                out_in_frame=out_in,
-                out_out_frame=out_out,
-                min_display_extended=extended,
-            )
-        )
-    return placed
+    placed = [
+        _place_caption(cap, segments, fps, words, word_order)
+        for cap in sorted(captions.values(), key=lambda c: c.caption_id)
+    ]
+    # ADR-0016: an auto caption's 0.7 s stretch stops where the next auto caption starts
+    starts = sorted(
+        {c.out_in_frame for c in placed if c.kind == "auto_caption" and c.out_in_frame is not None}
+    )
+    result = []
+    for cap in placed:
+        if cap.kind == "auto_caption" and cap.min_display_extended and cap.out_in_frame is not None:
+            after = cap.out_in_frame
+            limit = next((s for s in starts if s > after), None)
+            if limit is not None and cap.out_out_frame is not None and cap.out_out_frame > limit:
+                cap = _place_caption(
+                    captions[cap.caption_id], segments, fps, words, word_order, limit
+                )
+        result.append(cap)
+    return result
+
+
+def _place_caption(
+    cap: _Caption,
+    segments: list[Segment],
+    fps: Fraction,
+    words: Mapping[str, tuple[int, int]],
+    word_order: Sequence[str],
+    limit: int | None = None,
+) -> TimelineCaption:
+    """One caption's span, its end stretched to the 0.7 s minimum but never past `limit`."""
+    if cap.first_word not in word_order or cap.last_word not in word_order:
+        raise ReplayError("UNKNOWN_WORD")
+    ids = word_order[word_order.index(cap.first_word) : word_order.index(cap.last_word) + 1]
+    alive = []
+    for word_id in ids:
+        start_ms, end_ms = _word_ms(words, word_id)
+        start_frame = ms_to_frame(start_ms, fps)
+        seg = _find_segment(segments, start_frame, end=False)
+        if seg:
+            alive.append((seg, start_frame, ms_to_frame(end_ms, fps)))
+    out_in = out_out = None
+    extended = False
+    if alive:
+        first_seg, first_frame, _ = alive[0]
+        last_seg, _, last_end = alive[-1]
+        out_in = _out_frame(first_seg, first_frame)
+        end_seg = _find_segment(segments, last_end, end=True)
+        # a word cut part-way keeps the end of the segment its start is in
+        out_out = max(out_in, _out_frame(end_seg, last_end) if end_seg else last_seg.out_out_frame)
+        # stretch the end to the minimum, never past the end of its segment (or the video)
+        stretched = min(out_in + _min_display_frames(fps), (end_seg or last_seg).out_out_frame)
+        if limit is not None:
+            stretched = min(stretched, limit)
+        if stretched > out_out:
+            out_out, extended = stretched, True
+    return TimelineCaption(
+        caption_id=cap.caption_id,
+        group_id=cap.group_id,
+        kind=cap.kind,
+        anchor=WordAnchor(first_word=cap.first_word, last_word=cap.last_word),
+        text=cap.text,
+        style=cap.style,
+        status="hidden" if not alive else "shown" if len(alive) == len(ids) else "partial",
+        out_in_frame=out_in,
+        out_out_frame=out_out,
+        min_display_extended=extended,
+    )
 
 
 def _to_timeline(

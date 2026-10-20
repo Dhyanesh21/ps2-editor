@@ -257,7 +257,7 @@ def test_a_rejection_leaves_history_equal() -> None:
     [
         ({}, "PARSE_FAILED"),
         ({"x": LanguageError("PROVIDER_UNAVAILABLE", "down")}, "PROVIDER_UNAVAILABLE"),
-        ({"x": one(op="auto_caption")}, "UNSUPPORTED"),
+        ({"x": one(op="music", music_source="uploaded")}, "UNSUPPORTED"),
         (
             {"x": one(op="speed", target=WholeVideo(), factor=10, factor_mode="absolute")},
             "SPEED_OUT_OF_LIMITS",
