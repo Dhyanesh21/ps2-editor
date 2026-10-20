@@ -47,6 +47,8 @@ RECORDED = [
     ("Cut that caption", "rejected", "NOTHING_TO_TARGET"),  # no caption yet
     ("Make it faster", "needs_clarification", None),  # asks how much (7.5)
     ("Undo the second-to-last cut but keep the music", "rejected", "NOTHING_TO_TARGET"),  # no music
+    # 7.6, by hand: nobody was named the guest on this transcript yet, so it says how to
+    ("Remove everything the guest says about their favourite animal", "rejected", "UNSUPPORTED"),
 ]
 
 

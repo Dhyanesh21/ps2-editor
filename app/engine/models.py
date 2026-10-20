@@ -37,10 +37,29 @@ class WordsTarget(Strict):
     )
 
 
+SpeakerId = Literal[
+    "speaker_1", "speaker_2", "speaker_3", "speaker_4", "speaker_5", "speaker_6", "speaker_7",
+    "speaker_8", "speaker_9",
+]  # fmt: skip
+Role = Literal["host", "guest"]
+# who a topic is about, as ONE enum: Groq strict mode refuses a union of two string enums
+# (duplicate_primitive_types), so Role | SpeakerId cannot be the field's type
+TopicSpeaker = Literal[
+    "host", "guest", "speaker_1", "speaker_2", "speaker_3", "speaker_4", "speaker_5", "speaker_6",
+    "speaker_7", "speaker_8", "speaker_9",
+]  # fmt: skip
+
+
 class TopicTarget(Strict):
     kind: Literal["topic"] = "topic"
     query: str = Field(description="Short topic, e.g. 'pricing'.")
-    speaker: Literal["host", "guest", "speaker_1", "speaker_2"] | None = None
+    speaker: TopicSpeaker | None = Field(
+        None, description="whose lines: 'the guest' = guest, 'speaker 2' = speaker_2; null = anyone"
+    )
+    # two values, never one: Groq strict mode fails its own check of a nullable one-value enum
+    scope: Literal["all", "one"] | None = Field(
+        None, description="'everything the guest says about X' = all; one part = one (or null)"
+    )
 
 
 class CaptionRef(Strict):
@@ -49,8 +68,9 @@ class CaptionRef(Strict):
 
 
 GroupType = Literal[
-    "cut", "speed", "reorder", "mute", "bleep", "caption", "style_caption", "protect_pause", "music"
-]
+    "cut", "speed", "reorder", "mute", "bleep", "caption", "style_caption", "protect_pause", "music",
+    "assign_role",
+]  # fmt: skip
 
 
 class EditRef(Strict):
@@ -120,6 +140,7 @@ class Intent(Strict):
         "remove_silences",
         "music",
         "protect_pause",
+        "assign_role",
         "restore",
         "undo",
         "redo",
@@ -143,6 +164,10 @@ class Intent(Strict):
     preset: Literal["social", "podcast"] | None = None
     music_source: Literal["generated", "uploaded"] | None = None
     reason: str | None = Field(None, description="not_an_edit only: why")
+    role_speaker: SpeakerId | None = Field(
+        None, description="assign_role only: 'speaker 2 is the host' = speaker_2"
+    )
+    role: Role | None = Field(None, description="assign_role only: host or guest")
 
 
 class ParseResult(Strict):
@@ -220,6 +245,16 @@ class OpProtect(Strict):
     why: Provenance
 
 
+class OpRole(Strict):
+    """'speaker 2 is the host': who a role names from now on. Changes no frame (replay skips it);
+    it is a group of its own so undo and restore switch it like any edit (A4)."""
+
+    op: Literal["assign_role"] = "assign_role"
+    speaker: SpeakerId
+    role: Role
+    why: Provenance
+
+
 class OpMusic(Strict):
     op: Literal["music"] = "music"
     asset_sha256: str
@@ -231,7 +266,7 @@ class OpMusic(Strict):
 
 
 Operation = Annotated[
-    OpCut | OpSpeed | OpReorder | OpMute | OpCaption | OpStyle | OpProtect | OpMusic,
+    OpCut | OpSpeed | OpReorder | OpMute | OpCaption | OpStyle | OpProtect | OpMusic | OpRole,
     Field(discriminator="op"),
 ]
 

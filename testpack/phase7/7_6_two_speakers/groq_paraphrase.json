@@ -1,0 +1,228 @@
+{
+  "cut_words": "My favorite animal is like a beagle. Well, basically, um, high priority for any animal for me is that they be willing to take a lot of physical affection from their family. Blue beagle. My family's beagle. actually told you a whole lot more about beagles. see a dog in there. House.",
+  "instruction": "Cut out whatever the guest said about his family's pet dog",
+  "model": "openai/gpt-oss-120b",
+  "parse": {
+    "intents": [
+      {
+        "after": null,
+        "factor": null,
+        "factor_mode": null,
+        "keep": null,
+        "min_silence_s": null,
+        "music_source": null,
+        "op": "cut",
+        "preset": null,
+        "reason": null,
+        "role": null,
+        "role_speaker": null,
+        "style": null,
+        "target": {
+          "kind": "topic",
+          "query": "family's pet dog",
+          "scope": "all",
+          "speaker": "guest"
+        },
+        "text": null
+      }
+    ]
+  },
+  "passed": true,
+  "steps": [
+    {
+      "answer": {
+        "action": "edit",
+        "code": null,
+        "ops": [
+          {
+            "op": "assign_role",
+            "role": "host",
+            "speaker": "speaker_2",
+            "why": {
+              "decided_by": null,
+              "instruction": "Speaker 2 is the host and speaker 1 is the guest",
+              "matched": "speaker_2 = host",
+              "snapped_ms": null,
+              "time_policy": "current_output"
+            }
+          },
+          {
+            "op": "assign_role",
+            "role": "guest",
+            "speaker": "speaker_1",
+            "why": {
+              "decided_by": null,
+              "instruction": "Speaker 2 is the host and speaker 1 is the guest",
+              "matched": "speaker_1 = guest",
+              "snapped_ms": null,
+              "time_policy": "current_output"
+            }
+          }
+        ],
+        "parts": [
+          {
+            "code": null,
+            "index": 0,
+            "message": null,
+            "status": "ok"
+          },
+          {
+            "code": null,
+            "index": 1,
+            "message": null,
+            "status": "ok"
+          }
+        ],
+        "question": null,
+        "status": "applied",
+        "summary": "Speaker 2 is now the host. Speaker 1 is now the guest.",
+        "time_policy": "current_output",
+        "timeline_hash": "375d59eaf52643cc8348f7ca82e73bff36a8ba23343a086512dba915d764f217",
+        "warnings": []
+      },
+      "sent": "Speaker 2 is the host and speaker 1 is the guest"
+    },
+    {
+      "answer": {
+        "action": "edit",
+        "code": null,
+        "ops": [],
+        "parts": [
+          {
+            "code": null,
+            "index": 0,
+            "message": null,
+            "status": "asking"
+          }
+        ],
+        "question": {
+          "options": [
+            {
+              "label": "Only the guest's lines",
+              "option_id": "o_guest_only"
+            },
+            {
+              "label": "Also the host's lead-in 'So, uh, you get to draw your favourite animal and sum up yo\u2026' at 2:38",
+              "option_id": "o_with_lead_in"
+            }
+          ],
+          "part_index": 0,
+          "question": "The host asks about it just before. Cut only the guest's (speaker_1) lines, or the host's lead-in too?"
+        },
+        "status": "needs_clarification",
+        "summary": "The host asks about it just before. Cut only the guest's (speaker_1) lines, or the host's lead-in too?",
+        "time_policy": "current_output",
+        "timeline_hash": "375d59eaf52643cc8348f7ca82e73bff36a8ba23343a086512dba915d764f217",
+        "warnings": []
+      },
+      "sent": "Cut out whatever the guest said about his family's pet dog"
+    },
+    {
+      "answer": {
+        "action": "edit",
+        "code": null,
+        "ops": [
+          {
+            "op": "cut",
+            "src_ms": [
+              187360,
+              204040
+            ],
+            "why": {
+              "decided_by": "speaker:guest=speaker_1; s_0060=embed.score=0.4161; s_0061=embed.score=0.3891; s_0067=embed.score=0.4745; s_0070=embed.score=0.4146; s_0071=embed.score=0.6566; s_0087=embed.score=0.331; s_0118=embed.score=0.4419; s_0258=embed.score=0.3521; answer=o_guest_only",
+              "instruction": "Cut out whatever the guest said about his family's pet dog",
+              "matched": "8 of the guest's (speaker_1) sentences about 'family's pet dog'",
+              "snapped_ms": 25,
+              "time_policy": "current_output"
+            }
+          },
+          {
+            "op": "cut",
+            "src_ms": [
+              217040,
+              228640
+            ],
+            "why": {
+              "decided_by": "speaker:guest=speaker_1; s_0060=embed.score=0.4161; s_0061=embed.score=0.3891; s_0067=embed.score=0.4745; s_0070=embed.score=0.4146; s_0071=embed.score=0.6566; s_0087=embed.score=0.331; s_0118=embed.score=0.4419; s_0258=embed.score=0.3521; answer=o_guest_only",
+              "instruction": "Cut out whatever the guest said about his family's pet dog",
+              "matched": "8 of the guest's (speaker_1) sentences about 'family's pet dog'",
+              "snapped_ms": 25,
+              "time_policy": "current_output"
+            }
+          },
+          {
+            "op": "cut",
+            "src_ms": [
+              239680,
+              242520
+            ],
+            "why": {
+              "decided_by": "speaker:guest=speaker_1; s_0060=embed.score=0.4161; s_0061=embed.score=0.3891; s_0067=embed.score=0.4745; s_0070=embed.score=0.4146; s_0071=embed.score=0.6566; s_0087=embed.score=0.331; s_0118=embed.score=0.4419; s_0258=embed.score=0.3521; answer=o_guest_only",
+              "instruction": "Cut out whatever the guest said about his family's pet dog",
+              "matched": "8 of the guest's (speaker_1) sentences about 'family's pet dog'",
+              "snapped_ms": 25,
+              "time_policy": "current_output"
+            }
+          },
+          {
+            "op": "cut",
+            "src_ms": [
+              295960,
+              297800
+            ],
+            "why": {
+              "decided_by": "speaker:guest=speaker_1; s_0060=embed.score=0.4161; s_0061=embed.score=0.3891; s_0067=embed.score=0.4745; s_0070=embed.score=0.4146; s_0071=embed.score=0.6566; s_0087=embed.score=0.331; s_0118=embed.score=0.4419; s_0258=embed.score=0.3521; answer=o_guest_only",
+              "instruction": "Cut out whatever the guest said about his family's pet dog",
+              "matched": "8 of the guest's (speaker_1) sentences about 'family's pet dog'",
+              "snapped_ms": 25,
+              "time_policy": "current_output"
+            }
+          },
+          {
+            "op": "cut",
+            "src_ms": [
+              378520,
+              379440
+            ],
+            "why": {
+              "decided_by": "speaker:guest=speaker_1; s_0060=embed.score=0.4161; s_0061=embed.score=0.3891; s_0067=embed.score=0.4745; s_0070=embed.score=0.4146; s_0071=embed.score=0.6566; s_0087=embed.score=0.331; s_0118=embed.score=0.4419; s_0258=embed.score=0.3521; answer=o_guest_only",
+              "instruction": "Cut out whatever the guest said about his family's pet dog",
+              "matched": "8 of the guest's (speaker_1) sentences about 'family's pet dog'",
+              "snapped_ms": 25,
+              "time_policy": "current_output"
+            }
+          },
+          {
+            "op": "cut",
+            "src_ms": [
+              800120,
+              800640
+            ],
+            "why": {
+              "decided_by": "speaker:guest=speaker_1; s_0060=embed.score=0.4161; s_0061=embed.score=0.3891; s_0067=embed.score=0.4745; s_0070=embed.score=0.4146; s_0071=embed.score=0.6566; s_0087=embed.score=0.331; s_0118=embed.score=0.4419; s_0258=embed.score=0.3521; answer=o_guest_only",
+              "instruction": "Cut out whatever the guest said about his family's pet dog",
+              "matched": "8 of the guest's (speaker_1) sentences about 'family's pet dog'",
+              "snapped_ms": 25,
+              "time_policy": "current_output"
+            }
+          }
+        ],
+        "parts": [
+          {
+            "code": null,
+            "index": 0,
+            "message": null,
+            "status": "ok"
+          }
+        ],
+        "question": null,
+        "status": "applied",
+        "summary": "Cut 6 parts (current time). Those are 8 of the guest's (speaker_1) sentences about 'family's pet dog'. New length 20:13.",
+        "time_policy": "current_output",
+        "timeline_hash": "7cee869dac50413b6b91d30053d1c1938fd8cae4a2645ab4eab4dee30b5cb081",
+        "warnings": []
+      },
+      "sent": "Only the guest's lines"
+    }
+  ]
+}

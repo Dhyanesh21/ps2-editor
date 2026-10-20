@@ -52,10 +52,12 @@ from app.engine.models import (
     OpMute,
     OpProtect,
     OpReorder,
+    OpRole,
     OpSpeed,
     OpStyle,
     Option,
     Provenance,
+    Role,
     Span,
     Style,
     Target,
@@ -82,11 +84,12 @@ SCORE_THRESHOLD = 0.7  # decider.score at or above this counts as "about the top
 # for "price" and 0.41 for "pricing", the best unrelated sentence 0.12 and 0.21 (ADR-0011)
 EMBED_THRESHOLD = 0.27
 TOPIC_OPTIONS_MAX = 10  # a topic question never lists more sentences than this
+QUIET_SNAP_MS = 150  # O1a: a time-cut edge inside a word moves to silence at most this far
 _LABEL_CHARS = 60
 _SIZES = ("s", "m", "l", "xl")
 _HANDLED = {
     "cut", "keep_only", "speed", "mute", "bleep", "reorder", "caption", "style_caption", "music",
-    "remove_fillers", "remove_silences", "protect_pause",
+    "remove_fillers", "remove_silences", "protect_pause", "assign_role",
 }  # fmt: skip
 MUSIC_GAIN_DB = -18.0  # generated background music sits well under speech
 MUSIC_DUCK_DB = -12.0  # and dips a further 12 dB while someone talks
@@ -135,6 +138,8 @@ class _Region:
     anchor: tuple[str, str] | None = None  # first and last word id, when the target is words
     moment: int | None = None  # a single original-time moment ("caption at 0:10")
     rest: tuple[Piece, ...] | None = None  # time targets: everything outside, for keep_only
+    quiet: tuple[Piece, ...] = ()  # (moved to, asked) for each edge the quiet snap moved
+    parts: tuple[tuple[str, str], ...] | None = None  # first/last word of each separate run
 
 
 def _fail(code: str, message: str) -> LanguageError:
@@ -220,7 +225,9 @@ def _span_ms(span: Span, length: int, tolerance: int) -> Piece:
     return span.start_ms, end
 
 
-def _time_region(ctx: _Ctx, target: TimeTarget, *, want_range: bool) -> _Region:
+def _time_region(
+    ctx: _Ctx, target: TimeTarget, *, want_range: bool, quiet: bool = False
+) -> _Region:
     text = target.time_text
     try:
         spans = ctx.parse_time(text)
@@ -266,7 +273,69 @@ def _time_region(ctx: _Ctx, target: TimeTarget, *, want_range: bool) -> _Region:
         before = _current_to_source(ctx, 0, start) if start > 0 else ()
         after = _current_to_source(ctx, end, length) if end < length else ()
         outside = before + after
-    return _Region(pieces=pieces, matched=text, policy=policy, rest=outside)
+    region = _Region(pieces=pieces, matched=text, policy=policy, rest=outside)
+    return _quiet_snap(ctx, region) if quiet else region
+
+
+# ---------------- O1a: cut edges move to the nearest silence ----------------
+def _quiet_point(ctx: _Ctx, ms: int) -> int | None:
+    """Where an edge that falls INSIDE a word moves: the nearest silence, if it is at most
+    QUIET_SNAP_MS away; None when the edge is not inside a word or no silence is that close.
+
+    Silence is a gap between two words, or before the first / after the last word. Words that
+    touch (one ends where the next starts) have no silence between them, so the run of touching
+    words is crossed as one block: its start and its end are the only two candidates. A tie goes
+    to the earlier one, so the answer never depends on anything but the words."""
+    words = ctx.view.words
+    inside = next((i for i, w in enumerate(words) if w.start_ms < ms < w.end_ms), None)
+    if inside is None:
+        return None
+    first = last = inside
+    while first > 0 and words[first - 1].end_ms >= words[first].start_ms:
+        first -= 1
+    while last + 1 < len(words) and words[last + 1].start_ms <= words[last].end_ms:
+        last += 1
+    distance, point = min(
+        (ms - words[first].start_ms, words[first].start_ms),
+        (words[last].end_ms - ms, words[last].end_ms),
+    )
+    return point if distance <= QUIET_SNAP_MS else None
+
+
+def _quiet_snap(ctx: _Ctx, region: _Region) -> _Region:
+    """Move the two OUTER edges of a time cut (original ms) out of the words they split.
+
+    An edge only moves inside the segment that plays it: never into a part already cut or onto
+    another speed. Edges where pieces meet (a range over several segments) are segment edges,
+    not words, and stay. `rest` (what keep_only cuts) moves with them, so it still meets the
+    region exactly. The frame snap runs after this, in _cut_ops."""
+    if not region.pieces:
+        return region
+    pieces = list(region.pieces)
+    rest = list(region.rest or ())
+    moved: list[Piece] = []
+    start, end = pieces[0][0], pieces[-1][1]
+    new_start = _quiet_point(ctx, start)
+    seg = next((g for g in ctx.timeline.segments if g.src_in_ms <= start < g.src_out_ms), None)
+    if new_start is not None and seg is not None and seg.src_in_ms <= new_start < pieces[0][1]:
+        pieces[0] = (new_start, pieces[0][1])
+        rest = [(a, new_start if b == start else b) for a, b in rest]
+        moved.append((new_start, start))
+    new_end = _quiet_point(ctx, end)
+    seg = next((g for g in ctx.timeline.segments if g.src_in_ms < end <= g.src_out_ms), None)
+    if new_end is not None and seg is not None and pieces[-1][0] < new_end <= seg.src_out_ms:
+        pieces[-1] = (pieces[-1][0], new_end)
+        rest = [(new_end if a == end else a, b) for a, b in rest]
+        moved.append((new_end, end))
+    if not moved:
+        return region
+    return replace(
+        region,
+        pieces=tuple(pieces),
+        rest=tuple(p for p in rest if p[0] < p[1]) if region.rest is not None else None,
+        quiet=tuple(moved),
+        decided_by="rule:quiet_snap",
+    )
 
 
 # ---------------- frames ----------------
@@ -439,23 +508,75 @@ def _topic_order(
     return sorted(kept)
 
 
-def _topic_region(ctx: _Ctx, target: TopicTarget) -> _Region | Clarification:
-    if target.speaker in ("host", "guest"):
-        raise _fail(
-            "UNSUPPORTED", "I do not know who the host or the guest is yet: use a time or a quote"
-        )
+def speaker_roles(history: History) -> dict[str, str]:
+    """role -> speaker id, from the switched-on role groups, oldest first: a later one wins, and
+    a speaker given a new role loses the old one ('speaker 2 is the host' after 'speaker 2 is
+    the guest' leaves no guest)."""
+    roles: dict[str, str] = {}
+    for group in enabled_groups(history):
+        for op in group.ops:
+            if isinstance(op, OpRole):
+                roles = {r: who for r, who in roles.items() if who != op.speaker}
+                roles[op.role] = op.speaker
+    return roles
+
+
+def _speakers(view: TranscriptView) -> list[str]:
+    return sorted({w.speaker for w in view.words if w.speaker})
+
+
+def _no_such_speaker(view: TranscriptView, speaker: str) -> LanguageError:
+    present = ", ".join(_speakers(view)) or "none"
+    return _fail("NOTHING_TO_TARGET", f"There is no {speaker} in this video (speakers: {present})")
+
+
+def _role_ops(ctx: _Ctx, intent: Intent) -> list[Operation]:
+    """'speaker 2 is the host': stored as an edit, read back by speaker_roles."""
+    if intent.role_speaker is None or intent.role is None:
+        raise _fail("UNSUPPORTED", "Say who is who, for example 'speaker 1 is the host'")
+    if intent.role_speaker not in _speakers(ctx.view):
+        raise _no_such_speaker(ctx.view, intent.role_speaker)
+    why = Provenance(instruction=ctx.instruction, matched=f"{intent.role_speaker} = {intent.role}")
+    return [OpRole(speaker=intent.role_speaker, role=intent.role, why=why)]
+
+
+def _who(ctx: _Ctx, speaker: str | None) -> tuple[str | None, Role | None]:
+    """The target's speaker as (speaker id, its role): 'the guest' is looked up in the roles
+    given so far; 'speaker_2' is taken as said, with the role it holds, if any."""
+    if speaker is None:
+        return None, None
+    roles = speaker_roles(ctx.history)
+    if speaker in ("host", "guest"):
+        found = roles.get(speaker)
+        if found is None:
+            raise _fail(
+                "UNSUPPORTED",
+                f"I do not know who the {speaker} is yet: say 'speaker 1 is the {speaker}' "
+                "first, or use a time or a quote",
+            )
+        return found, "host" if speaker == "host" else "guest"
+    if speaker not in _speakers(ctx.view):
+        raise _no_such_speaker(ctx.view, speaker)
+    held = next((r for r, who in roles.items() if who == speaker), None)
+    return speaker, "host" if held == "host" else "guest" if held == "guest" else None
+
+
+def _sentence_speaker(ctx: _Ctx, index: int) -> str | None:
+    first = ctx.position.get(ctx.view.sentences[index].first_word)
+    return None if first is None else ctx.view.words[first].speaker
+
+
+def _topic_region(ctx: _Ctx, target: TopicTarget, op: str) -> _Region | Clarification:
     tokens = _tokens(target.query)
     if not tokens:
         raise _fail("NOTHING_TO_TARGET", "There was no topic to look for")
+    speaker, role = _who(ctx, target.speaker)
 
     def speaker_ok(index: int) -> bool:
-        if target.speaker is None:
-            return True
-        first = ctx.position.get(ctx.view.sentences[index].first_word)
-        return first is not None and ctx.view.words[first].speaker == target.speaker
+        return speaker is None or _sentence_speaker(ctx, index) == speaker
 
-    lexical = sorted({ctx.sentence_of[first] for first, _ in _find_hits(ctx.view, tokens)} - {-1})
-    lexical = [i for i in lexical if speaker_ok(i)]
+    said = sorted({ctx.sentence_of[first] for first, _ in _find_hits(ctx.view, tokens)} - {-1})
+    lexical = [i for i in said if speaker_ok(i)]
     scored: dict[int, float] = {}
     for index, sentence in enumerate(ctx.view.sentences):
         score = ctx.scores.get(sentence.sentence_id)
@@ -481,9 +602,142 @@ def _topic_region(ctx: _Ctx, target: TopicTarget) -> _Region | Clarification:
         if lexical:
             raise _fail("WORDS_NOT_IN_EDIT", f"'{target.query}' was only said in parts already cut")
         raise _fail("NOTHING_TO_TARGET", f"I could not find a part about '{target.query}'")
+    if target.scope == "all" or (role is not None and len(candidates) == 1):
+        floor = SCORE_THRESHOLD if ctx.scored_by == "decider" else EMBED_THRESHOLD
+        found = {i: "word" for i in lexical_alive}
+        found |= {i: f"{ctx.scored_by}.score={v:g}" for i, v in scored_alive.items() if v >= floor}
+        topical = set(said) | {
+            i
+            for i, s in enumerate(ctx.view.sentences)
+            if ctx.scores.get(s.sentence_id, 0.0) >= floor
+        }
+        lines = _Lines(target.query, speaker, role, found, topical)
+        return _all_region(ctx, lines, lead_ins=op == "cut")
     question = f"I found {len(candidates)} parts about '{target.query}'. Which one do you mean?"
     picked = _pick(ctx, candidates, question)
     return picked if isinstance(picked, Clarification) else _answered(ctx, picked)
+
+
+@dataclass(frozen=True)
+class _Lines:
+    """What 'everything <speaker> says about <topic>' found, before it becomes a region."""
+
+    query: str
+    speaker: str | None
+    role: Role | None
+    found: Mapping[int, str]  # sentence index -> how it was found ("word", "embed.score=0.4")
+    topical: set[int]  # every sentence about the topic, ANY speaker (for the lead-in)
+
+
+_OTHER: dict[Role, Role] = {"host": "guest", "guest": "host"}
+LEAD_IN = "o_with_lead_in"
+
+
+def _runs(indexes: Sequence[int]) -> list[list[int]]:
+    """Sentence indexes in a row (nothing said between them) grouped together."""
+    runs: list[list[int]] = []
+    for index in sorted(indexes):
+        if runs and runs[-1][-1] + 1 == index:
+            runs[-1].append(index)
+        else:
+            runs.append([index])
+    return runs
+
+
+def _lead_ins(ctx: _Ctx, lines: _Lines) -> list[list[int]]:
+    """For each run of the speaker's matched sentences: the other role's turn just before it,
+    when that turn ASKS about the topic: from its last sentence about the topic that comes at or
+    before its last question, to the end of the turn. A turn about the topic that asks nothing
+    (on AMI, the host's own dog story) or a question off the topic ("Do you?") is no lead-in.
+
+    'The turn just before' skips back over the speaker's own unmatched sentences first ("Okay.
+    So, this one here."), so a reply that starts with small talk still finds its question."""
+    if lines.role is None or lines.speaker is None:
+        return []
+    other = speaker_roles(ctx.history).get(_OTHER[lines.role])
+    if other is None:
+        return []
+    found: list[list[int]] = []
+    for run in _runs(list(lines.found)):
+        end = run[0] - 1
+        while end >= 0 and _sentence_speaker(ctx, end) == lines.speaker:
+            end -= 1
+        if end < 0 or _sentence_speaker(ctx, end) != other:
+            continue
+        start = end
+        while start > 0 and _sentence_speaker(ctx, start - 1) == other:
+            start -= 1
+        turn = range(start, end + 1)
+        asks = [i for i in turn if ctx.view.sentences[i].text.rstrip().endswith("?")]
+        about = [i for i in turn if i in lines.topical and asks and i <= asks[-1]]
+        if not about:
+            continue
+        first = about[-1]
+        if any(_alive_at_sentence(ctx, i) is None for i in range(first, end + 1)):
+            continue
+        lead_in = list(range(first, end + 1))
+        if lead_in not in found:
+            found.append(lead_in)
+    return found
+
+
+def _alive_at_sentence(ctx: _Ctx, index: int) -> int | None:
+    sentence = ctx.view.sentences[index]
+    return _alive_at(ctx, ctx.position[sentence.first_word], ctx.position[sentence.last_word])
+
+
+def _all_region(ctx: _Ctx, lines: _Lines, *, lead_ins: bool) -> _Region | Clarification:
+    """Every matched sentence as one region, one piece per run. When the other role asked
+    about it just before, the user decides whether that lead-in goes too: never guessed."""
+    asked = _lead_ins(ctx, lines) if lead_ins else []
+    whose = f"the {lines.role}'s ({lines.speaker})" if lines.role else lines.speaker
+    only = f"o_{lines.role}_only"
+    other = _OTHER[lines.role] if lines.role else None
+    with_lead_in = False
+    if asked:
+        if ctx.choice is None:
+            first = ctx.view.sentences[asked[0][0]]
+            at = format_time(_alive_at_sentence(ctx, asked[0][0]) or 0)
+            count = f"{len(asked)} lead-ins, the first" if len(asked) > 1 else "lead-in"
+            return Clarification(
+                question=f"The {other} asks about it just before. Cut only {whose} lines, or "
+                f"the {other}'s lead-in too?",
+                options=[
+                    Option(option_id=only, label=f"Only the {lines.role}'s lines"),
+                    Option(
+                        option_id=LEAD_IN,
+                        label=f"Also the {other}'s {count} '{clip(first.text)}' at {at}",
+                    ),
+                ],
+                part_index=ctx.part_index,
+            )
+        if ctx.choice not in (only, LEAD_IN):
+            raise _fail("NOTHING_TO_TARGET", "That choice is not one of the options any more")
+        with_lead_in = ctx.choice == LEAD_IN
+    chosen = sorted(lines.found)
+    taken = sorted({*chosen, *(i for run in asked for i in run)}) if with_lead_in else chosen
+    sentences = ctx.view.sentences
+    runs = _runs(taken)
+    count = f"{len(chosen)} of {whose} sentences" if whose else f"{len(chosen)} sentences"
+    matched = f"{count} about '{lines.query}'"
+    if with_lead_in:
+        matched += f" and the {other}'s lead-in"
+    how = [f"{sentences[i].sentence_id}={lines.found[i]}" for i in chosen]
+    if with_lead_in:
+        how += [f"lead_in={sentences[i].sentence_id}" for run in asked for i in run]
+    head = (
+        f"speaker:{lines.role}={lines.speaker}"
+        if lines.role
+        else (f"speaker:{lines.speaker}" if lines.speaker else "topic:all")
+    )
+    if ctx.choice is not None and asked:
+        how.append(f"answer={ctx.choice}")
+    return _Region(
+        pieces=tuple((sentences[r[0]].start_ms, sentences[r[-1]].end_ms) for r in runs),
+        matched=matched,
+        decided_by="; ".join([head, *how]),
+        parts=tuple((sentences[r[0]].first_word, sentences[r[-1]].last_word) for r in runs),
+    )
 
 
 def _caption_candidates(ctx: _Ctx) -> list[tuple[str, str, TimelineCaption]]:
@@ -533,11 +787,11 @@ def _region(
     ctx: _Ctx, target: Target | None, op: str, *, want_range: bool
 ) -> _Region | Clarification:
     if isinstance(target, TimeTarget):
-        return _time_region(ctx, target, want_range=want_range)
+        return _time_region(ctx, target, want_range=want_range, quiet=op in ("cut", "keep_only"))
     if isinstance(target, WordsTarget):
         return _words_region(ctx, target)
     if isinstance(target, TopicTarget):
-        return _topic_region(ctx, target)
+        return _topic_region(ctx, target, op)
     if isinstance(target, WholeVideo):
         return _whole_region(ctx)
     if isinstance(target, CaptionRef):
@@ -555,11 +809,35 @@ def _region(
 def _cut_ops(
     ctx: _Ctx, region: _Region, pieces: Sequence[Piece], empty_message: str
 ) -> list[Operation]:
-    kept, shift = _snap_pieces(pieces, ctx.fps)
+    if region.parts:  # one speaker's lines: a frame edge never reaches into a word outside them
+        kept, shift = _snap_lines(ctx, pieces)
+    else:
+        kept, shift = _snap_pieces(pieces, ctx.fps)
     if not kept:
         raise _fail("NOTHING_TO_TARGET", empty_message)
+    # an edge the quiet snap moved: snapped_ms is how far it went in all, quiet point + frame
+    shift = max([shift, *(abs(snap_ms(to, ctx.fps) - asked) for to, asked in region.quiet)])
     why = _why(ctx, region, shift)
     return [OpCut(src_ms=piece, why=why) for piece in kept]
+
+
+def _snap_lines(ctx: _Ctx, pieces: Sequence[Piece]) -> tuple[list[Piece], int]:
+    """_snap_pieces for one speaker's lines: an edge that rounds OUT into a word outside its
+    piece takes the frame on the inner side instead (AMI 378.48 s would take 15 ms of the
+    host's 'I'). A few ms of the speaker's own word is better than any of someone else's."""
+    kept: list[Piece] = []
+    shift = 0
+    for first, last in pieces:
+        start, end = snap_ms(first, ctx.fps), snap_ms(last, ctx.fps)
+        if start < first and any(start < w.end_ms <= first for w in ctx.view.words):
+            start = frame_to_ms(ms_to_frame(start, ctx.fps) + 1, ctx.fps)
+        if end > last and any(last <= w.start_ms < end for w in ctx.view.words):
+            end = frame_to_ms(ms_to_frame(end, ctx.fps) - 1, ctx.fps)
+        if start >= end:
+            continue  # shorter than a frame once kept off the neighbours
+        kept.append((start, end))
+        shift = max(shift, abs(start - first), abs(end - last))
+    return kept, shift
 
 
 def _complement(pieces: Sequence[Piece], length: int) -> tuple[Piece, ...]:
@@ -701,6 +979,12 @@ def _anchor(ctx: _Ctx, region: _Region) -> tuple[str, str]:
 
 def _mute_ops(ctx: _Ctx, region: _Region, kind: Literal["mute", "bleep"]) -> list[Operation]:
     """Mute and bleep share one path: both sit on the words, only the sound differs."""
+    if region.parts:  # separate runs ('everything the guest says'): one effect each, so the
+        # words said between them by someone else are never muted too
+        return [
+            OpMute(op=kind, anchor=Anchor(first_word=a, last_word=b), why=_why(ctx, region))
+            for a, b in region.parts
+        ]
     anchor = region.anchor or _overlapping_words(ctx, region.pieces)
     if anchor is None:
         raise _fail("NOTHING_TO_TARGET", f"There are no spoken words there to {kind}")
@@ -1302,6 +1586,8 @@ def resolve_intent(
     ctx = _make_ctx(
         (instruction, part_index), timeline, view, history, parse_time, choice, scores, scored_by
     )
+    if intent.op == "assign_role":
+        return _role_ops(ctx, intent)
     if intent.op == "style_caption":
         return _style_caption_ops(ctx, intent)
     if intent.op == "music":
@@ -1344,7 +1630,7 @@ _NOT_CONTENT = {
 _GROUP_NOUN = {
     "cut": "cut", "speed": "speed change", "reorder": "move", "mute": "mute", "bleep": "bleep",
     "caption": "caption", "style_caption": "caption style", "protect_pause": "protected pause",
-    "music": "music edit",
+    "music": "music edit", "assign_role": "role",
 }  # fmt: skip
 
 

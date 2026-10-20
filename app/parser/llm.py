@@ -46,6 +46,11 @@ Rules:
 - speed: factor is the number the user said (2 for 2x, 0.5 for half speed). factor_mode is
   "absolute" for "at 3x" and "relative" for "3x faster" or "twice as fast again". "Make it
   faster" / "speed it up more" with no number: factor_mode "relative", factor null, target null.
+- topic speaker: whose lines the topic is about. "the guest" / "the host" = guest / host (copy
+  the role word, never guess its speaker number), "speaker 2" = speaker_2, anyone = null. scope
+  "all" for "everything / all / whatever the guest says about X", else null.
+- assign_role: "speaker 1 is the host", "the guest is speaker 2": one Intent per speaker named,
+  role_speaker speaker_1 and role host (or guest), target null. Never a cut.
 - words: extent "after" for "everything after I say thanks", "before" for "everything before
   ...", otherwise null (only those words).
 - vague: "the boring part", "make it shorter", "cut the bad bits": cut with target vague and

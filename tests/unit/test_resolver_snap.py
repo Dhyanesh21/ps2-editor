@@ -162,3 +162,114 @@ def test_but_a_full_second_past_the_end_is_still_out_of_range() -> None:
     with pytest.raises(LanguageError) as error:
         resolve_cuts("from 0:50 to 1:01", NTSC)
     assert error.value.code == "OUT_OF_RANGE"
+
+
+# ---------------- O1a: a time-cut edge inside a word moves to the quiet point (<= 150 ms) ----------------
+# fake transcript words: w08 is 10.5-11.5 s, w14 is 19.5-20.5 s, a 500 ms gap before each
+def resolve_one(intent: Intent, history=None) -> list:  # type: ignore[no-untyped-def,type-arg]
+    history = history if history is not None else history_of()
+    result = resolve_intent(
+        intent,
+        instruction="cut",
+        part_index=0,
+        timeline=timeline_of(history, Fraction(30)),
+        view=VIEW,
+        history=history,
+        parse_time=parse,
+    )
+    assert isinstance(result, list)
+    return result
+
+
+def test_an_edge_100_ms_inside_a_word_moves_to_the_gap_and_says_so() -> None:
+    (op,) = resolve_cuts("from 0:10.6 to 0:20", Fraction(30))
+    assert op.src_ms == (10_500, 20_000)  # back to the start of w08: the whole word goes
+    assert op.why.snapped_ms == 100
+    assert op.why.decided_by == "rule:quiet_snap"
+
+
+def test_the_end_edge_snaps_too() -> None:
+    (op,) = resolve_cuts("from 0:10 to 0:20.4", Fraction(30))
+    assert op.src_ms == (10_000, 20_500)  # w14 ends at 20.5 s: the whole word goes
+    assert op.why.snapped_ms == 100
+
+
+def test_exactly_150_ms_still_moves() -> None:
+    (op,) = resolve_cuts("from 0:10.65 to 0:20", Fraction(30))
+    assert op.src_ms[0] == 10_500
+    assert op.why.snapped_ms == 150
+
+
+def test_an_edge_200_ms_inside_a_word_stays() -> None:
+    (op,) = resolve_cuts("from 0:10.7 to 0:20", Fraction(30))
+    assert op.src_ms == (10_700, 20_000)  # too far from either end of w08: no quiet point near
+    assert op.why.decided_by is None
+
+
+def test_an_edge_already_in_a_gap_stays() -> None:
+    (op,) = resolve_cuts("from 0:10.2 to 0:20", Fraction(30))
+    assert op.src_ms == (10_200, 20_000)
+    assert op.why.snapped_ms is None
+
+
+def test_the_snap_is_worked_out_in_original_time_after_an_earlier_cut() -> None:
+    history = history_of([cut(0, 5_000)])
+    (op,) = resolve_cuts(
+        "from 0:05.6 to 0:15", Fraction(30), history
+    )  # current 5.6 = original 10.6
+    assert op.src_ms == (10_500, 20_000)
+
+
+def test_keep_only_moves_the_same_edge() -> None:
+    ops = resolve_one(Intent(op="keep_only", target=TimeTarget(time_text="from 0:10.6 to 0:20")))
+    assert [op.src_ms for op in ops] == [(0, 10_500), (20_000, 60_000)]
+
+
+def test_speed_edges_never_quiet_snap() -> None:
+    (op,) = resolve_one(
+        Intent(op="speed", target=TimeTarget(time_text="from 0:10.6 to 0:20"), factor=2)
+    )
+    assert op.src_ms == (10_600, 20_000)
+
+
+def test_a_topic_cut_is_on_word_edges_already_and_never_quiet_snapped() -> None:
+    (op,) = resolve_one(Intent(op="cut", target=TopicTarget(query="cost")))
+    assert op.src_ms == (30_000, 37_000)
+    assert op.why.decided_by != "rule:quiet_snap"
+
+
+def test_the_worked_example_30_s_edge_does_not_move() -> None:
+    # Clip A (deepgram_long.json, 30 fps): 30.0 s falls inside 'advice' (29.79-30.11 s). Its end
+    # is 110 ms away but touches 'at': no silence there, so it is not a quiet point. The gap
+    # before 'advice' is 210 ms away, over 150. So 'Cut the first 30 seconds' stays where the
+    # frame snap puts it and the worked example keeps its phase 6 hash d17facb0.
+    from app.engine.history import History
+    from app.engine.models import Rational, Source
+    from tests.fixtures.real_views import view_from_deepgram
+
+    view = view_from_deepgram("deepgram_long.json")
+    clip_a = Source(
+        source_id="src_clip_a",
+        sha256="cd" * 32,
+        duration_ms=222_810,
+        fps=Rational(num=30, den=1),
+        width=1920,
+        height=1080,
+        has_audio=True,
+        vfr_normalised=False,
+    )
+    words = {w.word_id: (w.start_ms, w.end_ms) for w in view.words}
+    timeline = replay(clip_a, view.sha256, words, [w.word_id for w in view.words], [])
+    result = resolve_intent(
+        Intent(op="cut", target=TimeTarget(time_text="the first 30 seconds")),
+        instruction="Cut the first 30 seconds",
+        part_index=0,
+        timeline=timeline,
+        view=view,
+        history=History(),
+        parse_time=parse,
+    )
+    assert isinstance(result, list)
+    (op,) = result
+    assert op.src_ms == (0, 30_000)
+    assert op.why.snapped_ms is None and op.why.decided_by is None

@@ -1,0 +1,466 @@
+{
+  "error": null,
+  "file": "sessions/7_6_two_speakers.yaml",
+  "final_timeline_hash": "04976c7314bb28291e3862d49741e1f04e5b270efa6c8ac01a329a55f9a81d9f",
+  "passed": true,
+  "run_id": "20261020T035831Z-687104",
+  "seconds": 14.469,
+  "session": "7_6_two_speakers",
+  "session_id": "f94a1c40-a079-4967-b408-069ea9774c73",
+  "steps": [
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "Speaker 2 is now the host. Speaker 1 is now the guest.",
+          "name": "summary",
+          "passed": true
+        },
+        {
+          "detail": "1248.280 s, expected 20:48.28 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "20:48.28",
+        "status": "applied",
+        "summary_contains": "Speaker 2 is now the host."
+      },
+      "instruction": "Speaker 2 is the host and speaker 1 is the guest",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 31207,
+        "actual_s": 1248.28,
+        "expected": "20:48.28",
+        "fps": "25/1"
+      },
+      "n": 1,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "op": "assign_role",
+                "role": "host",
+                "speaker": "speaker_2",
+                "why": {
+                  "decided_by": null,
+                  "instruction": "Speaker 2 is the host and speaker 1 is the guest",
+                  "matched": "speaker_2 = host",
+                  "snapped_ms": null,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "assign_role",
+                "role": "guest",
+                "speaker": "speaker_1",
+                "why": {
+                  "decided_by": null,
+                  "instruction": "Speaker 2 is the host and speaker 1 is the guest",
+                  "matched": "speaker_1 = guest",
+                  "snapped_ms": null,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              },
+              {
+                "code": null,
+                "index": 1,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Speaker 2 is now the host. Speaker 1 is now the guest.",
+            "time_policy": "current_output",
+            "timeline_hash": "0fa37ef01dfc70ba37837ec58621cd4573a9e848fa4072b41c037091ecf912ac",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 4,
+          "sent": "Speaker 2 is the host and speaker 1 is the guest",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "0fa37ef01dfc70ba37837ec58621cd4573a9e848fa4072b41c037091ecf912ac"
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected needs_clarification, got needs_clarification",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "2",
+          "name": "options",
+          "passed": true
+        },
+        {
+          "detail": "Only the guest's lines",
+          "name": "options_contain",
+          "passed": true
+        },
+        {
+          "detail": "draw your favourite animal",
+          "name": "options_contain",
+          "passed": true
+        },
+        {
+          "detail": "1248.280 s, expected 20:48.28 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "20:48.28",
+        "options": 2,
+        "options_contain": [
+          "Only the guest's lines",
+          "draw your favourite animal"
+        ],
+        "status": "needs_clarification"
+      },
+      "instruction": "Remove everything the guest says about their favourite animal",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 31207,
+        "actual_s": 1248.28,
+        "expected": "20:48.28",
+        "fps": "25/1"
+      },
+      "n": 2,
+      "options": [
+        "Only the guest's lines",
+        "Also the host's lead-in 'So, uh, you get to draw your favourite animal and sum up yo\u2026' at 2:38"
+      ],
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "asking"
+              }
+            ],
+            "question": {
+              "options": [
+                {
+                  "label": "Only the guest's lines",
+                  "option_id": "o_guest_only"
+                },
+                {
+                  "label": "Also the host's lead-in 'So, uh, you get to draw your favourite animal and sum up yo\u2026' at 2:38",
+                  "option_id": "o_with_lead_in"
+                }
+              ],
+              "part_index": 0,
+              "question": "The host asks about it just before. Cut only the guest's (speaker_1) lines, or the host's lead-in too?"
+            },
+            "render_job_id": null,
+            "status": "needs_clarification",
+            "summary": "The host asks about it just before. Cut only the guest's (speaker_1) lines, or the host's lead-in too?",
+            "time_policy": "current_output",
+            "timeline_hash": "0fa37ef01dfc70ba37837ec58621cd4573a9e848fa4072b41c037091ecf912ac",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 3,
+          "sent": "Remove everything the guest says about their favourite animal",
+          "status": "needs_clarification"
+        }
+      ],
+      "status": "needs_clarification",
+      "timeline_hash": "0fa37ef01dfc70ba37837ec58621cd4573a9e848fa4072b41c037091ecf912ac"
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "Cut 7 parts (current time). Those are 9 of the guest's (speaker_1) sentences about 'favourite animal'. New length 20:12.",
+          "name": "summary",
+          "passed": true
+        },
+        {
+          "detail": "1212.080 s, expected 20:12.08 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "20:12.08",
+        "status": "applied",
+        "summary_contains": "of the guest's (speaker_1) sentences"
+      },
+      "instruction": "Only the guest's lines",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 30302,
+        "actual_s": 1212.08,
+        "expected": "20:12.08",
+        "fps": "25/1"
+      },
+      "n": 3,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "op": "cut",
+                "src_ms": [
+                  187360,
+                  204040
+                ],
+                "why": {
+                  "decided_by": "speaker:guest=speaker_1; s_0060=embed.score=0.7962; s_0061=embed.score=0.4479; s_0063=embed.score=0.4123; s_0067=embed.score=0.4246; s_0070=embed.score=0.5507; s_0071=embed.score=0.5178; s_0087=embed.score=0.3013; s_0118=embed.score=0.382; s_0121=embed.score=0.3123; answer=o_guest_only",
+                  "instruction": "Remove everything the guest says about their favourite animal",
+                  "matched": "9 of the guest's (speaker_1) sentences about 'favourite animal'",
+                  "snapped_ms": 25,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  213600,
+                  214760
+                ],
+                "why": {
+                  "decided_by": "speaker:guest=speaker_1; s_0060=embed.score=0.7962; s_0061=embed.score=0.4479; s_0063=embed.score=0.4123; s_0067=embed.score=0.4246; s_0070=embed.score=0.5507; s_0071=embed.score=0.5178; s_0087=embed.score=0.3013; s_0118=embed.score=0.382; s_0121=embed.score=0.3123; answer=o_guest_only",
+                  "instruction": "Remove everything the guest says about their favourite animal",
+                  "matched": "9 of the guest's (speaker_1) sentences about 'favourite animal'",
+                  "snapped_ms": 25,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  217040,
+                  228640
+                ],
+                "why": {
+                  "decided_by": "speaker:guest=speaker_1; s_0060=embed.score=0.7962; s_0061=embed.score=0.4479; s_0063=embed.score=0.4123; s_0067=embed.score=0.4246; s_0070=embed.score=0.5507; s_0071=embed.score=0.5178; s_0087=embed.score=0.3013; s_0118=embed.score=0.382; s_0121=embed.score=0.3123; answer=o_guest_only",
+                  "instruction": "Remove everything the guest says about their favourite animal",
+                  "matched": "9 of the guest's (speaker_1) sentences about 'favourite animal'",
+                  "snapped_ms": 25,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  239680,
+                  242520
+                ],
+                "why": {
+                  "decided_by": "speaker:guest=speaker_1; s_0060=embed.score=0.7962; s_0061=embed.score=0.4479; s_0063=embed.score=0.4123; s_0067=embed.score=0.4246; s_0070=embed.score=0.5507; s_0071=embed.score=0.5178; s_0087=embed.score=0.3013; s_0118=embed.score=0.382; s_0121=embed.score=0.3123; answer=o_guest_only",
+                  "instruction": "Remove everything the guest says about their favourite animal",
+                  "matched": "9 of the guest's (speaker_1) sentences about 'favourite animal'",
+                  "snapped_ms": 25,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  295960,
+                  297800
+                ],
+                "why": {
+                  "decided_by": "speaker:guest=speaker_1; s_0060=embed.score=0.7962; s_0061=embed.score=0.4479; s_0063=embed.score=0.4123; s_0067=embed.score=0.4246; s_0070=embed.score=0.5507; s_0071=embed.score=0.5178; s_0087=embed.score=0.3013; s_0118=embed.score=0.382; s_0121=embed.score=0.3123; answer=o_guest_only",
+                  "instruction": "Remove everything the guest says about their favourite animal",
+                  "matched": "9 of the guest's (speaker_1) sentences about 'favourite animal'",
+                  "snapped_ms": 25,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  378520,
+                  379440
+                ],
+                "why": {
+                  "decided_by": "speaker:guest=speaker_1; s_0060=embed.score=0.7962; s_0061=embed.score=0.4479; s_0063=embed.score=0.4123; s_0067=embed.score=0.4246; s_0070=embed.score=0.5507; s_0071=embed.score=0.5178; s_0087=embed.score=0.3013; s_0118=embed.score=0.382; s_0121=embed.score=0.3123; answer=o_guest_only",
+                  "instruction": "Remove everything the guest says about their favourite animal",
+                  "matched": "9 of the guest's (speaker_1) sentences about 'favourite animal'",
+                  "snapped_ms": 25,
+                  "time_policy": "current_output"
+                }
+              },
+              {
+                "op": "cut",
+                "src_ms": [
+                  382640,
+                  383800
+                ],
+                "why": {
+                  "decided_by": "speaker:guest=speaker_1; s_0060=embed.score=0.7962; s_0061=embed.score=0.4479; s_0063=embed.score=0.4123; s_0067=embed.score=0.4246; s_0070=embed.score=0.5507; s_0071=embed.score=0.5178; s_0087=embed.score=0.3013; s_0118=embed.score=0.382; s_0121=embed.score=0.3123; answer=o_guest_only",
+                  "instruction": "Remove everything the guest says about their favourite animal",
+                  "matched": "9 of the guest's (speaker_1) sentences about 'favourite animal'",
+                  "snapped_ms": 25,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Cut 7 parts (current time). Those are 9 of the guest's (speaker_1) sentences about 'favourite animal'. New length 20:12.",
+            "time_policy": "current_output",
+            "timeline_hash": "3717f3460dacd23fee4d212bb5cbba33e8893c7bdd4b2958e00f33303e2df09c",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 200,
+          "path": "200",
+          "polls": 0,
+          "sent": "Only the guest's lines",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "3717f3460dacd23fee4d212bb5cbba33e8893c7bdd4b2958e00f33303e2df09c"
+    },
+    {
+      "answer": null,
+      "answer_sent": false,
+      "checks": [
+        {
+          "detail": "expected applied, got applied",
+          "name": "status",
+          "passed": true
+        },
+        {
+          "detail": "Cut 0:59-1:08 (current time). New length 20:03.",
+          "name": "summary",
+          "passed": true
+        },
+        {
+          "detail": "1203.880 s, expected 20:03.88 (0.00 frames off)",
+          "name": "length",
+          "passed": true
+        }
+      ],
+      "expect": {
+        "length": "20:03.88",
+        "status": "applied",
+        "summary_contains": "Cut 0:59-1:08"
+      },
+      "instruction": "Cut 1:00 to 1:08",
+      "kind": "instruction",
+      "length": {
+        "actual_frames": 30097,
+        "actual_s": 1203.88,
+        "expected": "20:03.88",
+        "fps": "25/1"
+      },
+      "n": 4,
+      "passed": true,
+      "replies": [
+        {
+          "answer": {
+            "action": "edit",
+            "code": null,
+            "ops": [
+              {
+                "op": "cut",
+                "src_ms": [
+                  59920,
+                  68120
+                ],
+                "why": {
+                  "decided_by": "rule:quiet_snap",
+                  "instruction": "Cut 1:00 to 1:08",
+                  "matched": "1:00 to 1:08",
+                  "snapped_ms": 120,
+                  "time_policy": "current_output"
+                }
+              }
+            ],
+            "parts": [
+              {
+                "code": null,
+                "index": 0,
+                "message": null,
+                "status": "ok"
+              }
+            ],
+            "question": null,
+            "render_job_id": null,
+            "status": "applied",
+            "summary": "Cut 0:59-1:08 (current time). New length 20:03.",
+            "time_policy": "current_output",
+            "timeline_hash": "04976c7314bb28291e3862d49741e1f04e5b270efa6c8ac01a329a55f9a81d9f",
+            "warnings": []
+          },
+          "attempts": 1,
+          "error": null,
+          "http_status": 202,
+          "path": "202",
+          "polls": 2,
+          "sent": "Cut 1:00 to 1:08",
+          "status": "applied"
+        }
+      ],
+      "status": "applied",
+      "timeline_hash": "04976c7314bb28291e3862d49741e1f04e5b270efa6c8ac01a329a55f9a81d9f"
+    }
+  ],
+  "video": "sessions/../samples/ami_ES2002a.mp4",
+  "video_id": "v_7af889f74bf8084c"
+}

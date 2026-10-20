@@ -575,9 +575,11 @@ components:
             - $ref: '#/components/schemas/OpStyle'
             - $ref: '#/components/schemas/OpProtect'
             - $ref: '#/components/schemas/OpMusic'
+            - $ref: '#/components/schemas/OpRole'
             discriminator:
               propertyName: op
               mapping:
+                assign_role: '#/components/schemas/OpRole'
                 bleep: '#/components/schemas/OpMute'
                 caption: '#/components/schemas/OpCaption'
                 cut: '#/components/schemas/OpCut'
@@ -708,9 +710,11 @@ components:
             - $ref: '#/components/schemas/OpStyle'
             - $ref: '#/components/schemas/OpProtect'
             - $ref: '#/components/schemas/OpMusic'
+            - $ref: '#/components/schemas/OpRole'
             discriminator:
               propertyName: op
               mapping:
+                assign_role: '#/components/schemas/OpRole'
                 bleep: '#/components/schemas/OpMute'
                 caption: '#/components/schemas/OpCaption'
                 cut: '#/components/schemas/OpCut'
@@ -1072,6 +1076,45 @@ components:
       - after_word
       - why
       title: OpReorder
+    OpRole:
+      properties:
+        op:
+          type: string
+          const: assign_role
+          title: Op
+          default: assign_role
+        speaker:
+          type: string
+          enum:
+          - speaker_1
+          - speaker_2
+          - speaker_3
+          - speaker_4
+          - speaker_5
+          - speaker_6
+          - speaker_7
+          - speaker_8
+          - speaker_9
+          title: Speaker
+        role:
+          type: string
+          enum:
+          - host
+          - guest
+          title: Role
+        why:
+          $ref: '#/components/schemas/Provenance'
+      additionalProperties: false
+      type: object
+      required:
+      - speaker
+      - role
+      - why
+      title: OpRole
+      description: '''speaker 2 is the host'': who a role names from now on. Changes no frame (replay
+        skips it);
+
+        it is a group of its own so undo and restore switch it like any edit (A4).'
     OpSpeed:
       properties:
         op:

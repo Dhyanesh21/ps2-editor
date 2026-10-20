@@ -61,6 +61,7 @@ from app.engine.models import (
     OpMute,
     OpProtect,
     OpReorder,
+    OpRole,
     OpSpeed,
     OpStyle,
     ParseContext,
@@ -128,6 +129,8 @@ MUSIC_ADDED = "Added generated background music (seed {seed}). "
 CAPTION_ADDED = "Added caption '{text}'{where} ({basis}). "
 STYLE_CHANGED = "Changed the style of caption '{text}'. "
 NEW_LENGTH = "New length {length}. "
+ROLE_SET = "{speaker} is now the {role}. "
+WHOSE_LINES = "Those are {what}. "  # 'everything the guest says about X': what was found
 CAPTION_HIDDEN = "Caption '{text}' removed: its words were cut."
 BASIS_SHARED = "'original' applies to all {n} times in this instruction."  # ADR-0009
 UNDID, REDID, RESTORED = (
@@ -678,6 +681,7 @@ def _summarise(
     cuts = [op.src_ms for op in all_cuts if op not in fillers and op not in pauses]
     if cuts:
         text += _range_sentence(spans(cuts), CUT_ONE, CUT_MANY, basis)
+        text += _whose_lines([op for op in all_cuts if op not in fillers and op not in pauses])
     if fillers:
         removed = ", ".join(sorted({_plain(op.why.matched or "") for op in fillers}))
         template = FILLERS_MANY if len(fillers) > 1 else FILLERS_ONE
@@ -698,6 +702,7 @@ def _summarise(
         ]
         if hit:
             text += _range_sentence(spans(hit), one, many, basis)
+            text += _whose_lines([op for op in ops if isinstance(op, OpMute) and op.op == kind])
     shown = {c.caption_id: c for c in after.captions}
     for op in ops:
         if isinstance(op, OpCaption):
@@ -713,9 +718,23 @@ def _summarise(
             text += MOVED.format(text=_words_text(view, op.block), where=where)
         elif isinstance(op, OpMusic):
             text += MUSIC_ADDED.format(seed=op.generated_seed)
+        elif isinstance(op, OpRole):
+            text += ROLE_SET.format(
+                speaker=op.speaker.replace("speaker_", "Speaker "), role=op.role
+            )
     if all_cuts or by_factor:
         text += NEW_LENGTH.format(length=format_time(after.duration.ms))
     return text.strip()
+
+
+def _whose_lines(ops: Sequence[OpCut | OpMute]) -> str:
+    """The resolver's own count of the sentences a speaker or 'everything' topic edit took."""
+    named = {
+        op.why.matched or ""
+        for op in ops
+        if (op.why.decided_by or "").startswith(("speaker:", "topic:all"))
+    }
+    return "".join(WHOSE_LINES.format(what=what) for what in sorted(named))
 
 
 def _counted(ops: Sequence[OpCut | OpProtect], one: str, many: str) -> str:

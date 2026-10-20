@@ -1,0 +1,25 @@
+{
+  "instruction": "Remove everything the guest says about their favourite animal",
+  "result": {
+    "intents": [
+      {
+        "op": "cut",
+        "target": {
+          "kind": "topic",
+          "query": "favourite animal",
+          "speaker": "guest",
+          "scope": "all"
+        },
+        "after": null,
+        "factor": null,
+        "factor_mode": null,
+        "text": null,
+        "style": null,
+        "min_silence_s": null,
+        "preset": null,
+        "music_source": null,
+        "reason": null
+      }
+    ]
+  }
+}

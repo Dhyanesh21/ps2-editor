@@ -23,6 +23,7 @@ from app.engine.models import (
     OpMute,
     OpProtect,
     OpReorder,
+    OpRole,
     OpSpeed,
     OpStyle,
     OutSpan,
@@ -466,6 +467,8 @@ def replay(
                     music.append(_music(op, group.group_id, group_music, word_order))
                 case OpProtect():
                     pass  # only keeps a pause from being shortened; it changes nothing on output
+                case OpRole():
+                    pass  # says who the host or guest is, for later instructions; no frame moves
     return _to_timeline(
         source,
         transcript_sha256,

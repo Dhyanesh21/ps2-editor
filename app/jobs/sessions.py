@@ -212,12 +212,16 @@ def _embeddings(db: Session, video_id: str, embedder: Embedder, state: SessionSt
 def topic_scorer(
     stored: Any, embedder: Embedder, state: SessionState
 ) -> Callable[[str], dict[str, float]] | None:
-    """Query -> top sentences by meaning (A2c), from the vectors intake stored. None when there
-    are none or another model made them: the engine then asks the decider, as before."""
+    """Query -> every sentence's similarity (A2c), from the vectors intake stored. None when
+    there are none or another model made them: the engine then asks the decider, as before.
+
+    Every sentence, not a top 10: "everything the guest says about X" filters by speaker after
+    scoring, and a top 10 full of the host's sentences would hide the guest's (A4). The resolver
+    applies the floor and caps what a question lists (TOPIC_OPTIONS_MAX)."""
     if not isinstance(stored, dict) or stored.get("model") != embedder.model:
         return None
     current = [(s.sentence_id, s.text) for s in state.view.sentences]
-    return lambda query: shortlist(embedder, stored, query, current)
+    return lambda query: shortlist(embedder, stored, query, current, top_k=len(current))
 
 
 def _timeline(state: SessionState) -> Timeline:

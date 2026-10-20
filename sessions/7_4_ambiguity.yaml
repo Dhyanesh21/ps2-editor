@@ -13,12 +13,13 @@
 #   7    "pricing": 6 word hits and, by meaning (MiniLM, 7.1), the cost sentences are LISTED
 #        before anything is cut (9 options; nothing changes)                         3:12.333
 #   8    "the second one" = "I'll get to pricing in a bit." (44 frames)      5724 = 3:10.8
-#   9    "Remove 0:30-0:40" (current time) = 300 frames                      5424 = 3:00.8
+#   9    "Remove 0:30-0:40" (current time): its end was 33 ms into a word and moves to the
+#        silence after it (O1a, 7.6) = 301 frames                            5423 = 3:00.767
 #   10   the same words again ask "cut the next 10 s too?" (original 0:44-0:54) -> yes
-#                                                                             5124 = 2:50.8
+#                                                                             5123 = 2:50.767
 #   11   "put back what I removed": only edits that cut are offered, never the latest guessed:
 #        5 options, the two 0:30-0:40 cuts told apart by their edit number
-#   12   "the fourth one" = the first 0:30-0:40 cut (edit 7): +300            5424 = 3:00.8
+#   12   "the fourth one" = the first 0:30-0:40 cut (edit 7): +301            5424 = 3:00.8
 #   13   "thanks" is said 4 times (0:30, 1:27, 2:22, 2:39 now) -> which one?
 #   14   "the last one": everything after "Thanks for watching." to the end   4806 = 2:40.2
 #        (worked out with the engine on Clip A's stored words, 2026-10-19; the meaning scores for
@@ -52,10 +53,10 @@ steps:
   - instruction: "the second one"
     expect: {status: applied, length: "3:10.8"}
   - instruction: "Remove 0:30-0:40"
-    expect: {status: applied, length: "3:00.8"}
+    expect: {status: applied, length: "3:00.767"}
   - instruction: "Remove 0:30-0:40"
     answer: "yes"
-    expect: {status: applied, length: "2:50.8"}
+    expect: {status: applied, length: "2:50.767"}
   - instruction: "Put back what I removed"
     expect:
       status: needs_clarification

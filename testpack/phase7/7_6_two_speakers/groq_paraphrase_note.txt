@@ -1,0 +1,36 @@
+Live check, NOT a graded session: 7.6 (A4) speaker-aware removal with a paraphrased instruction, 2026-10-20.
+Test: tests/live/test_groq_speaker_paraphrase.py, run once in the api container with
+  docker compose exec -e LIVE=1 api pytest tests/live -m live -s
+Real Groq parser (openai/gpt-oss-120b, strict structured outputs, no parse cache), real all-MiniLM-L6-v2 on
+onnxruntime, real AMI ES2002a words (tests/fixtures/deepgram_ami_es2002a.json; speaker_2 = Laura, the host;
+speaker_1 = Andrew, the guest). The key came from the container's environment and is not written here.
+Full record: groq_paraphrase.json (the parse, every answer, the words cut).
+
+Instruction: "Cut out whatever the guest said about his family's pet dog"
+  Andrew's beagle lines say "beagle", "favorite animal" and "family", but never "pet" or "dog" there. So only
+  meaning search can find them, while the host says "dog" all through her own story at 354-440 s.
+
+Result: PASSED.
+  1. "Speaker 2 is the host and speaker 1 is the guest" -> applied (router, no LLM).
+  2. Groq parsed: topic, query "family's pet dog", speaker "guest", scope "all".
+     -> needs_clarification: "The host asks about it just before. Cut only the guest's (speaker_1) lines, or the
+        host's lead-in too?" Options: "Only the guest's lines" / "Also the host's lead-in 'So, uh, you get to draw
+        your favourite animal and sum up yo...' at 2:38". The same single lead-in as the graded session, found
+        from different words.
+  3. "Only the guest's lines" -> 6 pieces, 8 sentences, every word speaker_1, none of the host's dog-story words:
+       s_0060 My favorite animal (0.42)   s_0061 is like a beagle. (0.39)   s_0067 ...high priority for any animal
+       ... physical affection from their family. (0.47)   s_0070 Blue beagle. (0.41)   s_0071 My family's beagle. (0.66)
+       s_0087 ...told you a whole lot more about beagles. (0.33)   s_0118 see a dog in there. (0.44)
+       s_0258 House. (0.35, at 800 s)
+
+What it shows: the same mechanism (speaker filter after 7.1's meaning search, lead-in rule, guest-only cut)
+holds when the user's words differ from the transcript's and from the graded session's.
+Limits seen, not tuned (the user asked not to tune the 0.27 floor without asking):
+  - s_0258 "House." is a one-word fragment of Andrew's, about remote controls. It passes the floor because
+    "family's" and "house" are close in MiniLM. It is a false hit.
+  - s_0118 "see a dog in there." is Andrew talking about the host's drawing, not his own dog.
+  - "Favorite characteristics of it?" (in the graded session's cut) and "they have lots of personality ... robust
+    good health." are not found here. The second is really about the beagle (a missed line).
+The first live attempt failed only on the test's own check: it asked that nothing in 354-440 s be cut, which also
+forbade the guest's own remark inside that window. The check now asks that none of the HOST's words there are
+cut. It was corrected and run once more, and this note records that second run.

@@ -100,8 +100,36 @@ def test_a_valid_reply_still_validates_after_the_changes() -> None:
                 "preset": None,
                 "music_source": None,
                 "reason": None,
+                "role_speaker": None,
+                "role": None,
             }
         ]
     }
     assert ParseResult.model_validate(reply).intents[0].op == "cut"
     assert set(reply["intents"][0]) == set(strict_schema(Intent)["required"])
+
+
+def test_no_anyof_has_two_branches_of_the_same_primitive_type() -> None:
+    """Groq strict mode refuses a union whose branches share a primitive type: live 2026-10-20,
+    HTTP 400 duplicate_primitive_types on TopicTarget.speaker (two string enums, host/guest and
+    speaker_N), which made every parse fail as PROVIDER_UNAVAILABLE. One enum per field."""
+    schema = strict_schema(ParseResult)
+    for node in _walk(schema):
+        if "anyOf" not in node:
+            continue
+        kinds = [b["type"] for b in node["anyOf"] if isinstance(b, dict) and "type" in b]
+        assert len(kinds) == len(set(kinds)), node
+
+
+def test_no_nullable_field_is_a_one_value_enum() -> None:
+    """Groq strict mode accepts the schema but then fails its OWN check of a correct answer when a
+    nullable field is an enum of one value: live 2026-10-20, TopicTarget.scope ["all"] | null made
+    every topic parse (even "Remove the part about pricing") a 400 json_validate_failed. With two
+    values it passes. A one-value enum that is not nullable (the `kind` tags) is fine."""
+    schema = strict_schema(ParseResult)
+    for node in _walk(schema):
+        branches = node.get("anyOf") or []
+        if not any(b == {"type": "null"} for b in branches):
+            continue
+        for branch in branches:
+            assert len(branch.get("enum", [None, None])) != 1, node

@@ -41,7 +41,10 @@ include = ["app*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-markers = ["integration: needs a running SeaweedFS/S3 (make test sets REQUIRE_INTEGRATION=1)"]
+markers = [
+    "integration: needs a running SeaweedFS/S3 (make test sets REQUIRE_INTEGRATION=1)",
+    "live: calls a real paid API; skipped unless LIVE=1 and its key are set (make test blanks keys)",
+]
 
 [tool.ruff]
 line-length = 100

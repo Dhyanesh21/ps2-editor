@@ -382,3 +382,17 @@ def test_groq_s_own_schema_rejection_is_billed_and_counted() -> None:
         "calls": 1, "prompt_tokens": 1200, "completion_tokens": 80,
     }  # fmt: skip
     assert meter.by_model["openai/gpt-oss-20b"]["calls"] == 1
+
+
+def _rule(name: str) -> str:
+    return " ".join(SYSTEM_PROMPT.split(f"- {name}:")[1].split("\n- ")[0].split())
+
+
+def test_the_prompt_says_how_speakers_and_roles_are_read() -> None:
+    """7.6 (A4): "the guest" stays the word guest (our code knows who that is), "everything X
+    says about Y" is scope all, and naming roles is assign_role, never a cut."""
+    speaker = _rule("topic speaker")
+    assert "host" in speaker and "guest" in speaker and "speaker_2" in speaker
+    assert "scope" in speaker and "all" in speaker
+    roles = _rule("assign_role")
+    assert "role_speaker" in roles and "speaker_1" in roles

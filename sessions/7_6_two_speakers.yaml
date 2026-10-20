@@ -1,0 +1,42 @@
+# A4 + O1a on the AMI Meeting Corpus, meeting ES2002a (CC BY 4.0, samples/ami/CCBY4.0.txt,
+# SOURCES.md): 1248.28 s at 25 fps, 31207 frames. Real speech, nothing scripted.
+#
+# speaker_2 is Laura, who chairs (the host); speaker_1 is Andrew, the marketing expert (the guest).
+# The brief's example is "remove everything the guest says about their old job". AMI has no
+# old-job talk, so that exact wording is proven on a synthetic transcript in
+# tests/unit/test_speaker_roles.py. Here the same mechanism runs on a topic Andrew really talks
+# about: his family's beagle (174-243 s, and "...told you a whole lot more about beagles" at
+# 296 s). Laura asks for it just before, at 140-172 s ("...you get to draw your favourite animal
+# and sum up your favourite characteristics of it. So who would like to go first?"). Her own dog
+# story (354-440 s) and the other guests' monkey and whale must stay.
+#
+#   1  roles: no frame changes                                                 31207 = 20:48.28
+#   2  9 of Andrew's sentences are found by meaning (MiniLM, floor 0.27), none by the exact words
+#      ("favorite" is spelt the US way in his lines). One host lead-in is ASKED about: s_0050
+#      "So, uh, you get to draw your favourite animal..." up to "So who would like to go first?
+#      Very good." Nothing is cut yet.                                                 20:48.28
+#   3  "Only the guest's lines": 7 pieces, every word speaker_1 (beagle lines at 187-243 s and
+#      296 s, plus "see a dog in there." / "Now I see a rooster." at 378-384 s, his comments on
+#      the host's drawing, which MiniLM scores 0.38 / 0.31). Missed: "they have lots of
+#      personality ... robust good health." (0.02). Not tuned: recorded as found.
+#                                                                         31207 - 905 = 30302 = 20:12.08
+#   4  "Cut 1:00 to 1:08" (before step 3's cuts, so current = original time): 1:00 is 70 ms into
+#      "And," and 1:08 is 110 ms before the end of "Um,", so both edges move to silence (O1a):
+#      59.93 -> frame 59.92 s, 68.11 -> 68.12 s = 205 frames, not the 200 that 8 s would take;
+#      why.snapped_ms = 120                                               30302 - 205 = 30097 = 20:03.88
+#      (all worked out with the engine on the STORED words and vectors, in the container, 2026-10-20)
+name: 7_6_two_speakers
+video: ../samples/ami_ES2002a.mp4
+steps:
+  - instruction: "Speaker 2 is the host and speaker 1 is the guest"
+    expect: {status: applied, length: "20:48.28", summary_contains: "Speaker 2 is now the host."}
+  - instruction: "Remove everything the guest says about their favourite animal"
+    expect:
+      status: needs_clarification
+      length: "20:48.28"
+      options: 2
+      options_contain: ["Only the guest's lines", "draw your favourite animal"]
+  - instruction: "Only the guest's lines"
+    expect: {status: applied, length: "20:12.08", summary_contains: "of the guest's (speaker_1) sentences"}
+  - instruction: "Cut 1:00 to 1:08"
+    expect: {status: applied, length: "20:03.88", summary_contains: "Cut 0:59-1:08"}

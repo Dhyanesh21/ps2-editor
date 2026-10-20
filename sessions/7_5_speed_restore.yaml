@@ -9,13 +9,15 @@
 #   3  "make it faster": no number, so it asks; the sped-up parts play at 2x and 1.5x
 #   4  "1.5x faster": 60-80 s 2x -> 3x, 80-115 s 1.5x -> 2.25x, 1x parts untouched
 #                                                                           5701 = 3:10.033
-#   5  cut 0:10-0:20                                                        5401 = 3:00.033
-#   6  generated music (a non-cut group between the cuts)                   5401 = 3:00.033
-#   7  cut 2:00-2:10                                                        5101 = 2:50.033
+#   5  cut 0:10-0:20: 0:10 is 67 ms into a word, so the edge moves back to the silence before
+#      it (O1a, 7.6): 9.933-20.0 s = 302 frames                             5399 = 2:59.967
+#   6  generated music (a non-cut group between the cuts)                   5399 = 2:59.967
+#   7  cut 2:00-2:10 (its edges snap 8 ms: still 300 frames)                5099 = 2:49.967
 #   8  "undo the second-to-last cut but keep the music": the parser gives ordinal -2 and
 #      group_type cut, so only cut groups are counted (steps 5 and 7) -> step 5 comes back,
 #      step 7 and the music stay                                            5401 = 3:00.033
-#      (worked out with the engine on Clip A's stored words, 2026-10-19)
+#      (worked out with the engine on Clip A's stored words, 2026-10-19; steps 5-7 again on
+#      2026-10-20 after the O1a quiet snap: each 2 frames shorter than before, step 8 unchanged)
 name: 7_5_speed_restore
 video: ../samples/me_1speaker.mp4
 steps:
@@ -32,11 +34,11 @@ steps:
   - instruction: "1.5x faster"
     expect: {status: applied, length: "3:10.033", summary_contains: "to 2.25x"}
   - instruction: "Remove 0:10-0:20"
-    expect: {status: applied, length: "3:00.033"}
+    expect: {status: applied, length: "2:59.967"}
   - instruction: "Add background music"
-    expect: {status: applied, length: "3:00.033", summary_contains: "background music"}
+    expect: {status: applied, length: "2:59.967", summary_contains: "background music"}
   - instruction: "Remove 2:00-2:10"
-    expect: {status: applied, length: "2:50.033"}
+    expect: {status: applied, length: "2:49.967"}
   - instruction: "Undo the second-to-last cut but keep the music"
     expect:
       status: applied

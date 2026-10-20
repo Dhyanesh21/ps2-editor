@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "run_id": "20261020T040929Z-35f259",
+  "sessions": [
+    {
+      "error": null,
+      "failed_steps": [],
+      "file": "sessions/7_6_two_speakers.yaml",
+      "final_timeline_hash": "04976c7314bb28291e3862d49741e1f04e5b270efa6c8ac01a329a55f9a81d9f",
+      "passed": true,
+      "seconds": 13.439,
+      "session": "7_6_two_speakers"
+    }
+  ]
+}
