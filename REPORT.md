@@ -53,7 +53,7 @@ clock or randomness, which `tests/unit/test_architecture.py` enforces.
 | M3 Three-way answers | Yes | `testpack/phase6/live_folder/` (22 answers of all three kinds) | A question or a rejection leaves the timeline hash unchanged. |
 | M4 Predictable | Yes | `testpack/phase6/determinism/determinism_live.log`, `tests/unit/test_determinism.py`, `tests/unit/test_architecture.py` | 3 sessions × 3 live runs with the real model and STT, identical hashes on every step. |
 | M5 Render matches the timeline | Yes | render steps in `testpack/phase6/`, `testpack/phase7/`, `tests/media/test_render_sync.py` | See §5: A/V offset 0 frames, length within 1 frame, on every render. |
-| M6 All operations, undo/redo/restore | Partial | `tests/unit/test_history.py`, `testpack/phase7/7_2_*`, `7_3_*`, `7_5_*` | Every operation works at engine level, and most work live. The music + "undo the second-to-last cut but keep the music" session (hard_04) failed live before fix `9074f1e` and has not been re-run live since (§6). |
+| M6 All operations, undo/redo/restore | Partial | `tests/unit/test_history.py`, `testpack/phase7/7_2_*`, `7_3_*`, `7_5_*` | **Auto-captioning the whole video is not built**: it is answered `UNSUPPORTED` (`app/engine/validator.py`, `tests/unit/test_validator.py`). Every other operation works at engine level, and most work live. The music + "undo the second-to-last cut but keep the music" session (hard_04) failed live before fix `9074f1e` and has not been re-run live since (§6). |
 | M7 Clear time policy | Yes | ADR-0009, `testpack/phase6/live_folder/` | `time_policy` is in every answer; `TIME_BASIS_SHARED` warns when "original" covers several times. |
 | M8 Integration Standard, runner, live demo | Partial | `docs/integration-audit.md` (18/20), `runner/`, `deploy/README.md` | The runner and the live demo work (cold start 26.5 s). I3 and I9 are Partial (§6). |
 
@@ -122,6 +122,9 @@ instruction) was estimated at $0.0015 in its manifest.
 
 ## 6. What does not work, and why
 
+- **Auto-captioning the whole video is not built.** The Intent schema has `auto_caption`, but the validator answers
+  it `UNSUPPORTED`. Captions are added one at a time, on words the user names. This is one of the brief's listed
+  operations, so M6 stays Partial until it exists.
 - **No 60-minute latency run (O2).** Uploads aren't streamed: intake and render hold the whole file in memory
   (`app/jobs/intake.py`, `app/jobs/render.py`), so the server caps uploads at 1 GiB, and a 60-minute 1080p file
   needs re-encoding first.
@@ -152,13 +155,15 @@ instruction) was estimated at $0.0015 in its manifest.
 
 ## 7. What I would do next
 
-1. Stream storage (`ObjectStore.put_file` / `get_to_path`). This lifts the 1 GiB cap, closes I3, and makes the
+1. Auto-captions: one caption per sentence, anchored to the sentence's first and last word, so they follow edits like
+   any other caption. This closes the last missing operation in M6.
+2. Stream storage (`ObjectStore.put_file` / `get_to_path`). This lifts the 1 GiB cap, closes I3, and makes the
    60-minute latency run (O2) possible.
-2. Fall back to another provider on a daily-limit 429, and add the model and prompt version to the parse-cache key.
+3. Fall back to another provider on a daily-limit 429, and add the model and prompt version to the parse-cache key.
    Then re-run H3, H4, H6 and H7 live on 120b.
-3. Run all session files with the mock parser in CI as scripted scenarios with expected results, and grow them to
+4. Run all session files with the mock parser in CI as scripted scenarios with expected results, and grow them to
    40+ (O4).
-4. OpenTimelineIO export from the replayed Timeline (O3): clips from segments, captions as markers.
-5. Manifests for intake and instruction results (I9); move the music seed into `MusicAsset` and give anchored music
+5. OpenTimelineIO export from the replayed Timeline (O3): clips from segments, captions as markers.
+6. Manifests for intake and instruction results (I9); move the music seed into `MusicAsset` and give anchored music
    output frames.
-6. The 20-cut word-clipping listening check, and Postgres backups on the server.
+7. The 20-cut word-clipping listening check, and Postgres backups on the server.
