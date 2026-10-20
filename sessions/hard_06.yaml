@@ -1,0 +1,25 @@
+# H6 (sheet 6 row 6) on Clip A (samples/me_1speaker.mp4): '"Speed up 10x", "cut everything", and a
+# three-part instruction where one part is impossible.' 222.8 s, 30 fps, 6684 frames.
+# Clip A, not Clip C: on a 23 s clip "a caption at 1:00" would be a second impossible part.
+#
+#   1  10x is outside 0.25x-4x: SPEED_OUT_OF_LIMITS                          6684 frames = 3:42.8
+#   2  cut everything: WOULD_REMOVE_EVERYTHING                                            3:42.8
+#   3  three parts: cut 0:30-0:40 (possible), caption 'Hi' at 1:00 (possible), 10x (impossible).
+#      All or nothing (ADR-0004): nothing applied, part 3 named. The runner cannot check the
+#      per-part list (gap G2); "1 of 3 parts" in the summary says parts 1-2 were ok      3:42.8
+#   4  undo: nothing was ever added to the history, so NOTHING_TO_UNDO                   3:42.8
+name: hard_06
+video: ../samples/me_1speaker.mp4
+steps:
+  - instruction: "Speed up 10x"
+    expect: {status: rejected, code: SPEED_OUT_OF_LIMITS, length: "3:42.8"}
+  - instruction: "Cut everything"
+    expect: {status: rejected, code: WOULD_REMOVE_EVERYTHING, length: "3:42.8"}
+  - instruction: "Cut 0:30-0:40, add a caption 'Hi' at 1:00 and speed up 10x"
+    expect:
+      status: rejected
+      code: SPEED_OUT_OF_LIMITS
+      length: "3:42.8"
+      summary_contains: "Nothing was applied. 1 of 3 parts could not be done: part 3:"
+  - instruction: "undo"
+    expect: {status: rejected, code: NOTHING_TO_UNDO, length: "3:42.8"}

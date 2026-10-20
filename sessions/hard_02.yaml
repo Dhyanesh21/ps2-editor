@@ -1,0 +1,32 @@
+# H2 (sheet 6 row 2) on Clip A (samples/me_1speaker.mp4): "A section reordered, then a word inside
+# it muted; filler removal cutting into a bleeped word." 222.8 s, 30 fps, 6684 frames. Word times
+# are the words stored at intake.
+#
+#   1  move 1:16-1:38 (the checklist: "Here is the checklist..." 76530 ms to "...every single
+#      time." 97750 ms) to the start. A move keeps the length                 6684 frames = 3:42.8
+#   2  mute "colors" (91330-91830 ms, inside the moved block). It now plays at 91330 - 76530 =
+#      14.8 s, so the summary says 0:14-0:15, not 1:31: the mute follows the word   3:42.8
+#   3  bleep "damn" (110075 ms, after the block, so its time is unchanged)               3:42.8
+#   4  the filler question, as in 7_2_fillers.yaml: nothing is cut yet                    3:42.8
+#   5  "the second one" = only the um/uh. "Uh," (109755-110075) touches "damn" and is kept and
+#      reported. The other 8 are cut on their own frames: 75 frames, as in 7_2. Replay counts
+#      frames from SOURCE ms per segment, so the 1x move does not change that count
+#                                                                            6684 - 75 = 6609 = 3:40.3
+#      (worked out by hand from the stored words and 7_2's frame count, 2026-10-20)
+name: hard_02
+video: ../samples/me_1speaker.mp4
+steps:
+  - instruction: "Move 1:16-1:38 to the start"
+    expect: {status: applied, length: "3:42.8", summary_contains: "to the start."}
+  - instruction: "Mute the word colors"
+    expect: {status: applied, length: "3:42.8", summary_contains: "Muted 0:14-0:15"}
+  - instruction: "Bleep the word damn"
+    expect: {status: applied, length: "3:42.8"}
+  - instruction: "Remove the filler words"
+    expect:
+      status: needs_clarification
+      length: "3:42.8"
+      options: 2
+      options_contain: ["Only the 8 um/uh/er"]
+  - instruction: "the second one"
+    expect: {status: applied, length: "3:40.3", summary_contains: "Kept 'Uh' at 1:49: it touches a bleeped word."}

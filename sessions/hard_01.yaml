@@ -1,0 +1,26 @@
+# H1 (sheet 6 row 1) on Clip A (samples/me_1speaker.mp4, my own recording): "A caption added, then
+# the exact sentence under it cut; then that cut restored (the caption should come back)."
+# 222.8 s after intake (VFR phone video normalised to 30 fps: 6684 frames). Word times are the
+# words stored at intake. Frames = floor(ms * 30 / 1000 + 1/2) per edge.
+#
+#   1  caption 'Welcome!' on "welcome to the channel." (41.07-42.21 s)       6684 frames = 3:42.8
+#   2  the sentence under it, "Uh, welcome to the channel." = words 40750-42210 ms
+#      -> frames 1223-1266 = 43 (a words cut, so no quiet snap). Every word of the caption is
+#      cut: CAPTION_HIDDEN, and the summary says so                         6684 - 43 = 6641 = 3:41.367
+#   3  "put back what I removed": the only cut group, so no question       6641 + 43 = 6684 = 3:42.8
+#      The caption is `shown` again: the runner cannot assert it (gap G1); read it in the
+#      timeline.json the run writes (the last step, so it is the final timeline).
+#      (worked out by hand from the stored words, 2026-10-20)
+name: hard_01
+video: ../samples/me_1speaker.mp4
+steps:
+  - instruction: "Add a caption 'Welcome!' when I say welcome to the channel"
+    expect: {status: applied, length: "3:42.8", summary_contains: "'Welcome!'"}
+  - instruction: "Cut the sentence 'Uh, welcome to the channel'"
+    expect:
+      status: applied
+      length: "3:41.367"
+      summary_contains: "Caption 'Welcome!' removed: its words were cut."
+      warnings_contain: [CAPTION_HIDDEN]
+  - instruction: "Put back what I removed"
+    expect: {status: applied, length: "3:42.8", summary_contains: "Restored: Cut the sentence"}

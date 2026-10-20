@@ -1,0 +1,31 @@
+# H4 (sheet 6 row 4) on Clip A (samples/me_1speaker.mp4): '"Undo the second-to-last cut but keep
+# the music"; "make it bigger" when no caption exists.' 222.8 s, 30 fps, 6684 frames.
+# The first cut is later in the video than the second, so both are typed in original = current time.
+#
+#   1  "make it bigger" with no caption: NOTHING_TO_TARGET, nothing changes    6684 frames = 3:42.8
+#   2  cut 2:00-2:10: 120000 is inside "let" but its run starts 650 ms away (no snap); 130000 is
+#      inside "the" (129935-130095), whose run starts 65 ms back: the end moves to 129935 (O1a).
+#      Frames 3600-3898 = 298                                            6684 - 298 = 6386 = 3:32.867
+#   3  generated music: a non-cut group between the two cuts                           3:32.867
+#   4  cut 0:10-0:20: 10000 is inside "Um," (9920-10240): the start moves back 80 ms to 9920;
+#      20000 is mid-sentence, 2.3 s from silence (no snap). Frames 298-600 = 302
+#                                                                        6386 - 302 = 6084 = 3:22.8
+#   5  the second-to-last CUT is step 2: it comes back, step 4 and the music stay
+#                                                                        6084 + 298 = 6382 = 3:32.733
+#      (worked out by hand from the stored words, 2026-10-20)
+name: hard_04
+video: ../samples/me_1speaker.mp4
+steps:
+  - instruction: "Make it bigger"
+    expect: {status: rejected, code: NOTHING_TO_TARGET, length: "3:42.8"}
+  - instruction: "Remove 2:00-2:10"
+    expect: {status: applied, length: "3:32.867"}
+  - instruction: "Add background music"
+    expect: {status: applied, length: "3:32.867", summary_contains: "background music"}
+  - instruction: "Remove 0:10-0:20"
+    expect: {status: applied, length: "3:22.8"}
+  - instruction: "Undo the second-to-last cut but keep the music"
+    expect:
+      status: applied
+      length: "3:32.733"
+      summary_contains: "Undid: Remove 2:00-2:10. The music stays."

@@ -1,0 +1,25 @@
+# H5 (sheet 6 row 5) on samples/two_voice_synthetic.mp4 (generated: Kokoro TTS voices + seeded
+# music, see SOURCES.md; video v_1fd7ff875d68cb17): '"Remove everything after I say thanks" where
+# thanks is said four times.' 112.867 s at 30 fps (constant), 3386 frames. Word times are the
+# words stored at intake (nova-2); no new upload or transcription.
+#
+# "thanks" is said 4 times, all by the host (speaker_1):
+#   w_0014 5.120-5.440 s "Thanks for joining us, Arjun."    w_0205 68.165-68.485 s "Thanks for that."
+#   w_0102 32.680-33.000 s "Thanks." (then "That's really helpful.")
+#   w_0301 105.625-105.945 s "Thanks for coming, Arjun."
+#
+#   1  four matches: the question lists them; nothing is cut yet                3386 frames = 1:52.867
+#   2  "the last one": everything after the word "Thanks" at 105.945 s (frame 3178) to the end; the
+#      word itself stays                                                        3178 frames = 1:45.933
+#      (worked out by hand from the stored words, 2026-10-20)
+name: hard_05
+video: ../samples/two_voice_synthetic.mp4
+steps:
+  - instruction: "Remove everything after I say thanks"
+    expect:
+      status: needs_clarification
+      length: "1:52.867"
+      options: 4
+      options_contain: ["Thanks for joining us", "'Thanks.'", "Thanks for that", "Thanks for coming"]
+  - instruction: "the last one"
+    expect: {status: applied, length: "1:45.933"}

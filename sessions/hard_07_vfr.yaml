@@ -1,0 +1,16 @@
+# H7 (sheet 6 row 7), the VFR part: "a phone video with variable frame rate". Clip C
+# (samples/me_short.mp4, my own phone recording): ffprobe r_frame_rate 30/1 but avg_frame_rate
+# 4218000/141211 (29.87). Intake made a 30 fps working copy (VFR_NORMALISED): 706 frames = 23.533 s.
+# The two-speaker parts of row 7 are in hard_07.yaml (a session has one video).
+#
+#   1  cut the first 5 seconds: the first word starts at 5840 ms, so 5000 is in silence (no snap).
+#      Frames 0-150 = 150                                                 706 - 150 = 556 = 0:18.533
+#   2  render: the manifest's sync check passes against the 556-frame timeline. VFR_NORMALISED is
+#      in the manifest's warnings; the runner records it but cannot assert it (gap G3)
+name: hard_07_vfr
+video: ../samples/me_short.mp4
+steps:
+  - instruction: "Cut the first 5 seconds"
+    expect: {status: applied, length: "0:18.533"}
+  - render: {preset: social, source_licence: "own recording", source_consent: "n/a (me)"}
+    expect: {status: succeeded, sync: true}

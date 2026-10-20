@@ -1,0 +1,41 @@
+# H3 (sheet 6 row 3) on Clip A (samples/me_1speaker.mp4): '"Remove 0:30-0:40" sent twice; "add a
+# caption at 5:00" on a shorter video; times as "80 seconds", "a minute twenty", "the last 10
+# seconds".' 222.8 s (shorter than 5:00), 30 fps, 6684 frames. Times are CURRENT time.
+#
+#   1  80 seconds = 80000 ms, inside "Step one, input the clip." (79580-81500). A caption at a
+#      moment sits on its sentence: frame 2387 = 1:19.567 -> "at 1:19"        6684 frames = 3:42.8
+#   2  a minute twenty = the same moment, the same sentence, "at 1:19"                    3:42.8
+#   3  "Remove 0:30-0:40": 30000 is inside "advice" (29790-30110) but its run of touching words
+#      starts 210 ms away (> 150), and 40000 is in the silence after "fun." (39730): no snap.
+#      Frames 900-1200 = 300                                             6684 - 300 = 6384 = 3:32.8
+#   4  the same words again ask "Cut it too?" (Yes / No); nothing is cut                 3:32.8
+#   5  "no": CANCELLED, nothing changes, nothing cut twice                               3:32.8
+#   6  the last 10 seconds = current 3:22.8-3:32.8 = original 212.8-222.8 s, after the last word
+#      (207170): no snap, 300 frames                                     6384 - 300 = 6084 = 3:22.8
+#   7  the form's own words, with no caption text: should be OUT_OF_RANGE. Predicted to fail
+#      today: resolver.py checks the text before the time and says UNSUPPORTED (gap G4)  3:22.8
+#   8  the same with a text: OUT_OF_RANGE                                                3:22.8
+#      (worked out by hand from the stored words, 2026-10-20)
+name: hard_03
+video: ../samples/me_1speaker.mp4
+steps:
+  - instruction: "Add a caption 'Eighty' at 80 seconds"
+    expect: {status: applied, length: "3:42.8", summary_contains: "Added caption 'Eighty' at 1:19"}
+  - instruction: "Add a caption 'Minute twenty' at a minute twenty"
+    expect: {status: applied, length: "3:42.8", summary_contains: "Added caption 'Minute twenty' at 1:19"}
+  - instruction: "Remove 0:30-0:40"
+    expect: {status: applied, length: "3:32.8", summary_contains: "Cut 0:30-0:40"}
+  - instruction: "Remove 0:30-0:40"
+    expect:
+      status: needs_clarification
+      length: "3:32.8"
+      options: 2
+      options_contain: ["Yes", "No"]
+  - instruction: "no"
+    expect: {status: rejected, code: CANCELLED, length: "3:32.8"}
+  - instruction: "Remove the last 10 seconds"
+    expect: {status: applied, length: "3:22.8", summary_contains: "Cut 3:22-3:32"}
+  - instruction: "Add a caption at 5:00"
+    expect: {status: rejected, code: OUT_OF_RANGE, length: "3:22.8"}
+  - instruction: "Add a caption 'Late' at 5:00"
+    expect: {status: rejected, code: OUT_OF_RANGE, length: "3:22.8"}

@@ -1,0 +1,45 @@
+# H7 (sheet 6 row 7), the two-speaker parts, on samples/two_voice_synthetic.mp4 (generated:
+# Kokoro TTS, HOST am_michael = speaker_1, GUEST bf_emma = speaker_2, seeded background music
+# under the speech; see SOURCES.md; video v_1fd7ff875d68cb17). 112.867 s at 30 fps, 3386 frames.
+# Word times and speakers are the words stored at intake (nova-2); no new upload or transcription.
+# The VFR part of row 7 is sessions/hard_07_vfr.yaml (this generated file is constant-rate).
+#
+# What the stored transcript does NOT show, so nothing here expects it:
+#   overlapping speech: nova-2 dropped both overlapped host lines ("Mm-hmm.", "Ha, go on."), so
+#     overlaps = [] and OVERLAPPING_SPEECH is proven on the crafted transcript only
+#     (tests/unit/test_data_warnings.py, tests/fixtures/imperfect_transcript.py)
+#   a speaker-label swap: all 43 sentences are labelled right; real swaps are on AMI (7_7_warnings)
+# Background music: there is no feature that detects it; what this shows is that speech under the
+# music is transcribed (311 words), cut and rendered in sync.
+#
+#   1  roles: no frame changes                                                  3386 frames = 1:52.867
+#   2  the guest's old-job sentences: "old job" by the words and by meaning (MiniLM on the stored
+#      vectors, floor 0.27, either query wording): s_0009 "So, um, at my old job..." 14.515-18.135,
+#      s_0011 "My old job taught me..." 23.075-25.495, s_0018 "Compared to my old job..."
+#      43.335-46.235. The host ASKS just before two of them: "So tell me about your old job. What
+#      did you do there?" (s_0007-8) and "What's the hardest part of your job now?" (s_0016, 0.44,
+#      really about the new job), so the question lists 2 lead-ins. Nothing is cut yet.  1:52.867
+#   3  "Only the guest's lines": 109 + 73 + 87 = 269 frames (435-544, 692-765, 1300-1387). Missed
+#      by meaning: "Every day, I answered around eighty calls..." (0.18-0.20) and "The hardest part
+#      was the night shifts..." (0.15): recorded as found, not tuned. The host's own "Funny, at my
+#      old job I had the same problem..." is never cut                3386 - 269 = 3117 = 1:43.9
+#   4  render: the manifest's sync check passes against the 3117-frame timeline
+#      (frames by hand from the stored words, scores from the real embedder, 2026-10-20)
+name: hard_07
+video: ../samples/two_voice_synthetic.mp4
+steps:
+  - instruction: "Speaker 1 is the host and speaker 2 is the guest"
+    expect: {status: applied, length: "1:52.867", summary_contains: "Speaker 1 is now the host."}
+  - instruction: "Remove everything the guest says about their old job"
+    expect:
+      status: needs_clarification
+      length: "1:52.867"
+      options: 2
+      options_contain: ["Only the guest's lines", "Also the host's 2 lead-ins"]
+  - instruction: "Only the guest's lines"
+    expect: {status: applied, length: "1:43.9", summary_contains: "the guest's (speaker_2) sentences about"}
+  - render:
+      preset: podcast
+      source_licence: "synthetic: Kokoro TTS voices (Apache-2.0) and seeded generated music, see SOURCES.md"
+      source_consent: "n/a (synthetic voices, no real person)"
+    expect: {status: succeeded, sync: true}
